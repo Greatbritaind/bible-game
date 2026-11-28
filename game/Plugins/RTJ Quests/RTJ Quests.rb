@@ -333,8 +333,7 @@ module RTJQuests
           bmp.blt(22, y + 10, arrow, arrow.rect)
         end
         done = RTJQuests.done?(q)
-        text(bmp, q[:title], 128, y + 9, done ? FADED : INK)
-        blit(bmp, "check_on", 198, y + 15) if done
+        text(bmp, q[:title], 128, y + 9, done ? FADED : INK)   # finished quests are faded
       end
       # little arrows when the list scrolls
       if @top[@tab] > 0
