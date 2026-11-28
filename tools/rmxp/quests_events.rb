@@ -97,7 +97,8 @@ iv(wool, :pages).replace([
   page_like(base, [
     scr("Pokemon.play_cry(:WOOLOO)"),
     say("A Wooloo is hiding in the grass. It looks scared."),
-    say("It lets you lead it back toward Cana."),
+    say("It starts following you!"),
+    scr("$game_temp.followers.add_follower(get_self, \"LostWooloo\")"),
     scr("pbQuestStep(:LOST_SHEEP, 2)")], var: [V_SHEEP, 1], graphic: "Followers/WOOLOO", step: true, move: 0),
   page_like(base, [], var: [V_SHEEP, 2], graphic: "", through: true),
 ])
@@ -196,6 +197,7 @@ sp.replace([page_like(sp[0], chain([
     say("\\bShepherd: Any sign of my Wooloo?"),
     say("\\bIt went west, onto Route 3. Check the tall grass.")]],
   ["pbQuestVar(:LOST_SHEEP) == 2", [
+    scr("$game_temp.followers.remove_follower_by_name(\"LostWooloo\")"),
     say("\\bShepherd: My Wooloo! You found it!"),
     say("\\bEveryone, come celebrate with me!"),
     say("\\bI found my lost sheep!"),

@@ -120,7 +120,15 @@ module RTJQuests
       { text: "Pick 5 bunches of grapes at the Cana vineyard.", short: -> { "Pick grapes (#{[var(V_GRAPE_COUNT), 5].min}/5)" }, done: -> { var(V_GRAPES) >= 2 } },
       { text: "Bring the grapes to the apprentice by the Seal House.", short: "Tread them together", done: -> { var(V_GRAPES) >= 3 } },
     ] },
-    { id: :BARUCH, title: "Ezra's Scroll", type: :side, built: true,
+    { id: :FILL_SCROLL, title: "Fill Ezra's Scroll", type: :side, built: true,
+      giver: "Ezra", where: "All of Galilee",
+      verse: ["\"Whatever the man called", "each creature, that was", "its name.\"  Gen. 2:19"],
+      appears: -> { $player.has_pokedex }, steps: [10, 40, 80, 153].map { |n|
+        label = n == 153 ? "Catch all 153" : "Catch #{n} kinds"
+        { text: "#{label} for Ezra's Scroll.", short: -> { "#{label} (#{[RTJQuests.caught, n].min}/#{n})" },
+          done: -> { RTJQuests.caught >= n } }
+      } },
+    { id: :BARUCH, title: "Baruch the Scribe", type: :side, built: true,
       giver: "Baruch", where: "Nazareth",
       appears: -> { RTJQuests.self_switch?(*BARUCH, "B") || RTJQuests.self_switch?(*BARUCH, "A") }, steps: [
       { text: "Show Baruch your scroll in Nazareth.", short: "Meet Baruch", done: -> { RTJQuests.self_switch?(*BARUCH, "B") || RTJQuests.self_switch?(*BARUCH, "A") } },
@@ -141,6 +149,9 @@ module RTJQuests
   ].freeze
 
   def self.get(id) = LIST.find { |q| q[:id] == id }
+
+  # Kinds caught that are on Ezra's Scroll (the 153), so older Pokémon from earlier saves don't count.
+  def self.caught = ($player.pokedex.owned_count(DEX) rescue 0)
 
   def self.call(x)
     x.respond_to?(:call) ? x.call : x
@@ -196,9 +207,9 @@ module RTJQuests
       bmp = @sprite.bitmap
       w = bmp.width
       pbSetSmallFont(bmp)
-      pbDrawTextPositions(bmp, [[head, w / 2, 7, :center, Color.new(40, 120, 50), Color.new(213, 192, 148)]])
+      pbDrawTextPositions(bmp, [[head, w / 2, 10, :center, Color.new(40, 120, 50), Color.new(213, 192, 148)]])
       pbSetSystemFont(bmp)
-      pbDrawTextPositions(bmp, [[title, w / 2, 24, :center, Color.new(43, 33, 24), Color.new(213, 192, 148)]])
+      pbDrawTextPositions(bmp, [[title, w / 2, 27, :center, Color.new(43, 33, 24), Color.new(213, 192, 148)]])
       @frame = 0
     end
 
@@ -312,14 +323,14 @@ module RTJQuests
         on = i == @tab
         blit(bmp, on ? "tab_on" : "tab_off", x - 96, 8)
         pbSetSystemFont(bmp)
-        text(bmp, label, x, 10, on ? INK : FADED)
+        text(bmp, label, x, 15, on ? INK : FADED)
       end
       list = @lists[@tab]
       if list.empty?
         pbSetNarrowFont(bmp)
-        text(bmp, "No quests yet.", 118, 196, SOFT)
-        text(bmp, "Talk to people", 369, 180, SOFT)
-        text(bmp, "you meet!", 369, 208, SOFT)
+        text(bmp, "No quests yet.", 118, 201, SOFT)
+        text(bmp, "Talk to people", 369, 185, SOFT)
+        text(bmp, "you meet!", 369, 213, SOFT)
         return
       end
       # list
@@ -333,7 +344,7 @@ module RTJQuests
           bmp.blt(22, y + 10, arrow, arrow.rect)
         end
         done = RTJQuests.done?(q)
-        text(bmp, q[:title], 128, y + 9, done ? FADED : INK)   # finished quests are faded
+        text(bmp, q[:title], 128, y + 14, done ? FADED : INK)   # finished quests are faded
       end
       # little arrows when the list scrolls
       if @top[@tab] > 0
@@ -350,10 +361,10 @@ module RTJQuests
     def draw_detail(bmp, q)
       cx = 369
       pbSetSystemFont(bmp)
-      text(bmp, q[:title], cx, 66)
+      text(bmp, q[:title], cx, 69)
       pbSetSmallFont(bmp)
-      text(bmp, "From: #{RTJQuests.fill(q[:giver])}", cx, 104, SOFT) unless q[:giver].to_s.empty?
-      text(bmp, "Where: #{q[:where]}", cx, 124, SOFT) unless q[:where].to_s.empty?
+      text(bmp, "From: #{RTJQuests.fill(q[:giver])}", cx, 107, SOFT) unless q[:giver].to_s.empty?
+      text(bmp, "Where: #{q[:where]}", cx, 127, SOFT) unless q[:where].to_s.empty?
       # steps, as one centered block of checkboxes
       cur = RTJQuests.step_index(q)
       steps = q[:steps].map { |st| RTJQuests.short(st) }
@@ -364,11 +375,11 @@ module RTJQuests
       steps.first(4).each_with_index do |s, i|
         y = top + (i * 36)
         blit(bmp, i < cur ? "check_on" : "check_off", bx, y + 7)
-        text(bmp, s, bx + 30, y, i < cur ? FADED : INK, :left)
+        text(bmp, s, bx + 30, y + 6, i < cur ? FADED : INK, :left)
       end
       # verse
       pbSetSmallFont(bmp)
-      (q[:verse] || []).each_with_index { |line, i| text(bmp, line, cx, 308 + (i * 20), SOFT) }
+      (q[:verse] || []).each_with_index { |line, i| text(bmp, line, cx, 311 + (i * 20), SOFT) }
       say = RTJQuests.done?(q) ? "#{q[:title]}. Complete." : "#{q[:title]}. #{steps[cur]}."
       ReadAloud.say(say) if defined?(ReadAloud) && say != @last_said
       @last_said = say
