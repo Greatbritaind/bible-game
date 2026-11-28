@@ -263,6 +263,53 @@ module RTJQuests
     FADED = Color.new(130, 110, 90)
     ROWS = 5
     ROW_H = 56
+    NAME_X = 42    # quest names start just right of the arrow
+    NAME_W = 172   # and stop before the list's right edge
+
+    # Shorten to fit, ending in "..."
+    def fit(bmp, s, w)
+      return s if bmp.text_size(s).width <= w
+      s = s[0...-1] while s.length > 1 && bmp.text_size(s + "...").width > w
+      s.rstrip + "..."
+    end
+
+    # The chosen quest's long name slides left so all of it can be read, then starts over.
+    def set_marquee(title, y = 0, color = INK)
+      @sprites["marquee"]&.dispose
+      @sprites.delete("marquee")
+      return if title.nil?
+      probe = Bitmap.new(8, 8); pbSetNarrowFont(probe)
+      w = probe.text_size(title).width + 8
+      probe.dispose
+      spr = Sprite.new(@viewport)
+      spr.bitmap = Bitmap.new(w, 40)
+      pbSetNarrowFont(spr.bitmap)
+      pbDrawTextPositions(spr.bitmap, [[title, 0, 0, :left, color, SHADOW]])
+      spr.x = NAME_X
+      spr.y = y
+      spr.z = 10
+      spr.src_rect = Rect.new(0, 0, NAME_W, 40)
+      @sprites["marquee"] = spr
+      @marquee_max = w - 8 - NAME_W
+      @marquee_t = 0
+    end
+
+    def update_marquee
+      spr = @sprites["marquee"]
+      return if !spr || spr.disposed?
+      @marquee_t += 1
+      hold = 45
+      travel = @marquee_max * 2   # 1 pixel every 2 frames
+      t = @marquee_t
+      x = if t < hold then 0
+          elsif t < hold + travel then (t - hold) / 2
+          elsif t < hold * 2 + travel then @marquee_max
+          else
+            @marquee_t = 0
+            0
+          end
+      spr.src_rect.x = x
+    end
 
     def main
       @tab = 1   # side quests first: that's what students check most
@@ -282,6 +329,7 @@ module RTJQuests
         Graphics.update
         Input.update
         update_sprites
+        update_marquee
         if Input.trigger?(Input::BACK)
           pbPlayCloseMenuSE
           break
@@ -333,18 +381,24 @@ module RTJQuests
         text(bmp, "you meet!", 369, 213, SOFT)
         return
       end
-      # list
+      # list: names start at the left; long ones end in "..." and the chosen one scrolls
       pbSetNarrowFont(bmp)
+      set_marquee(nil)
       list[@top[@tab], ROWS].each_with_index do |q, row|
         i = @top[@tab] + row
         y = 64 + (row * ROW_H)
+        done = RTJQuests.done?(q)
+        color = done ? FADED : INK
         if i == @sel[@tab]
           blit(bmp, "row_sel", 16, y)
           arrow = RPG::Cache.load_bitmap("Graphics/UI/", "sel_arrow")
           bmp.blt(22, y + 10, arrow, arrow.rect)
+          if bmp.text_size(q[:title]).width > NAME_W
+            set_marquee(q[:title], y + 14, color)
+            next
+          end
         end
-        done = RTJQuests.done?(q)
-        text(bmp, q[:title], 128, y + 14, done ? FADED : INK)   # finished quests are faded
+        text(bmp, fit(bmp, q[:title], NAME_W), NAME_X, y + 14, color, :left)
       end
       # little arrows when the list scrolls
       if @top[@tab] > 0
