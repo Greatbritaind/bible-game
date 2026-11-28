@@ -17,10 +17,10 @@ WEATHER.each do |id, (type, chance)|
   names = { 111 => "Route 3", 112 => "Nazareth" }
   unless raw[re]
     # No metadata yet (Route 3, Nazareth): add a block with just its name and weather.
-    raw = raw.rstrip + "\n#-------------------------------\n[#{key}]   # #{names[id]}\nName = #{names[id]}\n"
+    raw = raw.rstrip + "\n#-------------------------------\n[#{key}]   # #{names[id]}\nName = #{names[id]}\nOutdoor = true\n"
     e = GameData::MapMetadata.allocate
     d.values.first.instance_variables.each { |v| e.instance_variable_set(v, nil) }
-    { id: id, real_name: names[id], flags: [], pbs_file_suffix: "" }.each { |k, v| e.instance_variable_set(:"@#{k}", v) }
+    { id: id, real_name: names[id], outdoor_map: true, flags: [], pbs_file_suffix: "" }.each { |k, v| e.instance_variable_set(:"@#{k}", v) }
     d[id] = e
   end
   block = raw[re]
