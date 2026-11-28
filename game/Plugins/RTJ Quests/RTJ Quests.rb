@@ -97,20 +97,20 @@ module RTJQuests
 
     # ---------------- Side quests ----------------
     { id: :LOST_SHEEP, title: "The Lost Sheep", type: :side, built: true, var: V_SHEEP, last: 3,
-      giver: "Shepherd Caleb", where: "Route 3",
+      giver: "A shepherd in Cana", where: "Route 3",
       verse: ["\"Rejoice with me!", "I found my lost sheep.\"", "Luke 15:6"],
       appears: -> { var(V_SHEEP) >= 1 }, steps: [
-      { text: "Caleb lost a Wooloo. Look for it on Route 3.", short: "Talk to Caleb", done: -> { var(V_SHEEP) >= 1 } },
-      { text: "Find Caleb's lost Wooloo somewhere on Route 3.", short: "Find the lost Wooloo", done: -> { var(V_SHEEP) >= 2 } },
-      { text: "Bring the Wooloo back to Caleb on Route 3.", short: "Bring it back to Caleb", done: -> { var(V_SHEEP) >= 3 } },
+      { text: "Talk to the shepherd in Cana.", short: "Talk to the shepherd", done: -> { var(V_SHEEP) >= 1 } },
+      { text: "Find the shepherd's lost Wooloo in Route 3's tall grass.", short: "Find the lost Wooloo", done: -> { var(V_SHEEP) >= 2 } },
+      { text: "Bring the Wooloo back to the shepherd in Cana.", short: "Bring it back to Cana", done: -> { var(V_SHEEP) >= 3 } },
     ] },
     { id: :LOST_COIN, title: "The Lost Coin", type: :side, built: true, var: V_COIN, last: 3,
-      giver: "Weaver Mara", where: "Mara's house, Cana",
+      giver: "Rhoda", where: "Her house in Cana",
       verse: ["\"Rejoice with me!", "I found my lost coin.\"", "Luke 15:9"],
       appears: -> { var(V_COIN) >= 1 }, steps: [
-      { text: "Mara lost a silver coin. Search her house in Cana.", short: "Talk to Mara", done: -> { var(V_COIN) >= 1 } },
-      { text: "Search Mara's house in Cana, by the pond.", short: "Search her house", done: -> { var(V_COIN) >= 2 } },
-      { text: "Bring the coin back to Mara on Route 3.", short: "Bring Mara the coin", done: -> { var(V_COIN) >= 3 } },
+      { text: "Talk to Rhoda in her house by the Cana pond.", short: "Talk to Rhoda", done: -> { var(V_COIN) >= 1 } },
+      { text: "Search Rhoda's house for her lost silver coin.", short: "Search her house", done: -> { var(V_COIN) >= 2 } },
+      { text: "Give Rhoda her coin.", short: "Give Rhoda the coin", done: -> { var(V_COIN) >= 3 } },
     ] },
     { id: :GRAPES, title: "The Grape Harvest", type: :side, built: true, var: V_GRAPES, last: 3,
       giver: "Hannah's apprentice", where: "Cana vineyard",

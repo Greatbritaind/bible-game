@@ -635,6 +635,25 @@ kbd {
   border-radius: 6px;
   box-shadow: 4px 4px 0 var(--shadow);
 }
+#battery:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.battery-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  color: inherit;
+  background: transparent;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  cursor: pointer;
+}
 #battery.critical {
   color: #fff;
   background: #c62828;

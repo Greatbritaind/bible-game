@@ -1,4 +1,5 @@
-# Events for the first side quests: The Lost Sheep and The Lost Coin (Route 3 + Mara's house in Cana)
+# Events for the first side quests. Givers are townspeople, not route trainers, so no one misses them:
+# The Lost Sheep (Cana shepherd; the Wooloo is on Route 3), The Lost Coin (Rhoda, at home in Cana)
 # and The Grape Harvest (Hannah's apprentice + five vines in the Cana vineyard).
 # Usage: ruby quests_events.rb DATA_DIR      (safe to run again)
 require_relative "stubs.rb"
@@ -86,32 +87,7 @@ File.binwrite(sys_path, Marshal.dump(sys))
 # ================= Route 3 =================
 m = load_map(dir, 111)
 evs = iv(m, :events)
-caleb = evs.values.find { |e| iv(e, :name).to_s.include?("Caleb") } or raise "no Caleb"
-mara  = evs.values.find { |e| iv(e, :name).to_s.include?("Mara") } or raise "no Mara"
-
-# Caleb, after his battle: the lost sheep (Luke 15:3-7)
-cp = iv(caleb, :pages)
-cp[1] = page_like(cp[1], chain([
-  ["pbQuestVar(:LOST_SHEEP) == 0", [
-    say("\\bCaleb: I have a hundred Wooloo. Well, ninety-nine."),
-    say("\\bOne ran off. I left the others to go look for it."),
-    say("\\bBut my legs are tired. Will you help me find it?"),
-    say("\\bIt loves to hide in tall grass."),
-    scr("pbQuestStart(:LOST_SHEEP)")]],
-  ["pbQuestVar(:LOST_SHEEP) == 1", [
-    say("\\bCaleb: Any sign of my Wooloo?"),
-    say("\\bIt loves to hide in tall grass.")]],
-  ["pbQuestVar(:LOST_SHEEP) == 2", [
-    say("\\bCaleb: My Wooloo! You found it!"),
-    say("\\bEveryone, come celebrate with me!"),
-    say("\\bI found my lost sheep!"),
-    say("\\bHere. Take this, with my thanks."),
-    scr("pbReceiveItem(:RARECANDY)"),
-    scr("pbQuestComplete(:LOST_SHEEP)")]],
-  [nil, [
-    say("\\bCaleb: Every one of them matters to me."),
-    say("\\bEven the one that wanders off.")]],
-]), self_sw: "A")
+mara  = evs.values.find { |e| iv(e, :name).to_s.include?("Mara") } or raise "no Mara"   # template only
 
 # The lost Wooloo, hiding in the tall grass by the stone carver's house
 wool = new_event(m, mara, "Lost Wooloo", 24, 9)
@@ -121,34 +97,11 @@ iv(wool, :pages).replace([
   page_like(base, [
     scr("Pokemon.play_cry(:WOOLOO)"),
     say("A Wooloo is hiding in the grass. It looks scared."),
-    say("It lets you lead it back toward Caleb."),
+    say("It lets you lead it back toward Cana."),
     scr("pbQuestStep(:LOST_SHEEP, 2)")], var: [V_SHEEP, 1], graphic: "Followers/WOOLOO", step: true, move: 0),
   page_like(base, [], var: [V_SHEEP, 2], graphic: "", through: true),
 ])
 
-# Mara, after her battle: the lost coin (Luke 15:8-10)
-mp = iv(mara, :pages)
-mp[1] = page_like(mp[1], chain([
-  ["pbQuestVar(:LOST_COIN) == 0", [
-    say("\\rMara: Oh, I'm so upset. I had ten silver coins."),
-    say("\\rNow I only have nine! I think it's at home."),
-    say("\\rMy house is in Cana, by the pond. Can you look?"),
-    scr("pbQuestStart(:LOST_COIN)")]],
-  ["pbQuestVar(:LOST_COIN) == 1", [
-    say("\\rMara: Did you search my house?"),
-    say("\\rIt's in Cana, by the pond. Look everywhere!")]],
-  ["pbQuestVar(:LOST_COIN) == 2", [
-    say("\\rMara: My coin! You found it!"),
-    say("\\rCome celebrate with me! I found my lost coin!"),
-    say("\\rHere. A reward for your sharp eyes."),
-    scr("$player.money += 500"),
-    scr("pbSEPlay(\"Mart buy item\")"),
-    say("You got $500!"),
-    scr("pbQuestComplete(:LOST_COIN)")]],
-  [nil, [
-    say("\\rMara: I swept every corner of that house."),
-    say("\\rYou found it first, though!")]],
-]), self_sw: "A")
 save_map(dir, 111, m)
 
 # ================= Mara's house (Cana House 6) =================
@@ -159,14 +112,42 @@ iv(m, :events).each_value do |e|
   search = case iv(e, :name)
            when "EV003", "EV004" then [say("You look under the sleeping mat."), say("No coin here.")]
            when "EV005", "EV006" then [say("You check the shelf."), say("Just jars of oil.")]
-           when "Nobody home"    then [say("You sweep the floor by the drying grapes..."),
+           when "Nobody home", "Mara's house", "Drying grapes" then [say("You sweep the floor by the drying grapes..."),
                                        say("Something shines! A silver coin!"),
                                        scr("pbQuestStep(:LOST_COIN, 2)")]
            end
   next unless search
-  e.instance_variable_set(:@name, "Mara's house") if iv(e, :name) == "Nobody home"
+  if iv(e, :name) =~ /Nobody home|Mara's house|Drying grapes/
+    e.instance_variable_set(:@name, "Drying grapes")   # someone lives here now: Rhoda
+    orig = [say("Grapes are drying in the sun. They'll be raisins soon.")]
+    iv(pages[0], :list).replace(orig + [blank(0)])
+  end
   pages.replace([pages[0], page_like(pages[0], chain([["pbQuestVar(:LOST_COIN) == 1", search], [nil, orig]]), var: [V_COIN, 1])])
 end
+# Rhoda, who lost one of her ten coins (Luke 15:8-10)
+tmpl = iv(m, :events).values.find { |e| iv(e, :name) == "Drying grapes" }
+rhoda = new_event(m, tmpl, "Rhoda", 9, 7)
+rbase = Marshal.load(Marshal.dump(iv(tmpl, :pages)[0]))
+iv(rhoda, :pages).replace([page_like(rbase, chain([
+  ["pbQuestVar(:LOST_COIN) == 0", [
+    say("\\rRhoda: I had ten silver coins. Now there are nine!"),
+    say("\\rI lit a lamp and swept, but I can't find it."),
+    say("\\rWill you help me look around the house?"),
+    scr("pbQuestStart(:LOST_COIN)")]],
+  ["pbQuestVar(:LOST_COIN) == 1", [
+    say("\\rRhoda: Keep looking! Check every corner.")]],
+  ["pbQuestVar(:LOST_COIN) == 2", [
+    say("\\rRhoda: My coin! You found it!"),
+    say("\\rI'll call my friends. We have to celebrate!"),
+    say("\\rHere. A reward for your sharp eyes."),
+    scr("$player.money += 500"),
+    scr("pbSEPlay(\"Mart buy item\")"),
+    say("You got $500!"),
+    scr("pbQuestComplete(:LOST_COIN)")]],
+  [nil, [
+    say("\\rRhoda: I'm still smiling about that coin."),
+    say("\\rEvery lost thing matters.")]],
+]), graphic: "Women 4", move: 0)])
 save_map(dir, 103, m)
 
 # ================= Hannah's apprentice (Cana House 12) =================
@@ -198,6 +179,33 @@ ap.replace([ap[0], page_like(ap[0], chain([
 ]), var: [28, 5])])
 save_map(dir, 109, m)
 
+# ================= The Cana shepherd (The Lost Sheep, Luke 15:3-7) =================
+m = load_map(dir, 86)
+shep = iv(m, :events).values.find { |e| iv(e, :name) == "Shepherd" } or raise "no Cana shepherd"
+sp = iv(shep, :pages)
+hill = [say("\\bShepherd: Hill men hide in the caves to the south."),
+        say("\\bTravel in daylight, and don't go alone.")]
+sp.replace([page_like(sp[0], chain([
+  ["pbQuestVar(:LOST_SHEEP) == 0", [
+    say("\\bShepherd: I had a hundred Wooloo. Now I count ninety-nine."),
+    say("\\bOne wandered off down the west road, to Route 3."),
+    say("\\bI'd leave the ninety-nine to find it, but they need me."),
+    say("\\bWill you go look? It loves to hide in tall grass."),
+    scr("pbQuestStart(:LOST_SHEEP)")]],
+  ["pbQuestVar(:LOST_SHEEP) == 1", [
+    say("\\bShepherd: Any sign of my Wooloo?"),
+    say("\\bIt went west, onto Route 3. Check the tall grass.")]],
+  ["pbQuestVar(:LOST_SHEEP) == 2", [
+    say("\\bShepherd: My Wooloo! You found it!"),
+    say("\\bEveryone, come celebrate with me!"),
+    say("\\bI found my lost sheep!"),
+    say("\\bHere. Take this, with my thanks."),
+    scr("pbReceiveItem(:RARECANDY)"),
+    scr("pbQuestComplete(:LOST_SHEEP)")]],
+  [nil, hill + [say("\\bAnd every one of my flock matters to me.")]],
+]))])
+save_map(dir, 86, m)
+
 # ================= Five vines in the Cana vineyard =================
 m = load_map(dir, 86)
 evs = iv(m, :events)
@@ -222,4 +230,4 @@ fbase = iv(farmer, :pages)[0]
   ])
 end
 save_map(dir, 86, m)
-puts "Quests set: Caleb ev#{iv(caleb, :id)}, Wooloo ev#{iv(wool, :id)}, Mara ev#{iv(mara, :id)}, apprentice ev#{iv(app, :id)}, 5 vines"
+puts "Quests set: Cana shepherd ev#{iv(shep, :id)}, Wooloo ev#{iv(wool, :id)}, Rhoda ev#{iv(rhoda, :id)}, apprentice ev#{iv(app, :id)}, 5 vines"

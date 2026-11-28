@@ -805,32 +805,46 @@ const leaveGuard = (() => {
 
 // Low battery: a banner over the game while the Chromebook is not plugged in and its battery is at
 // 20% or less. At 10% it turns red and the game is asked to save right away.
+// The ✕ closes it. A closed banner comes back only at the next, lower warning (10%), or after a recharge.
 function watchBattery(ctl: Int32Array) {
   const nav = navigator as Navigator & { getBattery?: () => Promise<EventTarget & { level: number; charging: boolean }> };
   if (!nav.getBattery) return;
   const banner = $("battery");
+  const msg = document.createElement("span");
+  const close = document.createElement("button");
+  close.className = "battery-close";
+  close.type = "button";
+  close.setAttribute("aria-label", "Close");
+  close.textContent = "✕";
+  banner.replaceChildren(msg, close);
   let warned = 0; // 0 none, 20 or 10: the lowest warning already given
+  let closed = 0; // the warning level the player closed (0 = not closed)
   nav.getBattery().then((b) => {
     const check = () => {
       const pct = Math.round(b.level * 100);
       if (b.charging || pct > 20) {
         banner.hidden = true;
-        if (b.charging || pct > 25) warned = 0;
+        if (b.charging || pct > 25) warned = closed = 0;
         return;
       }
       const critical = pct <= 10;
-      banner.hidden = false;
+      const level = critical ? 10 : 20;
+      banner.hidden = closed !== 0 && closed <= level;
       banner.classList.toggle("critical", critical);
-      banner.textContent = critical
+      msg.textContent = critical
         ? `🔋 ${pct}% battery! Plug in your Chromebook now.`
         : `🔋 ${pct}% battery. Plug in your Chromebook!`;
-      const level = critical ? 10 : 20;
       if (warned === 0 || level < warned) {
         warned = level;
         readAloud.say(critical ? "Your battery is almost empty. Plug in your Chromebook now." : "Your battery is low. Plug in your Chromebook.");
         if (critical) Atomics.store(ctl, CTL.SAVE_NOW, 1);
       }
     };
+    close.addEventListener("click", () => {
+      closed = Math.round(b.level * 100) <= 10 ? 10 : 20;
+      banner.hidden = true;
+      (document.querySelector("canvas") as HTMLElement | null)?.focus(); // keys go back to the game
+    });
     b.addEventListener("levelchange", check);
     b.addEventListener("chargingchange", check);
     check();
