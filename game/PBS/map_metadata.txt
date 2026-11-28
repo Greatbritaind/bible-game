@@ -208,6 +208,7 @@ MapSize = 1,111
 [042]   # Capernaum
 Name = Capernaum
 Outdoor = true
+Weather = Rain,10
 ShowArea = true
 MapPosition = 2,16,3
 #-------------------------------
@@ -249,6 +250,7 @@ Environment = Rock
 [048]   # Chorazin +
 Name = Chorazin
 Outdoor = true
+Weather = Rain,10
 ShowArea = true
 MapPosition = 2,16,1
 MapSize = 0,
@@ -426,6 +428,7 @@ MapPosition = 2,16,1
 [078]   # Route 1
 Name = Route 1
 Outdoor = true
+Weather = Rain,10
 ShowArea = true
 MapPosition = 2,16,2
 #-------------------------------
@@ -451,12 +454,14 @@ MapPosition = 2,15,5
 [085]   # Route 2
 Name = Route 2
 Outdoor = true
+Weather = Rain,10
 MapPosition = 2,16,4
 #-------------------------------
 [086]   # Cana
 Name = Cana
 MapPosition = 2,13,5
 Outdoor = true
+Weather = Rain,10
 ShowArea = true
 #-------------------------------
 [087]   # Cana Wedding Venue
@@ -535,3 +540,11 @@ MapPosition = 2,13,5
 Name = Nazareth Caves
 BattleBack = cave1
 Environment = Cave
+#-------------------------------
+[111]   # Route 3
+Name = Route 3
+Weather = Rain,10
+#-------------------------------
+[112]   # Nazareth
+Name = Nazareth
+Weather = Rain,10

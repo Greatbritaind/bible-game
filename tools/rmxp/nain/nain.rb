@@ -71,6 +71,8 @@ CROWD = ->(ev, base) { [page(base, []), page(base, [], switch: SW_ARRIVED, graph
 # The gate scene. Each "Gate trigger" tile starts it the first time the player steps on one.
 GATE_SCENE = ->(ev, base) {
   list = [
+    # The town is grey and heavy as the scene starts...
+    scr("$game_screen.start_tone_change(Tone.new(-20, -20, -20, 60), 20)"), wait(20),
     scr("pbExclaim($game_player)"), wait(16),
     scr("$game_map.events.each_value { |e| e.turn_toward_player if e.name.start_with?(\"Gate:\") }"),
     say("\\bMan: He was dead! We were carrying him out to bury him!"),
@@ -82,6 +84,8 @@ GATE_SCENE = ->(ev, base) {
     wait(10),
     # Fade out, clear the crowd (mother and son go home), fade back in.
     scr("pbFadeOutIn { $game_switches[#{SW_ARRIVED}] = true; $game_map.refresh }"),
+    # ...and slowly brightens as the crowd thins.
+    scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 60)"),
   ]
   [page(base, list, trigger: 1, graphic: :none, through: true),
    page(base, [], switch: SW_ARRIVED, graphic: :none, through: true)]
