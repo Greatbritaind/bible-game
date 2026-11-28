@@ -1,0 +1,436 @@
+#===============================================================================
+# RTJ Quests: a Quests screen in the pause menu (Story / Side Quests tabs) and a
+# "Quest started!" banner. Quests are worked out from the game's own switches,
+# variables and self switches, so nothing extra is saved and old saves just work.
+#
+# In events:
+#   pbQuestStart(:LOST_SHEEP)      sets the quest's variable to 1, shows "Quest started!"
+#   pbQuestStep(:LOST_SHEEP, 2)    sets it to 2, shows "Quest updated"
+#   pbQuestComplete(:LOST_SHEEP)   sets it to its last value, shows "Quest complete!"
+#   pbQuestBanner("Quest updated", "The Lost Sheep")   just the banner
+#
+# The web player's "What to do" panel reads the same list (RTJQuests::LIST).
+# Step text (:text) is the panel's longer wording; :short is what the Quests screen shows.
+#===============================================================================
+module RTJQuests
+  def self.visited?(map_id)
+    v = $PokemonGlobal.visitedMaps
+    !!(v && v[map_id])
+  end
+
+  def self.self_switch?(map_id, event_id, letter = "A")
+    $game_self_switches[[map_id, event_id, letter]] ? true : false
+  end
+
+  def self.var(id) = $game_variables[id].to_i
+
+  CHORAZIN = 48
+  CAPERNAUM = 42
+  CANA = 86
+  NAZARETH = 112
+  ARBEL_FOREST = 84
+  EZER = 9        # Arbel Forest event that battles Ezer and Tova; self switch A is on after
+  BARUCH = [112, 15]
+  DEX = 0
+  # Side quest progress variables (0 = not started)
+  V_SHEEP  = 31   # 1 asked, 2 found the Wooloo, 3 done
+  V_COIN   = 32   # 1 asked, 2 found the coin, 3 done
+  V_GRAPES = 33   # 1 asked, 2 picked all five, 3 done
+  V_GRAPE_COUNT = 34
+
+  LIST = [
+    # ---------------- Main quests ----------------
+    { id: :SCRIBE, title: "A Visit from the Scribe", type: :main, built: true,
+      giver: "Mom", where: "Chorazin", steps: [
+      { text: "Talk to Mom downstairs in your house.", short: "Talk to Mom downstairs", done: -> { $game_switches[61] } },
+      { text: "Meet Ezra upstairs in the Chorazin synagogue.", short: "Meet Ezra upstairs", done: -> { pbGet(7).to_i != 0 } },
+    ] },
+    { id: :PARCEL, title: "The Old Scribe's Parcel", type: :main, built: true,
+      giver: "Ezra", where: "Capernaum", steps: [
+      { text: "Go down Route 1 to Capernaum.", short: "Go to Capernaum", done: -> { visited?(CAPERNAUM) } },
+      { text: "Find the man in Capernaum who has Ezra's parcel.", short: "Get Ezra's parcel", done: -> { $bag.has?(:PARCEL) } },
+      { text: "Bring the parcel to Ezra in the Chorazin synagogue.", short: "Bring it to Ezra", done: -> { $player.has_pokedex } },
+    ] },
+    { id: :MAP, title: "A Map from Next Door", type: :main, built: true,
+      giver: "Ezra", where: "Chorazin", steps: [
+      { text: "Visit {rival}'s mom at her house in Chorazin.", short: "Visit {rival}'s mom", done: -> { $bag.has?(:TOWNMAP) } },
+    ] },
+    { id: :ROAD_CANA, title: "The Road to Cana", type: :main, built: true,
+      giver: "Ezra", where: "Route 2", steps: [
+      { text: "Take Route 2 from Capernaum toward Cana.", short: "Take Route 2", done: -> { visited?(ARBEL_FOREST) } },
+      { text: "Get past the Zealots at Arbel Forest's west gate.", short: "Get past the Zealots", done: -> { self_switch?(ARBEL_FOREST, EZER) } },
+      { text: "Go west into Cana.", short: "Go west into Cana", done: -> { visited?(CANA) } },
+    ] },
+    { id: :WEDDING, title: "The Wedding at Cana", type: :main, built: true,
+      giver: "The servants", where: "Cana",
+      verse: ["\"You have saved the best", "wine until now.\"", "John 2:10"], steps: [
+      { text: "Find the wine room at the wedding in Cana.", short: "Find the wine room", done: -> { pbGet(28).to_i >= 1 } },
+      { text: "Fill the empty jug with water at a well in Cana.", short: "Fill the jug at a well", done: -> { pbGet(28).to_i >= 2 } },
+      { text: "Pour the water into the stone jars in the wine room.", short: "Fill the stone jars", done: -> { pbGet(28).to_i >= 4 } },
+      { text: "Take the cup to the Master of the Feast.", short: "Take the cup in", done: -> { pbGet(28).to_i >= 5 } },
+    ] },
+    { id: :CANA_SEAL, title: "The Cana Seal", type: :main, built: true,
+      giver: "Master Hannah", where: "Cana Seal House", steps: [
+      { text: "Earn the Cana Seal from Master Hannah at the Seal House.", short: "Beat Master Hannah", done: -> { $player.badges[0] } },
+    ] },
+    { id: :NAZARETH, title: "South to Nazareth", type: :main, built: true,
+      giver: "Ezra", where: "Nazareth",
+      verse: ["\"The stone the builders", "rejected has become", "the cornerstone.\"  Ps. 118:22"], steps: [
+      { text: "Go through the Nazareth Caves to reach Nazareth.", short: "Go through the caves", done: -> { visited?(NAZARETH) } },
+      { text: "Earn the Nazareth Seal from Master Jotham at the Seal House.", short: "Beat Master Jotham", done: -> { $player.badges[1] } },
+    ] },
+    { id: :NAIN, title: "The Quiet Town", type: :main, built: false, giver: "", where: "Nain", steps: [
+      { text: "Take Route 4 east to Nain. The road is through Eli's house.", short: "Take Route 4 to Nain", done: -> { false } },
+      { text: "Walk through Nain and see what is happening.", short: "See what's happening", done: -> { false } },
+    ] },
+    { id: :BACK_CAPERNAUM, title: "Back to Capernaum", type: :main, built: false, giver: "", where: "Capernaum", steps: [
+      { text: "Take the Tabor road north, back to Capernaum.", short: "Go back to Capernaum", done: -> { false } },
+      { text: "Try the Seal House in Capernaum. You have two seals now.", short: "Try the Seal House", done: -> { false } },
+      { text: "Find the guild's stolen strongbox in the Arbel Forest cave.", short: "Find the strongbox", done: -> { false } },
+      { text: "Bring the strongbox back to Master Nahum in Capernaum.", short: "Bring it to Nahum", done: -> { false } },
+      { text: "Earn the Capernaum Seal from Master Nahum.", short: "Beat Master Nahum", done: -> { $player.badges[2] } },
+    ] },
+    { id: :WATER, title: "Onto the Water", type: :main, built: false, giver: "", where: "Route 5", steps: [
+      { text: "Show your Capernaum Seal to the Roman guards on Route 5.", short: "Pass the Roman guards", done: -> { false } },
+      { text: "Use Surf to go out on the Sea of Galilee.", short: "Surf onto the sea", done: -> { false } },
+    ] },
+
+    # ---------------- Side quests ----------------
+    { id: :LOST_SHEEP, title: "The Lost Sheep", type: :side, built: true, var: V_SHEEP, last: 3,
+      giver: "Shepherd Caleb", where: "Route 3",
+      verse: ["\"Rejoice with me!", "I found my lost sheep.\"", "Luke 15:6"],
+      appears: -> { var(V_SHEEP) >= 1 }, steps: [
+      { text: "Caleb lost a Wooloo. Look for it on Route 3.", short: "Talk to Caleb", done: -> { var(V_SHEEP) >= 1 } },
+      { text: "Find Caleb's lost Wooloo somewhere on Route 3.", short: "Find the lost Wooloo", done: -> { var(V_SHEEP) >= 2 } },
+      { text: "Bring the Wooloo back to Caleb on Route 3.", short: "Bring it back to Caleb", done: -> { var(V_SHEEP) >= 3 } },
+    ] },
+    { id: :LOST_COIN, title: "The Lost Coin", type: :side, built: true, var: V_COIN, last: 3,
+      giver: "Weaver Mara", where: "Mara's house, Cana",
+      verse: ["\"Rejoice with me!", "I found my lost coin.\"", "Luke 15:9"],
+      appears: -> { var(V_COIN) >= 1 }, steps: [
+      { text: "Mara lost a silver coin. Search her house in Cana.", short: "Talk to Mara", done: -> { var(V_COIN) >= 1 } },
+      { text: "Search Mara's house in Cana, by the pond.", short: "Search her house", done: -> { var(V_COIN) >= 2 } },
+      { text: "Bring the coin back to Mara on Route 3.", short: "Bring Mara the coin", done: -> { var(V_COIN) >= 3 } },
+    ] },
+    { id: :GRAPES, title: "The Grape Harvest", type: :side, built: true, var: V_GRAPES, last: 3,
+      giver: "Hannah's apprentice", where: "Cana vineyard",
+      verse: ["\"I am the vine;", "you are the branches.\"", "John 15:5"],
+      appears: -> { var(V_GRAPES) >= 1 }, steps: [
+      { text: "Pick grapes at the vineyard in the middle of Cana.", short: "Talk to the apprentice", done: -> { var(V_GRAPES) >= 1 } },
+      { text: "Pick 5 bunches of grapes at the Cana vineyard.", short: -> { "Pick grapes (#{[var(V_GRAPE_COUNT), 5].min}/5)" }, done: -> { var(V_GRAPES) >= 2 } },
+      { text: "Bring the grapes to the apprentice by the Seal House.", short: "Tread them together", done: -> { var(V_GRAPES) >= 3 } },
+    ] },
+    { id: :BARUCH, title: "Ezra's Scroll", type: :side, built: true,
+      giver: "Baruch", where: "Nazareth",
+      appears: -> { RTJQuests.self_switch?(*BARUCH, "B") || RTJQuests.self_switch?(*BARUCH, "A") }, steps: [
+      { text: "Show Baruch your scroll in Nazareth.", short: "Meet Baruch", done: -> { RTJQuests.self_switch?(*BARUCH, "B") || RTJQuests.self_switch?(*BARUCH, "A") } },
+      { text: "Catch 10 kinds of Pokémon, then see Baruch.", short: -> { "Catch 10 kinds (#{[($player.pokedex.owned_count(DEX) rescue 0), 10].min}/10)" },
+        done: -> { RTJQuests.self_switch?(*BARUCH, "A") } },
+    ] },
+    { id: :WITNESS, title: "The Witness Case", type: :side, built: true,
+      giver: "Ezra", where: "Everywhere",
+      appears: -> { $game_switches[70] }, steps: [
+      { text: "Get Ezra's case for keeping what people give you.", short: "Get Ezra's case", done: -> { $game_switches[70] } },
+      # Finishes at the ending scene with Ezra, never by count, so no one gets stuck.
+      { text: "Find things people give you. Keep them in Ezra's case.", short: -> { "Collect (#{(pbWitnessCount rescue 0)} so far)" }, done: -> { false } },
+    ] },
+    { id: :FATHER, title: "A Letter from Father", type: :side, built: false, giver: "", where: "Route 2",
+      appears: -> { false }, steps: [
+      { text: "Visit the old courier's house on Route 2.", short: "Visit the courier's house", done: -> { false } },
+    ] },
+  ].freeze
+
+  def self.get(id) = LIST.find { |q| q[:id] == id }
+
+  def self.call(x)
+    x.respond_to?(:call) ? x.call : x
+  rescue StandardError
+    nil
+  end
+
+  def self.fill(text)
+    rival = (pbGet(12).to_s rescue "")
+    rival = "your friend" if rival.empty? || rival == "0"
+    text.to_s.gsub("{rival}", rival).gsub("{player}", $player.name.to_s)
+  end
+
+  # Index of the first unfinished step (steps.size when finished). A later step being done
+  # counts the earlier ones as done too.
+  def self.step_index(quest)
+    last = quest[:steps].rindex { |st| call(st[:done]) ? true : false }
+    last ? last + 1 : 0
+  end
+
+  def self.done?(quest) = step_index(quest) >= quest[:steps].size
+
+  def self.short(step) = fill(call(step[:short]) || step[:text])
+
+  # Story tab: the current main quest first, then finished ones (newest first).
+  def self.story
+    mains = LIST.select { |q| q[:type] == :main }
+    cur = mains.index { |q| !done?(q) }
+    finished = cur ? mains[0...cur] : mains
+    current = cur && mains[cur][:built] ? [mains[cur]] : []
+    current + finished.reverse
+  end
+
+  # Side tab: active ones first, then finished ones.
+  def self.sides
+    shown = LIST.select { |q| q[:type] == :side && q[:built] && call(q[:appears]) }
+    shown.reject { |q| done?(q) } + shown.select { |q| done?(q) }
+  end
+
+  #-----------------------------------------------------------------------------
+  # Banner
+  #-----------------------------------------------------------------------------
+  class Banner
+    SLIDE = 12
+    HOLD = 150
+    def initialize(head, title)
+      @viewport = Viewport.new(0, 0, Graphics.width, Graphics.height)
+      @viewport.z = 99_999
+      @sprite = Sprite.new(@viewport)
+      @sprite.bitmap = RPG::Cache.load_bitmap("Graphics/UI/Quests/", "banner").clone
+      @sprite.x = (Graphics.width - @sprite.bitmap.width) / 2
+      @sprite.y = -@sprite.bitmap.height
+      bmp = @sprite.bitmap
+      w = bmp.width
+      pbSetSmallFont(bmp)
+      pbDrawTextPositions(bmp, [[head, w / 2, 7, :center, Color.new(40, 120, 50), Color.new(213, 192, 148)]])
+      pbSetSystemFont(bmp)
+      pbDrawTextPositions(bmp, [[title, w / 2, 24, :center, Color.new(43, 33, 24), Color.new(213, 192, 148)]])
+      @frame = 0
+    end
+
+    def update
+      return if disposed?
+      @frame += 1
+      h = @sprite.bitmap.height
+      if @frame <= SLIDE
+        @sprite.y = -h + ((h + 10) * @frame / SLIDE)
+      elsif @frame > SLIDE + HOLD
+        t = @frame - SLIDE - HOLD
+        @sprite.y = 10 - ((h + 10) * t / SLIDE)
+        dispose if t >= SLIDE
+      end
+    end
+
+    def disposed? = @sprite.nil? || @sprite.disposed?
+
+    def dispose
+      return if disposed?
+      @sprite.bitmap&.dispose
+      @sprite.dispose
+      @viewport.dispose
+      @sprite = nil
+    end
+  end
+
+  @banners = []
+  def self.banner(head, title)
+    @banners.each(&:dispose)
+    @banners = [Banner.new(head, title)]
+    pbSEPlay("Mining found all", 80)
+    ReadAloud.say("#{head} #{title}.") if defined?(ReadAloud)
+  rescue StandardError
+    nil
+  end
+
+  def self.update_banners
+    return if @banners.empty?
+    @banners.each(&:update)
+    @banners.reject!(&:disposed?)
+  end
+
+  #-----------------------------------------------------------------------------
+  # Quests screen
+  #-----------------------------------------------------------------------------
+  class Scene
+    INK = Color.new(43, 33, 24)
+    SHADOW = Color.new(213, 192, 148)
+    SOFT = Color.new(100, 75, 50)
+    FADED = Color.new(130, 110, 90)
+    ROWS = 5
+    ROW_H = 56
+
+    def main
+      @tab = 1   # side quests first: that's what students check most
+      @sel = [0, 0]
+      @top = [0, 0]
+      @viewport = Viewport.new(0, 0, Graphics.width, Graphics.height)
+      @viewport.z = 99_999
+      @sprites = {}
+      @sprites["bg"] = IconSprite.new(0, 0, @viewport)
+      @sprites["bg"].setBitmap("Graphics/UI/Quests/bg")
+      @sprites["overlay"] = BitmapSprite.new(Graphics.width, Graphics.height, @viewport)
+      @lists = [RTJQuests.story, RTJQuests.sides]
+      @tab = 0 if @lists[1].empty?
+      refresh
+      pbFadeInAndShow(@sprites) { update_sprites }
+      loop do
+        Graphics.update
+        Input.update
+        update_sprites
+        if Input.trigger?(Input::BACK)
+          pbPlayCloseMenuSE
+          break
+        elsif Input.trigger?(Input::LEFT) || Input.trigger?(Input::RIGHT)
+          @tab = 1 - @tab
+          pbPlayCursorSE
+          refresh
+        elsif Input.repeat?(Input::UP) || Input.repeat?(Input::DOWN)
+          list = @lists[@tab]
+          next if list.size < 2
+          @sel[@tab] = (@sel[@tab] + (Input.repeat?(Input::UP) ? -1 : 1)) % list.size
+          @top[@tab] = @sel[@tab] if @sel[@tab] < @top[@tab]
+          @top[@tab] = @sel[@tab] - ROWS + 1 if @sel[@tab] >= @top[@tab] + ROWS
+          pbPlayCursorSE
+          refresh
+        end
+      end
+      pbFadeOutAndHide(@sprites) { update_sprites }
+      pbDisposeSpriteHash(@sprites)
+      @viewport.dispose
+    end
+
+    def update_sprites = pbUpdateSpriteHash(@sprites)
+
+    def text(bmp, s, x, y, color = INK, align = :center)
+      pbDrawTextPositions(bmp, [[s, x, y, align, color, SHADOW]])
+    end
+
+    def blit(bmp, file, x, y)
+      b = RPG::Cache.load_bitmap("Graphics/UI/Quests/", file)
+      bmp.blt(x, y, b, b.rect)
+    end
+
+    def refresh
+      bmp = @sprites["overlay"].bitmap
+      bmp.clear
+      # tabs
+      [["Story", 128], ["Side Quests", 384]].each_with_index do |(label, x), i|
+        on = i == @tab
+        blit(bmp, on ? "tab_on" : "tab_off", x - 96, 8)
+        pbSetSystemFont(bmp)
+        text(bmp, label, x, 10, on ? INK : FADED)
+      end
+      list = @lists[@tab]
+      if list.empty?
+        pbSetNarrowFont(bmp)
+        text(bmp, "No quests yet.", 118, 196, SOFT)
+        text(bmp, "Talk to people", 369, 180, SOFT)
+        text(bmp, "you meet!", 369, 208, SOFT)
+        return
+      end
+      # list
+      pbSetNarrowFont(bmp)
+      list[@top[@tab], ROWS].each_with_index do |q, row|
+        i = @top[@tab] + row
+        y = 64 + (row * ROW_H)
+        if i == @sel[@tab]
+          blit(bmp, "row_sel", 16, y)
+          arrow = RPG::Cache.load_bitmap("Graphics/UI/", "sel_arrow")
+          bmp.blt(22, y + 10, arrow, arrow.rect)
+        end
+        done = RTJQuests.done?(q)
+        text(bmp, q[:title], 128, y + 9, done ? FADED : INK)
+        blit(bmp, "check_on", 198, y + 15) if done
+      end
+      # little arrows when the list scrolls
+      if @top[@tab] > 0
+        a = RPG::Cache.load_bitmap("Graphics/UI/", "up_arrow") rescue nil
+        bmp.blt(118 - a.width / 2 + 10, 56, a, a.rect) if a
+      end
+      if @top[@tab] + ROWS < list.size
+        a = RPG::Cache.load_bitmap("Graphics/UI/", "down_arrow") rescue nil
+        bmp.blt(118 - a.width / 2 + 10, 374 - a.height + 4, a, a.rect) if a
+      end
+      draw_detail(bmp, list[@sel[@tab]])
+    end
+
+    def draw_detail(bmp, q)
+      cx = 369
+      pbSetSystemFont(bmp)
+      text(bmp, q[:title], cx, 66)
+      pbSetSmallFont(bmp)
+      text(bmp, "From: #{RTJQuests.fill(q[:giver])}", cx, 104, SOFT) unless q[:giver].to_s.empty?
+      text(bmp, "Where: #{q[:where]}", cx, 124, SOFT) unless q[:where].to_s.empty?
+      # steps, as one centered block of checkboxes
+      cur = RTJQuests.step_index(q)
+      steps = q[:steps].map { |st| RTJQuests.short(st) }
+      pbSetNarrowFont(bmp)
+      widest = steps.map { |s| bmp.text_size(s).width }.max || 0
+      bx = cx - ((18 + 12 + widest) / 2)
+      top = 150 + ((4 - [steps.size, 4].min) * 18)
+      steps.first(4).each_with_index do |s, i|
+        y = top + (i * 36)
+        blit(bmp, i < cur ? "check_on" : "check_off", bx, y + 7)
+        text(bmp, s, bx + 30, y, i < cur ? FADED : INK, :left)
+      end
+      # verse
+      pbSetSmallFont(bmp)
+      (q[:verse] || []).each_with_index { |line, i| text(bmp, line, cx, 308 + (i * 20), SOFT) }
+      say = RTJQuests.done?(q) ? "#{q[:title]}. Complete." : "#{q[:title]}. #{steps[cur]}."
+      ReadAloud.say(say) if defined?(ReadAloud) && say != @last_said
+      @last_said = say
+    end
+  end
+
+  def self.open
+    pbFadeOutIn { Scene.new.main }
+  end
+end
+
+#-------------------------------------------------------------------------------
+# Event helpers
+#-------------------------------------------------------------------------------
+def pbQuestBanner(head, title) = RTJQuests.banner(head, title)
+
+def pbQuestStart(id)
+  q = RTJQuests.get(id) or return
+  $game_variables[q[:var]] = 1 if q[:var] && $game_variables[q[:var]].to_i < 1
+  $game_map.need_refresh = true
+  RTJQuests.banner(_INTL("Quest started!"), q[:title])
+end
+
+def pbQuestStep(id, value)
+  q = RTJQuests.get(id) or return
+  $game_variables[q[:var]] = value if q[:var]
+  $game_map.need_refresh = true
+  RTJQuests.banner(_INTL("Quest updated"), q[:title])
+end
+
+def pbQuestComplete(id)
+  q = RTJQuests.get(id) or return
+  $game_variables[q[:var]] = q[:last] if q[:var] && q[:last]
+  $game_map.need_refresh = true
+  RTJQuests.banner(_INTL("Quest complete!"), q[:title])
+end
+
+def pbQuestVar(id) = (q = RTJQuests.get(id)) && q[:var] ? $game_variables[q[:var]].to_i : 0
+
+# Banner keeps moving on the map and while message boxes are open.
+module RTJQuestsMapHook
+  def update
+    super
+    RTJQuests.update_banners
+  end
+
+  def miniupdate
+    super
+    RTJQuests.update_banners
+  end
+end
+Scene_Map.prepend(RTJQuestsMapHook)
+
+MenuHandlers.add(:pause_menu, :quests, {
+  "name"      => _INTL("Quests"),
+  "order"     => 35,
+  "condition" => proc { next $player.has_pokedex || RTJQuests.sides.any? },
+  "effect"    => proc { |menu|
+    pbPlayDecisionSE
+    RTJQuests.open
+    menu.pbRefresh
+    next false
+  }
+})

@@ -94,6 +94,10 @@ module RTJGuide
       ] },
   ].freeze
 
+  # The game's Quests plugin owns the list when it's there, so the panel and the in-game
+  # Quests screen always agree. The list above is the fallback for older game builds.
+  def self.quests = defined?(RTJQuests) ? RTJQuests::LIST : QUESTS
+
   END_TEXT = "You reached the end of the story so far! Catch Pokémon while more is made."
 
   # Index of the first unfinished step (steps.size when finished). A later step being done
@@ -118,7 +122,7 @@ module RTJGuide
 
   # The main quest to show: the first unfinished one. nil means the end of what's built.
   def self.main_quest
-    QUESTS.each do |q|
+    quests.each do |q|
       next unless q[:type] == :main
       info = quest_info(q)
       next unless info
@@ -128,7 +132,7 @@ module RTJGuide
   end
 
   def self.side_quests
-    QUESTS.select { |q| q[:type] == :side && q[:built] }.filter_map do |q|
+    quests.select { |q| q[:type] == :side && q[:built] }.filter_map do |q|
       shown = begin
         q[:appears].call
       rescue StandardError
