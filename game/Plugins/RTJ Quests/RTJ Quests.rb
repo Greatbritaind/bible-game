@@ -95,6 +95,16 @@ module RTJQuests
       { text: "Use Surf to go out on the Sea of Galilee.", short: "Surf onto the sea", done: -> { false } },
     ] },
 
+    # ---------------- Goals (Story tab, not part of the main quest order) ----------------
+    { id: :SEALS, title: "The Eight Seals", type: :goal, built: true,
+      giver: "The Seal Houses", where: "All of Galilee",
+      appears: -> { $player.has_pokedex }, steps: [
+        ["Cana", 0], ["Nazareth", 1], ["Capernaum", 2], ["Magdala", 3],
+        ["Tiberias", 4], ["Gadara", 5], ["Bethsaida", 6], ["Jericho", 7],
+      ].map { |town, i|
+        { text: "Earn seal #{i + 1} in #{town}.", short: "Seal #{i + 1} \u2014 #{town}", done: -> { $player.badges[i] } }
+      } },
+
     # ---------------- Side quests ----------------
     { id: :LOST_SHEEP, title: "The Lost Sheep", type: :side, built: true, var: V_SHEEP, last: 3,
       giver: "A shepherd in Cana", where: "Route 3",
@@ -172,7 +182,15 @@ module RTJQuests
     last ? last + 1 : 0
   end
 
-  def self.done?(quest) = step_index(quest) >= quest[:steps].size
+  def self.done?(quest)
+    return quest[:steps].all? { |st| call(st[:done]) } if quest[:type] == :goal
+    step_index(quest) >= quest[:steps].size
+  end
+
+  def self.step_done?(quest, i)
+    return call(quest[:steps][i][:done]) ? true : false if quest[:type] == :goal
+    i < step_index(quest)
+  end
 
   def self.short(step) = fill(call(step[:short]) || step[:text])
 
@@ -182,7 +200,8 @@ module RTJQuests
     cur = mains.index { |q| !done?(q) }
     finished = cur ? mains[0...cur] : mains
     current = cur && mains[cur][:built] ? [mains[cur]] : []
-    current + finished.reverse
+    goals = LIST.select { |q| q[:type] == :goal && q[:built] && call(q[:appears]) }
+    current + goals + finished.reverse
   end
 
   # Side tab: active ones first, then finished ones.
@@ -419,22 +438,28 @@ module RTJQuests
       pbSetSmallFont(bmp)
       text(bmp, "From: #{RTJQuests.fill(q[:giver])}", cx, 107, SOFT) unless q[:giver].to_s.empty?
       text(bmp, "Where: #{q[:where]}", cx, 127, SOFT) unless q[:where].to_s.empty?
-      # steps, as one centered block of checkboxes
+      # steps, as one centered block of checkboxes (small rows when there are more than 4)
       cur = RTJQuests.step_index(q)
       steps = q[:steps].map { |st| RTJQuests.short(st) }
-      pbSetNarrowFont(bmp)
+      small = steps.size > 4
+      small ? pbSetSmallFont(bmp) : pbSetNarrowFont(bmp)
+      box = small ? 14 : 18
+      row_h = small ? 19 : 36
       widest = steps.map { |s| bmp.text_size(s).width }.max || 0
-      bx = cx - ((18 + 12 + widest) / 2)
-      top = 150 + ((4 - [steps.size, 4].min) * 18)
-      steps.first(4).each_with_index do |s, i|
-        y = top + (i * 36)
-        blit(bmp, i < cur ? "check_on" : "check_off", bx, y + 7)
-        text(bmp, s, bx + 30, y + 6, i < cur ? FADED : INK, :left)
+      bx = cx - ((box + 10 + widest) / 2)
+      shown = steps.first(small ? 8 : 4)
+      top = small ? 146 : 150 + ((4 - shown.size) * 18)
+      shown.each_with_index do |s, i|
+        y = top + (i * row_h)
+        done = RTJQuests.step_done?(q, i)
+        blit(bmp, (small ? "check_s_" : "check_") + (done ? "on" : "off"), bx, y + (small ? 3 : 7))
+        text(bmp, s, bx + box + 10, y + (small ? 0 : 6), done ? FADED : INK, :left)
       end
       # verse
       pbSetSmallFont(bmp)
       (q[:verse] || []).each_with_index { |line, i| text(bmp, line, cx, 311 + (i * 20), SOFT) }
-      say = RTJQuests.done?(q) ? "#{q[:title]}. Complete." : "#{q[:title]}. #{steps[cur]}."
+      nxt = steps.each_index.find { |i| !RTJQuests.step_done?(q, i) }
+      say = RTJQuests.done?(q) ? "#{q[:title]}. Complete." : "#{q[:title]}. #{steps[nxt || cur]}."
       ReadAloud.say(say) if defined?(ReadAloud) && say != @last_said
       @last_said = say
     end
