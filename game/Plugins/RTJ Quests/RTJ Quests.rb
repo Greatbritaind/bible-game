@@ -420,14 +420,8 @@ module RTJQuests
         text(bmp, fit(bmp, q[:title], NAME_W), NAME_X, y + 14, color, :left)
       end
       # little arrows when the list scrolls
-      if @top[@tab] > 0
-        a = RPG::Cache.load_bitmap("Graphics/UI/", "up_arrow") rescue nil
-        bmp.blt(118 - a.width / 2 + 10, 56, a, a.rect) if a
-      end
-      if @top[@tab] + ROWS < list.size
-        a = RPG::Cache.load_bitmap("Graphics/UI/", "down_arrow") rescue nil
-        bmp.blt(118 - a.width / 2 + 10, 374 - a.height + 4, a, a.rect) if a
-      end
+      blit(bmp, "more_up", 111, 58) if @top[@tab] > 0
+      blit(bmp, "more_down", 111, 363) if @top[@tab] + ROWS < list.size
       draw_detail(bmp, list[@sel[@tab]])
     end
 
