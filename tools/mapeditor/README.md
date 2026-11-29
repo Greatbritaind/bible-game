@@ -18,6 +18,7 @@ Then publish OUT_DIR/index.html to the artifact URL above with every file under 
 4. Add an entry to state.json "changes" for Claude's own map edits: {at, note, maps: [ids], before: <commit before the change>}
    so the editor can show before/after.
 5. Re-export and republish the editor.
+6. Britain's standing rule: when she says she sent an update, publish the game right away (main ff-merge + push) — no need to wait for "publish".
 
 Notes: `notes/<id>` {map, x, y, text, by: "britain"|"claude", status: "open"|"done", replies: [{by, text, at}]}.
 Reply by appending to `replies`; mark finished ones "done".
