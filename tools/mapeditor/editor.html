@@ -1046,7 +1046,7 @@ function showEventPanel(ev) {
     b.onclick = () => openMap(ev.dest[0]);
     kids.push(b);
   }
-  const clean = (t) => t.replace(/\\[a-zA-Z]+(\[[^\]]*\])?/g, "").replace(/\\[.|!<>^]/g, "").trim();
+  const clean = (t) => t.replace(/\\(?:se|me|wtnp|wt|ts|op|cl|ch|c|v|n|w|f|i|u)\[[^\]]*\]/g, "").replace(/\\(?:PN|pn|PM|pm|G|b|r|l|\.|\||!|<|>|\^)/g, "").trim();
   if (ev.text?.length) kids.push(el("p", "ev-text", ev.text.slice(0, 12).map(clean).join("\n") + (ev.text.length > 12 ? "\n…" : "")));
   const d = drafts[cur.id]?.ev?.[ev.id];
   if (d) {
@@ -1124,7 +1124,7 @@ function removeEvent(ev) {
 // lines that break the game's text rules (two short lines per box, never name Jesus)
 function textIssues(ev) {
   const out = [];
-  const clean = (t) => t.replace(/\\[a-zA-Z]+(\[[^\]]*\])?/g, "").replace(/\\[.|!<>^]/g, "").trim();
+  const clean = (t) => t.replace(/\\(?:se|me|wtnp|wt|ts|op|cl|ch|c|v|n|w|f|i|u)\[[^\]]*\]/g, "").replace(/\\(?:PN|pn|PM|pm|G|b|r|l|\.|\||!|<|>|\^)/g, "").trim();
   for (const t of ev.text || []) {
     const c = clean(t);
     if (/\bjesus\b/i.test(c)) out.push(`Names Jesus: "${c.slice(0, 50)}". Say "the teacher" instead.`);
