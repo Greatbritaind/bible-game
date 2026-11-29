@@ -111,6 +111,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
 
   function showWait() {
     view = "wait";
+    body.dataset.view = "wait";
     const round = play.gcRound;
     body.replaceChildren(
       el("p", "gc-big", round?.state === "done" ? "That round is over." : "Waiting for your teacher to start the round…"),
@@ -137,6 +138,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
 
   function showQuestion() {
     view = "q";
+    body.dataset.view = "q";
     const { q, order } = cur!;
     const head = el("div", "gc-qhead");
     head.append(el("p", "gc-q", q.q), button("gc-read", "🔊", () => voice.read(spoken())));
@@ -183,6 +185,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     bar();
     // feedback: the right one turns green, a wrong pick turns red
     view = "fb";
+    body.dataset.view = "fb";
     const btns = [...body.querySelectorAll<HTMLButtonElement>(".gc-ans")];
     btns.forEach((b, j) => {
       b.disabled = true;
@@ -202,6 +205,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
 
   function showShop() {
     view = "shop";
+    body.dataset.view = "shop";
     const list = el("div", "gc-shop");
     for (const u of UPGRADES) {
       const lv = st!.lv[u.key];
@@ -236,6 +240,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
 
   function showOver() {
     view = "over";
+    body.dataset.view = "over";
     const b = play.gcBoard;
     const r = b && b.id === roundId ? b.ranks[play.uid] : 0;
     const top = el("ol", "gc-top");
