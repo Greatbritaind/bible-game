@@ -33,8 +33,9 @@ EventHandlers.add(:following_pkmn_appear, :map_flag_remove, proc { |pkmn|
 #-------------------------------------------------------------------------------
 EventHandlers.add(:following_pkmn_appear, :surfing, proc { |pkmn|
   # Road to Jerusalem: no Pokémon follows while you're surfing (Britain's call).
-  next false if ($PokemonGlobal.surfing && !$game_temp.ending_surf) ||
-                (FollowingPkmn.get_event&.terrain_tag&.can_surf && FollowingPkmn.active?)
+  # (No exception for the moment you jump off: that flag can stay set and let it swim along.)
+  next false if $PokemonGlobal.surfing || $PokemonGlobal.diving ||
+                FollowingPkmn.get_event&.terrain_tag&.can_surf
 })
 #-------------------------------------------------------------------------------
 EventHandlers.add(:following_pkmn_appear, :diving, proc { |pkmn|
@@ -48,3 +49,12 @@ EventHandlers.add(:following_pkmn_appear, :diving, proc { |pkmn|
   end
 })
 #-------------------------------------------------------------------------------
+#-------------------------------------------------------------------------------
+# Road to Jerusalem: if a follower is still showing once you're on the water,
+# hide it on your next step.
+#-------------------------------------------------------------------------------
+EventHandlers.add(:on_step_taken, :rtj_no_surf_follower, proc { |event|
+  next if event != $game_player || !$PokemonGlobal.surfing
+  next if !FollowingPkmn.can_check? || !FollowingPkmn.active?
+  FollowingPkmn.refresh(false)
+})
