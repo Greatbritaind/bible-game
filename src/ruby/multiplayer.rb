@@ -114,6 +114,11 @@ module RTJMP
       @checked_pending = true
       check_pending
     end
+    if $__warp && !$__warp.empty? && safe?
+      w = $__warp
+      $__warp = nil
+      @queue << { "k" => "warp", "to" => w }
+    end
     run_queue if !@queue.empty? && safe?
     talk_to_classmate if @active && safe? && Input.trigger?(Input::USE)
   rescue StandardError => e
@@ -309,6 +314,7 @@ module RTJMP
     when "question" then run_question(m)
     when "swarm_note" then run_swarm_note(m)
     when "trade_ask" then answer_trade(m)
+    when "warp" then run_warp(m)
     when "gc_go" then run_gc_go(m)
     when "gc_back" then run_gc_back(m)
     end
@@ -821,6 +827,14 @@ module RTJMP
       $game_map.autoplay
       $game_map.refresh
     end
+  end
+
+  # The Map Editor's "Play here" (?editwarp=map,x,y): put the player on that tile once, after the save loads
+  def self.run_warp(m)
+    map, x, y = m["to"].to_s.split(",").map(&:to_i)
+    infos = (pbLoadMapInfos rescue load_data("Data/MapInfos.rxdata"))
+    return unless infos && infos[map]
+    teleport(map, x, y, 2)
   end
 
   def self.run_gc_go(m)

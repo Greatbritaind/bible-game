@@ -1316,6 +1316,8 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], passwordChe
       ? new URLSearchParams(location.search).get("tradeserver")!
       : TRADE_SERVER,
     debugCommand: /[?&]debug/.test(location.search) ? (new URLSearchParams(location.search).get("cmd") ?? undefined) : undefined,
+    // the Map Editor's "Play here": map,x,y
+    warp: /^\d{1,4},\d{1,4},\d{1,4}$/.test(new URLSearchParams(location.search).get("editwarp") ?? "") ? new URLSearchParams(location.search).get("editwarp")! : undefined,
   };
   worker.postMessage(msg);
 }

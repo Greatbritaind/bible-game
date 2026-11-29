@@ -92,6 +92,8 @@ export interface StartMessage {
   debug: boolean;
   /** Test-only: Ruby code to run once the player is on a map (from ?cmd= with ?debug). */
   debugCommand?: string;
+  /** The Map Editor's "Play here": "map,x,y" — after the save loads, the player is put on that tile. */
+  warp?: string;
   /** Address of the trade mailbox (see public/config.json / TRADE_SERVER). */
   tradeServer: string;
 }

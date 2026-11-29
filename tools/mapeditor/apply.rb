@@ -1,0 +1,135 @@
+# Writes a Map Editor send into the game's map files.
+# Usage: ruby tools/mapeditor/apply.rb GAME_DIR SEND.json [SEND_ID]
+#   SEND.json is the send document from the editor's "sends" collection (ArtifactData get).
+#   Tiles change only where the map still has the value the editor started from; anything changed
+#   in the meantime (on the PC, or by Claude) is kept and reported as a clash.
+# Prints a report; exits 1 if nothing could be applied.
+require "json"
+require "base64"
+require "digest"
+require_relative "../rmxp/stubs.rb"
+module GameData; class MapMetadata; end; end
+
+game, file, send_id = ARGV
+abort "usage: apply.rb GAME_DIR SEND.json [SEND_ID]" unless game && file
+data = File.join(game, "Data")
+send = JSON.parse(File.read(file))
+send = send["data"] if send["data"].is_a?(Hash) && send["data"]["maps"]
+
+def table_parts(t)
+  d = iv(t, :d)
+  _dims, xs, ys, zs, _n = d[0, 20].unpack("l<5")
+  [xs, ys, zs, d[20..].unpack("s<*")]
+end
+def make_table(t, w, h, cells)
+  t.d = [3, w, h, 3, w * h * 3].pack("l<5") + cells.pack("s<*")
+  t
+end
+mapfile = ->(id) { File.join(data, format("Map%03d.rxdata", id)) }
+
+infos = Marshal.load(File.binread(File.join(data, "MapInfos.rxdata")))
+report = []
+changed_any = false
+new_ids = {}
+
+send["maps"].each do |m|
+  label = m["name"] || m["id"]
+  if m["isNew"]
+    src_id = m["isNew"]["copyOf"].to_i
+    id = (infos.keys.max || 0) + 1
+    id += 1 while File.exist?(mapfile.(id))
+    map = Marshal.load(File.binread(mapfile.(src_id)))
+    info = Marshal.load(Marshal.dump(infos[src_id]))
+    info.instance_variable_set(:@name, m["isNew"]["name"].to_s)
+    info.instance_variable_set(:@parent_id, m["isNew"]["parent"].to_i)
+    info.instance_variable_set(:@order, infos.values.map { |v| iv(v, :order) }.max + 1)
+    infos[id] = info
+    new_ids[m["id"]] = id
+    report << "NEW map #{id} \"#{m['isNew']['name']}\" (copy of #{src_id}, under #{m['isNew']['parent']})"
+  else
+    id = m["id"].to_i
+    raw = File.binread(mapfile.(id))
+    map = Marshal.load(raw)
+    v = Digest::SHA1.hexdigest(raw)[0, 12]
+    report << "#{label} (map #{id}): #{v == m['v'] ? 'unchanged since the editor opened it' : 'CHANGED since the editor opened it (merging tile by tile)'}"
+  end
+  t = iv(map, :data)
+  w, h, _z, cells = table_parts(t)
+  if m["full"]
+    nw, nh = m["full"]["w"].to_i, m["full"]["h"].to_i
+    full = Base64.decode64(m["full"]["d"]).unpack("s<*")
+    if !m["isNew"] && (nw != w || nh != h)
+      report << "  resized #{w}x#{h} -> #{nw}x#{nh}"
+    end
+    w, h, cells = nw, nh, full
+  end
+  ok = clash = 0
+  (m["cells"] || []).each do |i, old, nv|
+    next if i >= cells.size
+    if cells[i] == old || cells[i] == nv
+      cells[i] = nv
+      ok += 1
+    else
+      clash += 1
+    end
+  end
+  report << "  #{ok} tiles changed" if ok > 0
+  report << "  #{clash} tiles NOT changed: they were changed somewhere else since" if clash > 0
+  make_table(t, w, h, cells)
+  map.instance_variable_set(:@width, w)
+  map.instance_variable_set(:@height, h)
+  evs = iv(map, :events)
+  (m["ev"] || []).each do |eid, ox, oy, x, y|
+    e = evs[eid.to_i]
+    unless e
+      report << "  event #{eid}: not on this map any more, skipped"
+      next
+    end
+    if [iv(e, :x), iv(e, :y)] != [ox, oy] && [iv(e, :x), iv(e, :y)] != [x, y]
+      report << "  #{iv(e, :name)}: was moved somewhere else since; moved it to the editor's spot anyway"
+    end
+    e.instance_variable_set(:@x, x.to_i.clamp(0, w - 1))
+    e.instance_variable_set(:@y, y.to_i.clamp(0, h - 1))
+    report << "  moved #{iv(e, :name)} (#{ox},#{oy}) -> (#{x},#{y})"
+  end
+  evs.each_value do |e|
+    next if iv(e, :x) < w && iv(e, :y) < h
+    report << "  #{iv(e, :name)} was outside the new size; moved to the edge"
+    e.instance_variable_set(:@x, iv(e, :x).clamp(0, w - 1))
+    e.instance_variable_set(:@y, iv(e, :y).clamp(0, h - 1))
+  end
+  File.binwrite(mapfile.(id), Marshal.dump(map))
+  changed_any = true
+end
+
+unless new_ids.empty?
+  File.binwrite(File.join(data, "MapInfos.rxdata"), Marshal.dump(infos))
+  # new interiors copy their source map's metadata (town map spot), named after the new map
+  dat = File.join(data, "map_metadata.dat")
+  md = Marshal.load(File.binread(dat))
+  send["maps"].select { |m| m["isNew"] }.each do |m|
+    src = md[m["isNew"]["copyOf"].to_i] or next
+    e = Marshal.load(Marshal.dump(src))
+    e.instance_variable_set(:@id, new_ids[m["id"]])
+    e.instance_variable_set(:@real_name, m["isNew"]["name"].to_s)
+    md[new_ids[m["id"]]] = e
+  end
+  File.binwrite(dat, Marshal.dump(md))
+end
+
+if changed_any
+  sys = File.join(data, "System.rxdata")
+  s = Marshal.load(File.binread(sys))
+  s.instance_variable_set(:@magic_number, iv(s, :magic_number) + 1)
+  File.binwrite(sys, Marshal.dump(s))
+end
+
+if send_id
+  state_file = File.join(__dir__, "state.json")
+  state = File.exist?(state_file) ? JSON.parse(File.read(state_file)) : {}
+  (state["applied"] ||= []) << send_id unless (state["applied"] ||= []).include?(send_id)
+  File.write(state_file, JSON.pretty_generate(state) + "\n")
+end
+puts report
+puts "new map ids: #{new_ids.to_json}" unless new_ids.empty?
+exit(changed_any ? 0 : 1)
