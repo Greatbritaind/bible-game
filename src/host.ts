@@ -5,7 +5,7 @@ import "@fontsource/atkinson-hyperlegible/700.css";
 import "./host.css";
 import { initializeApp } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
-import { getDatabase, ref, get, set, push, remove, onValue, serverTimestamp, type Unsubscribe } from "firebase/database";
+import { getDatabase, ref, get, set, push, remove, update, onValue, serverTimestamp, type Unsubscribe } from "firebase/database";
 import { firebaseConfig, SESSION_MS } from "./firebase-config";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -33,6 +33,7 @@ function show(c: string, expires: number) {
   $("start-box").hidden = true;
   $("live-box").hidden = false;
   $("tools").hidden = false;
+  gcSession(c);
   $("code").textContent = c;
   const t = new Date(expires).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   $("ends").textContent = `Ends at ${t}.`;
@@ -75,6 +76,7 @@ function ended(msg: string) {
   try { localStorage.removeItem("hostCode"); } catch { /* ignore */ }
   $("live-box").hidden = true;
   $("tools").hidden = true;
+  gcSession("");
   $("start-box").hidden = false;
   status(msg);
 }
@@ -243,3 +245,286 @@ $<HTMLFormElement>("q-form").onsubmit = async (e) => {
     if (no.length) { const p = document.createElement("p"); p.className = "names"; p.textContent = "✗ " + no.join(", "); results.append(p); }
   });
 };
+
+
+// ---------------------------------------------------------------- Game Corner (quiz rounds)
+// Question sets live in this browser (with a backup file). A round is written to events/gc and the
+// leaderboard to events/gcb; students write their coins to answers/gc_<round>/<uid>.
+interface GCQ { q: string; c: string[]; a: number }
+interface GCSet { id: string; title: string; qs: GCQ[] }
+interface GCRec { n?: string; pts?: number; r?: number; w?: number; qs?: Record<string, [number, number]> }
+
+const loadSets = (): GCSet[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem("gcSets") ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+};
+let sets = loadSets();
+const saveSets = () => { try { localStorage.setItem("gcSets", JSON.stringify(sets)); } catch { /* full or private */ } };
+const setSel = $<HTMLSelectElement>("gc-set");
+let editing: string | null = null;
+
+function renderSets(pick?: string) {
+  const keep = pick ?? setSel.value;
+  setSel.replaceChildren(...(sets.length ? sets.map((st) => new Option(`${st.title} (${st.qs.length})`, st.id)) : [new Option("No question sets yet", "")]));
+  if (sets.some((st) => st.id === keep)) setSel.value = keep;
+  const cur = sets.find((st) => st.id === setSel.value);
+  $("gc-set-info").textContent = cur ? `${cur.qs.length} questions. Example: "${cur.qs[0]?.q ?? ""}"` : "Make a set with ➕ New set. Tip: 10 or more questions works best.";
+  $<HTMLButtonElement>("gc-edit").disabled = !cur;
+  $<HTMLButtonElement>("gc-del").disabled = !cur;
+}
+setSel.onchange = () => renderSets();
+
+/** Reads the textarea: question line, then 2–4 answers, * marks the right one, blank line between. */
+function parseSets(text: string): { qs: GCQ[]; errors: string[] } {
+  const qs: GCQ[] = [];
+  const errors: string[] = [];
+  const blocks = text.replace(/\r/g, "").split(/\n\s*\n/).map((b) => b.split("\n").map((l) => l.trim()).filter(Boolean)).filter((b) => b.length);
+  blocks.forEach((lines, i) => {
+    const q = lines[0].replace(/^(\d+[.)]|Q\d*[:.)])\s*/i, "").trim();
+    const raw = lines.slice(1);
+    let a = -1;
+    const c = raw.map((l, j) => {
+      let t = l.replace(/^([a-d][.)]|-|•)\s+/i, "");
+      if (t.startsWith("*")) { a = j; t = t.slice(1).trim(); }
+      else if (t.endsWith("*")) { a = j; t = t.slice(0, -1).trim(); }
+      return t;
+    });
+    const label = `Question ${i + 1} ("${q.slice(0, 40)}")`;
+    if (c.length < 2) errors.push(`${label} needs at least 2 answers.`);
+    else if (c.length > 4) errors.push(`${label} has ${c.length} answers. Use 4 or fewer.`);
+    else if (a < 0) errors.push(`${label}: put * in front of the right answer.`);
+    else qs.push({ q: q.slice(0, 200), c: c.map((x) => x.slice(0, 80)), a });
+  });
+  return { qs, errors };
+}
+const toText = (st: GCSet) => st.qs.map((q) => [q.q, ...q.c.map((c, i) => (i === q.a ? "* " : "") + c)].join("\n")).join("\n\n");
+
+function checkEditor() {
+  const { qs, errors } = parseSets($<HTMLTextAreaElement>("gc-text").value);
+  const el = $("gc-check");
+  el.className = "gc-check " + (errors.length ? "bad" : qs.length ? "good" : "");
+  el.textContent = errors.length ? errors.slice(0, 5).join("\n") + (errors.length > 5 ? `\n…and ${errors.length - 5} more.` : "") : qs.length ? `✔ ${qs.length} questions look good.` : "";
+}
+$("gc-text").addEventListener("input", checkEditor);
+function openEditor(st: GCSet | null) {
+  editing = st?.id ?? null;
+  $<HTMLInputElement>("gc-title").value = st?.title ?? "";
+  $<HTMLTextAreaElement>("gc-text").value = st ? toText(st) : "";
+  $("gc-editor").hidden = false;
+  checkEditor();
+  $<HTMLInputElement>("gc-title").focus();
+}
+$("gc-new").onclick = () => openEditor(null);
+$("gc-edit").onclick = () => { const st = sets.find((x) => x.id === setSel.value); if (st) openEditor(st); };
+$("gc-cancel").onclick = () => { $("gc-editor").hidden = true; };
+$<HTMLFormElement>("gc-editor").onsubmit = (e) => {
+  e.preventDefault();
+  const title = $<HTMLInputElement>("gc-title").value.trim();
+  const { qs, errors } = parseSets($<HTMLTextAreaElement>("gc-text").value);
+  if (errors.length) { checkEditor(); return; }
+  if (!qs.length) { $("gc-check").textContent = "Add at least one question."; return; }
+  const id = editing ?? "s" + Date.now().toString(36);
+  const st = { id, title: title || "Questions", qs };
+  sets = editing ? sets.map((x) => (x.id === id ? st : x)) : [...sets, st];
+  saveSets();
+  $("gc-editor").hidden = true;
+  renderSets(id);
+  flash("gc-msg", `Saved "${st.title}" ✔`);
+};
+$("gc-del").onclick = () => {
+  const st = sets.find((x) => x.id === setSel.value);
+  if (!st || !confirm(`Delete "${st.title}"? This can't be undone (unless you have a backup).`)) return;
+  sets = sets.filter((x) => x.id !== st.id);
+  saveSets();
+  renderSets();
+};
+$("gc-backup").onclick = () => {
+  const blob = new Blob([JSON.stringify({ gameCornerSets: sets }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `game-corner-questions-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$<HTMLInputElement>("gc-restore").onchange = async (e) => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  if (!f) return;
+  try {
+    const v = JSON.parse(await f.text());
+    const add = (Array.isArray(v?.gameCornerSets) ? v.gameCornerSets : []) as GCSet[];
+    const good = add.filter((st) => st && typeof st.title === "string" && Array.isArray(st.qs));
+    for (const st of good) {
+      const i = sets.findIndex((x) => x.id === st.id);
+      if (i >= 0) sets[i] = st; else sets.push(st);
+    }
+    saveSets();
+    renderSets(good[0]?.id);
+    flash("gc-msg", `Loaded ${good.length} ${good.length === 1 ? "set" : "sets"} ✔`);
+  } catch {
+    flash("gc-msg", "That file isn't a Game Corner backup.");
+  }
+  (e.target as HTMLInputElement).value = "";
+};
+renderSets();
+
+// ---- rounds
+let round: { id: string; title: string; qs: GCQ[]; ends: number; state: "live" | "done" } | null = null;
+let stopRound: Unsubscribe | null = null;
+let recs: Record<string, GCRec> = {};
+let boardTimer = 0;
+let lastBoard = "";
+let clock = 0;
+
+function gcSession(c: string) {
+  $("gc-play").hidden = !c;
+  $("gc-play-off").hidden = !!c;
+  if (!c) { stopRound?.(); stopRound = null; round = null; clearInterval(clock); $("gc-live").hidden = true; return; }
+  // reopening the page during a round picks it back up
+  void get(ref(db, `sessions/${c}/events/gc`)).then((s) => {
+    const v = s.val();
+    if (v && v.id && Array.isArray(v.qs)) follow({ id: String(v.id), title: String(v.title ?? ""), qs: v.qs, ends: Number(v.ends), state: v.state === "done" ? "done" : "live" });
+  }).catch(() => {});
+}
+
+function follow(r: NonNullable<typeof round>) {
+  round = r;
+  recs = {};
+  lastBoard = "";
+  stopRound?.();
+  stopRound = onValue(ref(db, `sessions/${code}/answers/gc_${r.id}`), (s) => {
+    recs = (s.val() ?? {}) as Record<string, GCRec>;
+    renderBoard();
+    queueBoard();
+  });
+  $("gc-live").hidden = false;
+  $("gc-live-title").textContent = `Leaderboard · ${r.title}`;
+  clearInterval(clock);
+  clock = window.setInterval(tickRound, 500);
+  tickRound();
+  buttons();
+}
+
+function buttons() {
+  const live = round?.state === "live";
+  $("gc-start").hidden = live;
+  $("gc-stop").hidden = !live;
+}
+
+function ranked() {
+  return Object.entries(recs)
+    .map(([uid, r]) => ({ uid, n: String(r.n || "Player"), pts: Number(r.pts) || 0, r: Number(r.r) || 0, w: Number(r.w) || 0 }))
+    .sort((a, b) => b.pts - a.pts || b.r - a.r || a.n.localeCompare(b.n));
+}
+
+function renderBoard() {
+  const list = ranked();
+  $("gc-board").replaceChildren(...(list.length ? list.map((p) => {
+    const li = document.createElement("li");
+    const n = document.createElement("strong"); n.textContent = p.n;
+    const sub = document.createElement("span"); sub.className = "sub"; sub.textContent = `${p.r} right · ${p.w} missed`;
+    const pts = document.createElement("span"); pts.className = "pts"; pts.textContent = `🪙 ${p.pts.toLocaleString()}`;
+    li.append(n, sub, pts);
+    return li;
+  }) : [Object.assign(document.createElement("li"), { textContent: "Nobody has answered yet." })]));
+  // most missed questions
+  const tally = new Map<number, [number, number]>();
+  for (const r of Object.values(recs)) for (const [k, v] of Object.entries(r.qs ?? {})) {
+    const i = Number(k.slice(1));
+    const t = tally.get(i) ?? [0, 0];
+    t[0] += Number(v?.[0]) || 0; t[1] += Number(v?.[1]) || 0;
+    tally.set(i, t);
+  }
+  const missed = [...tally.entries()].filter(([, t]) => t[1] > 0).sort((a, b) => b[1][1] / (b[1][0] + b[1][1]) - a[1][1] / (a[1][0] + a[1][1]) || b[1][1] - a[1][1]).slice(0, 5);
+  $("gc-missed").replaceChildren(...(missed.length ? missed.map(([i, t]) => {
+    const q = round?.qs[i];
+    const li = document.createElement("li");
+    li.textContent = `${q?.q ?? "?"} (missed ${t[1]} of ${t[0] + t[1]} times; answer: ${q ? q.c[q.a] : "?"})`;
+    return li;
+  }) : [Object.assign(document.createElement("li"), { textContent: "No misses yet." })]));
+  renderProjector();
+}
+
+/** The leaderboard the students see (their own place), at most every 3 seconds. */
+function queueBoard(now = false) {
+  if (now) { clearTimeout(boardTimer); boardTimer = 0; void writeBoard(); return; }
+  if (!boardTimer) boardTimer = window.setTimeout(() => { boardTimer = 0; void writeBoard(); }, 3000);
+}
+async function writeBoard() {
+  if (!round || !code) return;
+  const list = ranked();
+  const ranks: Record<string, number> = {};
+  list.forEach((p, i) => (ranks[p.uid] = i + 1));
+  const board = { k: "gcb", id: round.id, top: list.slice(0, 5).map((p) => ({ n: p.n, pts: p.pts })), ranks, count: list.length };
+  const j = JSON.stringify(board);
+  if (j === lastBoard) return;
+  lastBoard = j;
+  await set(ref(db, `sessions/${code}/events/gcb`), { ...board, t: serverTimestamp() }).catch((e) => console.error(e));
+}
+
+function tickRound() {
+  if (!round) return;
+  const left = Math.max(0, round.ends - now());
+  const t = round.state === "done" ? "Done" : `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`;
+  $("gc-live-time").textContent = t;
+  $("gc-proj-time").textContent = t;
+  if (round.state === "live" && left <= 0) void endRound("⏰ Time's up! Final scores are below.");
+}
+
+$("gc-start").onclick = async () => {
+  const st = sets.find((x) => x.id === setSel.value);
+  if (!code) return;
+  if (!st || !st.qs.length) return flash("gc-msg", "Pick a question set first (or make one with ➕ New set).");
+  const min = Number(val("gc-min"));
+  const id = Date.now().toString(36);
+  const r = { id, title: st.title, qs: st.qs, ends: now() + min * 60000, state: "live" as const };
+  try {
+    await set(ref(db, `sessions/${code}/events/gc`), { k: "gc", t: serverTimestamp(), dur: min * 60000 + 600000, ...r, start: now() });
+    follow(r);
+    flash("gc-msg", `The round is on for ${min} minutes ✔ Students: talk to the Game Corner host.`);
+  } catch (e) {
+    console.error(e);
+    flash("gc-msg", "Couldn't start the round. Check the internet and try again.");
+  }
+};
+
+async function endRound(msg: string) {
+  if (!round || round.state === "done" || !code) return;
+  round.state = "done";
+  round.ends = Math.min(round.ends, now());
+  buttons();
+  tickRound();
+  try {
+    await update(ref(db, `sessions/${code}/events/gc`), { state: "done", ends: round.ends });
+    queueBoard(true);
+    flash("gc-msg", msg);
+  } catch (e) {
+    console.error(e);
+    flash("gc-msg", "Couldn't end the round. Check the internet and try again.");
+  }
+}
+$("gc-stop").onclick = () => { if (confirm("End the round now?")) void endRound("Round ended ✔"); };
+$("gc-go").onclick = () => void sendEvent({ k: "gc_go" }, 10, "gc-msg", "Sending everyone to the Game Corner ✔ (they go as soon as they're free)");
+$("gc-back").onclick = () => void sendEvent({ k: "gc_back" }, 10, "gc-msg", "Sending everyone back ✔");
+
+// ---- projector view (big leaderboard for the class)
+function renderProjector() {
+  if ($("gc-projector").hidden) return;
+  $("gc-proj-title").textContent = round ? `🎰 ${round.title}` : "🎰 Game Corner";
+  $("gc-proj-board").replaceChildren(...ranked().slice(0, 10).map((p) => {
+    const li = document.createElement("li");
+    const n = document.createElement("span"); n.textContent = p.n;
+    const pts = document.createElement("strong"); pts.textContent = `🪙 ${p.pts.toLocaleString()}`;
+    li.append(n, pts);
+    return li;
+  }));
+}
+$("gc-proj").onclick = () => {
+  $("gc-projector").hidden = false;
+  renderProjector();
+  void document.documentElement.requestFullscreen?.().catch(() => {});
+};
+const closeProj = () => { $("gc-projector").hidden = true; if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
+$("gc-projector").onclick = closeProj;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("gc-projector").hidden) closeProj(); });

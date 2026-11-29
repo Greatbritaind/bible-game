@@ -281,6 +281,8 @@ module RTJMP
         end
       end
     when "trade_ask" then @queue << m
+    when "gc_go", "gc_back" then @queue << m unless done?(m["ev"])
+    when "gc_closed" then @gc_closed = m
     when "trade_started", "trade_state", "trade_error", "team" then @trade_msgs << m
     end
   end
@@ -307,6 +309,8 @@ module RTJMP
     when "question" then run_question(m)
     when "swarm_note" then run_swarm_note(m)
     when "trade_ask" then answer_trade(m)
+    when "gc_go" then run_gc_go(m)
+    when "gc_back" then run_gc_back(m)
     end
   ensure
     @busy = false
@@ -793,6 +797,81 @@ module RTJMP
     puts "[mp] battle: #{e.class}: #{e.message} #{e.backtrace&.first}" if $__debug
     $game_temp.clear_battle_rules rescue nil
     $player.heal_party rescue nil
+  end
+
+  # ---------------------------------------------------------------- Game Corner (class quiz rounds)
+  # The quiz itself is a big card on the page (src/gamecorner.ts). The game's part: the host who opens
+  # it, and the teacher's "send everyone to the Game Corner / back" buttons.
+  GC_MAP = 124
+  GC_SPOT = [10, 7]
+
+  def self.gc_return = $PokemonGlobal.instance_variable_get(:@rtj_gc_return)
+  def self.gc_return=(v)
+    $PokemonGlobal.instance_variable_set(:@rtj_gc_return, v)
+  end
+
+  def self.teleport(map, x, y, dir)
+    pbCancelVehicles rescue nil
+    pbFadeOutIn do
+      $game_temp.player_new_map_id    = map
+      $game_temp.player_new_x         = x
+      $game_temp.player_new_y         = y
+      $game_temp.player_new_direction = dir
+      $scene.transfer_player
+      $game_map.autoplay
+      $game_map.refresh
+    end
+  end
+
+  def self.run_gc_go(m)
+    mark_done(m["ev"])
+    return if $game_map.map_id == GC_MAP
+    self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction]
+    pbMessage(_INTL("\\se[GUI sel decision]Your teacher is sending everyone to the Game Corner!"))
+    teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
+    pbMessage(_INTL("Talk to the host to play."))
+  end
+
+  def self.run_gc_back(m)
+    mark_done(m["ev"])
+    go_back_from_corner(_INTL("Your teacher is sending everyone back."))
+  end
+
+  def self.go_back_from_corner(note = nil)
+    spot = gc_return
+    return unless spot.is_a?(Array) && spot.length == 4
+    self.gc_return = nil
+    pbMessage(note) if note
+    teleport(*spot)
+  end
+
+  # The host in the Capernaum Game Corner (map 124)
+  def self.game_corner_host
+    unless @active
+      pbMessage(_INTL("\\bHost: Welcome to the Game Corner!"))
+      pbMessage(_INTL("\\bDuring class, your teacher runs quiz games here."))
+      pbMessage(_INTL("\\bCome back when you join a class session."))
+      return
+    end
+    pbMessage(_INTL("\\bHost: Welcome to the Game Corner!"))
+    pbMessage(_INTL("\\bAnswer questions to win coins. Ready?"))
+    @gc_closed = nil
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "gc_open" }))
+    started = now
+    loop do
+      Graphics.update
+      poll_inbox
+      break if @gc_closed
+      break if !@active && now - started > 2   # left the class while the card was up
+    end
+    Input.update
+    back = @gc_closed && @gc_closed["back"]
+    @gc_closed = nil
+    if back && gc_return
+      go_back_from_corner
+    else
+      pbMessage(_INTL("\\bHost: Come back anytime!"))
+    end
   end
 
   # ---------------------------------------------------------------- setup

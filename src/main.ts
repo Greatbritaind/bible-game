@@ -10,6 +10,7 @@ import { AudioSystem } from "./audio";
 import { CTL, DECODE_CAPACITY, KEYS_CAPACITY, SCREEN_MAX_PIXELS, TEXT_CAPACITY, createShared, type SharedBuffers, type StartMessage, type ToPage } from "./shared";
 import * as saves from "./saves";
 import { setupClass } from "./classui";
+import { setupGameCorner } from "./gamecorner";
 
 const SAVE_FILE = "Game.rxdata";
 /** The trade mailbox (a Cloudflare Worker). Students trade Pokémon through it with short codes. */
@@ -1181,6 +1182,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], passwordChe
   const classPlay = setupClass(shared, toast, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, /[?&]debug/.test(location.search) && /[?&]mptest/.test(location.search));
   hudClick("hud-class", () => classPlay.toggle());
   hudClick("hud-emote", () => classPlay.toggleEmotes());
+  setupGameCorner(classPlay.play, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, () => classPlay.play.myName);
   hudClick("hud-save", () => void downloadSave(title));
   hudClick("hud-full", () => {
     if (document.fullscreenElement) void document.exitFullscreen();

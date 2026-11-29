@@ -120,6 +120,13 @@ function localDB(): DB {
 const STALE_MS = 2 * 60 * 1000; // ignore anyone who hasn't been heard from in 2 minutes
 export interface Announcement { text: string; save: boolean }
 
+// Game Corner quiz rounds. The teacher writes the round to events/gc and the leaderboard to
+// events/gcb (fixed keys, updated in place); each student writes their score to answers/gc_<round>/<uid>.
+export interface GCQuestion { q: string; c: string[]; a: number }
+export interface GCRound { id: string; state: "live" | "done"; title: string; qs: GCQuestion[]; start: number; ends: number }
+export interface GCBoard { id: string; top: { n: string; pts: number }[]; ranks: Record<string, number>; count: number }
+export interface GCScore { n: string; pts: number; r: number; w: number; qs: Record<string, [number, number]> }
+
 export class ClassPlay {
   private ctl: Int32Array;
   private buf: Uint16Array;
@@ -147,6 +154,10 @@ export class ClassPlay {
   onChange: () => void = () => {};
   onEnded: () => void = () => {};
   onAnnounce: (a: Announcement) => void = () => {};
+  gcRound: GCRound | null = null;
+  gcBoard: GCBoard | null = null;
+  onGC: () => void = () => {};
+  onGCOpen: () => void = () => {};
 
   constructor(shared: SharedBuffers, private test: boolean) {
     this.ctl = new Int32Array(shared.control);
@@ -157,6 +168,9 @@ export class ClassPlay {
   get joined() { return !!this.code; }
   get classCode() { return this.code; }
   get here() { return this.count; }
+  get uid() { return this.db?.uid ?? ""; }
+  get myName() { return this.last?.n ?? "Player"; }
+  now() { return this.db ? this.db.now() : Date.now(); }
 
   private connect(): Promise<DB> {
     if (this.db) return Promise.resolve(this.db);
@@ -335,7 +349,9 @@ export class ClassPlay {
   private events(all: Record<string, Json>) {
     const db = this.db;
     if (!db) return;
+    this.gameCorner(all.gc ?? null, all.gcb ?? null);
     for (const [id, ev] of Object.entries(all)) {
+      if (id === "gc" || id === "gcb") continue;
       if (this.pushedEvents.has(id) || !ev) continue;
       this.pushedEvents.add(id);
       const rem = Number(ev.t) + Number(ev.dur ?? 0) - db.now();
@@ -345,11 +361,51 @@ export class ClassPlay {
     }
   }
 
+  // ---------------------------------------------------------------- Game Corner
+  private gameCorner(gc: Json | null, gcb: Json | null) {
+    const round: GCRound | null = gc && Array.isArray(gc.qs) && gc.qs.length ? {
+      id: String(gc.id ?? ""),
+      state: gc.state === "done" ? "done" : "live",
+      title: String(gc.title ?? "").slice(0, 80),
+      qs: (gc.qs as Json[]).map((q) => ({ q: String(q.q ?? ""), c: Array.isArray(q.c) ? q.c.map(String).slice(0, 4) : [], a: Number(q.a) | 0 }))
+        .filter((q) => q.q && q.c.length >= 2 && q.a >= 0 && q.a < q.c.length),
+      start: Number(gc.start) || 0,
+      ends: Number(gc.ends) || 0,
+    } : null;
+    const board: GCBoard | null = gcb ? {
+      id: String(gcb.id ?? ""),
+      top: Array.isArray(gcb.top) ? (gcb.top as Json[]).map((t) => ({ n: String(t.n ?? ""), pts: Number(t.pts) | 0 })) : [],
+      ranks: (gcb.ranks && typeof gcb.ranks === "object" ? gcb.ranks : {}) as Record<string, number>,
+      count: Number(gcb.count) | 0,
+    } : null;
+    const changed = JSON.stringify([round, board]) !== JSON.stringify([this.gcRound, this.gcBoard]);
+    this.gcRound = round && round.qs.length ? round : null;
+    this.gcBoard = board;
+    if (changed) this.onGC();
+  }
+
+  /** Saves this student's score for the current round (the teacher's page reads all of them). */
+  async gcScore(roundId: string, score: GCScore) {
+    const db = this.db;
+    if (!db || !this.code || !roundId) return;
+    await db.set(`sessions/${this.code}/answers/gc_${roundId}/${db.uid}`, { ok: true, ...score, t: db.stamp() }).catch((e) => console.warn("class: score", e));
+  }
+
+  /** Tells the game the Game Corner card closed (back = take me back to where I was). */
+  gcClosed(back: boolean) {
+    this.send({ k: "gc_closed", back });
+  }
+
   // ---------------------------------------------------------------- messages from the game
   async gameCommand(json: string) {
     let m: Json;
     try { m = JSON.parse(json); } catch { return; }
     const k = String(m.k);
+    if (k === "gc_open") {
+      if (this.code) this.onGCOpen();
+      else this.gcClosed(false);
+      return;
+    }
     if (k === "ack") {
       const upto = Number(m.id);
       this.inbox = this.inbox.filter((x) => x.id > upto);

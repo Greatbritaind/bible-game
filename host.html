@@ -27,6 +27,81 @@
         <button id="end" class="end">End session</button>
       </section>
 
+      <section id="gc-tools" class="tools gc-tools">
+        <h2>🎰 Game Corner</h2>
+        <p class="note gc-how">Students answer your questions for coins in the Capernaum Game Corner. Most coins when time runs out wins. Coins stay in the round.</p>
+
+        <h3>1. Question sets</h3>
+        <div class="row-tool">
+          <select id="gc-set" aria-label="Question set"></select>
+          <button id="gc-new" type="button">➕ New set</button>
+          <button id="gc-edit" type="button">✏️ Edit</button>
+          <button id="gc-del" type="button" class="end">Delete</button>
+        </div>
+        <p id="gc-set-info" class="note"></p>
+        <form id="gc-editor" class="tool gc-editor" hidden>
+          <label class="field">Set name <input id="gc-title" maxlength="60" placeholder="Unit 4: Miracles in Galilee" required /></label>
+          <label class="field">Questions
+            <textarea id="gc-text" rows="12" spellcheck="true" placeholder="Who turned water into wine?
+* Jesus
+Peter
+Moses
+Ezra
+
+Where was the wedding?
+Capernaum
+* Cana
+Nazareth"></textarea>
+          </label>
+          <p class="note small">One question, then its answers on the lines under it (2 to 4). Put <b>*</b> in front of the right answer. Leave an empty line between questions.</p>
+          <p id="gc-check" class="gc-check"></p>
+          <div class="row-tool">
+            <button type="submit">💾 Save set</button>
+            <button id="gc-cancel" type="button">Cancel</button>
+          </div>
+        </form>
+        <div class="row-tool">
+          <button id="gc-backup" type="button" class="small-btn">⬇️ Back up my sets</button>
+          <label class="small-btn file-btn">⬆️ Load a backup <input id="gc-restore" type="file" accept=".json,application/json" hidden /></label>
+        </div>
+
+        <h3>2. Play</h3>
+        <p id="gc-play-off" class="note">Start a class session above to play. You can make question sets anytime.</p>
+        <div id="gc-play" hidden>
+        <div class="row-tool">
+          <button id="gc-go" type="button">🚶 Send everyone to the Game Corner</button>
+        </div>
+        <div class="row-tool">
+          <label>Round length
+            <select id="gc-min"><option value="3">3 minutes</option><option value="5" selected>5 minutes</option><option value="8">8 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option></select>
+          </label>
+          <button id="gc-start" type="button" class="go">▶ Start round</button>
+          <button id="gc-stop" type="button" class="end" hidden>⏹ End round now</button>
+        </div>
+        <div class="row-tool">
+          <button id="gc-back" type="button">🏠 Send everyone back to where they were</button>
+        </div>
+        <p id="gc-msg" class="tool-msg" role="status"></p>
+
+        <div id="gc-live" class="gc-live" hidden>
+          <div class="gc-live-head">
+            <h3 id="gc-live-title">Leaderboard</h3>
+            <span id="gc-live-time" class="gc-time"></span>
+            <button id="gc-proj" type="button">📽️ Projector view</button>
+          </div>
+          <ol id="gc-board" class="gc-board"></ol>
+          <h3>Most missed</h3>
+          <ol id="gc-missed" class="gc-missed"></ol>
+        </div>
+        </div>
+      </section>
+
+      <div id="gc-projector" class="gc-projector" hidden>
+        <div class="gc-proj-head"><span id="gc-proj-title"></span><span id="gc-proj-time"></span></div>
+        <ol id="gc-proj-board" class="gc-proj-board"></ol>
+        <p class="gc-proj-hint">Press Esc or click to close</p>
+      </div>
+
       <section id="tools" class="tools" hidden>
         <h2>📣 Announcement</h2>
         <form id="ann-form" class="tool">

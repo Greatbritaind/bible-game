@@ -140,6 +140,19 @@
       <div class="row"><button id="emote-done" class="small">Done</button></div>
     </div>
 
+    <div id="gc" class="gc" role="dialog" aria-label="Game Corner" tabindex="-1" data-ui hidden>
+      <div class="gc-card">
+        <div class="gc-bar">
+          <span class="gc-title">🎰 Game Corner</span>
+          <span class="gc-stat" title="Coins">🪙 <b id="gc-coins">0</b></span>
+          <span class="gc-stat" title="Answers in a row">🔥 <b id="gc-streak">0</b></span>
+          <span class="gc-stat" title="Your place">🏆 <b id="gc-rank">–</b></span>
+          <span class="gc-stat" title="Time left">⏱ <b id="gc-time">–:––</b></span>
+        </div>
+        <div id="gc-body" class="gc-body"></div>
+      </div>
+    </div>
+
     <div id="announce" class="announce" role="alert" data-ui hidden>
       <p class="announce-title">📣 From your teacher</p>
       <p id="announce-text" class="announce-text"></p>
