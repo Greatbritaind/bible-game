@@ -4,6 +4,7 @@
 #   OUT_DIR/data/maps.json    every map: size, tileset, tiles (base64 Int16, 3 layers), events, version hash
 #   OUT_DIR/img/...           tileset, autotile and character pictures the maps use
 require "json"
+require "time"
 require "digest"
 require "fileutils"
 require "base64"

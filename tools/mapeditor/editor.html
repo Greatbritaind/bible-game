@@ -281,7 +281,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <details class="help-item"><summary>Fill a box</summary><p>▭ Rectangle (key R): drag a box on the map.</p></details>
     <details class="help-item"><summary>Fill an area</summary><p>🪣 Fill (key F): click inside an area of the same tile to change all of it.</p></details>
     <details class="help-item"><summary>Erase</summary><p>🧽 Eraser (key E): clears the tile on the layer you&#x27;re on.</p></details>
-    <details class="help-item"><summary>Copy a tile from the map</summary><p>💧 Eyedropper (key I): click a tile on the map to pick it.</p></details>
+    <details class="help-item"><summary>Copy a tile from the map</summary><p>Right-click a tile on the map: it picks up that tile from the layer you&#x27;re on. Then left-click to paint it. 💧 Eyedropper (key I) does the same.</p></details>
     <details class="help-item"><summary>Undo or redo</summary><p>↶ and ↷, or Ctrl+Z and Ctrl+Y (⌘ on a Mac).</p></details>
     <details class="help-item"><summary>Undo everything on this map</summary><p>“Undo all here” (tap twice) throws away all your unsent changes on the map.</p></details>
     <h3 class="help-sec">Copying and brushes</h3>
@@ -309,7 +309,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <details class="help-item"><summary>Send my changes</summary><p>📤 Send to Claude, add a message if you like, press Send. Then tell Claude in the chat.</p></details>
     <details class="help-item"><summary>Check on a send</summary><p>🕘 History shows each send: sent → Claude has it → built → in the game.</p></details>
     <details class="help-item"><summary>Leave a note</summary><p>📌 Note (key N), click the map, write it, save. Claude&#x27;s notes to you are blue; reply or mark them ✔ Done.</p></details>
-    <details class="help-item"><summary>Test a spot in the game</summary><p>▶ Play (or right-click a tile) → Play here. Load your save and you&#x27;ll be standing there. Unsent changes aren&#x27;t in the game yet.</p></details>
+    <details class="help-item"><summary>Test a spot in the game</summary><p>▶ Play → click a tile, or right-click a tile while in 🧍 People → Play here. Load your save and you&#x27;ll be standing there. Unsent changes aren&#x27;t in the game yet.</p></details>
     <details class="help-item"><summary>The yellow banner</summary><p>That map changed after you started editing it (on your PC or by Claude). Keep your edits or drop them; Claude merges tile by tile either way.</p></details>
     <details class="help-item"><summary>Edit on the Mac and the PC</summary><p>Fine, but edit any one map in only one place between Claude&#x27;s “save”s. Unsent edits stay on the computer you made them on.</p></details>
   </div>
@@ -1019,6 +1019,13 @@ view.addEventListener("pointerdown", (e) => {
   }
   if (baMode) return;
   const { x, y } = cellAt(e);
+  // right-click: in People (or with ▶/📌) it's "Play here"; with a brush it picks up the tile under it
+  if (e.button === 2) {
+    if (!inMap(x, y)) return;
+    if (layer === "ev" || tool === "play" || tool === "note") openPlayPop(x, y, e);
+    else pickTile(x, y);
+    return;
+  }
   view.setPointerCapture(e.pointerId);
   if (tool === "note" && inMap(x, y)) { openNewNote(x, y, e); return; }
   if (tool === "play" && inMap(x, y)) { openPlayPop(x, y, e); return; }
@@ -1040,16 +1047,19 @@ view.addEventListener("pointerdown", (e) => {
     case "rect": drag = { kind: "rect", sx: x, sy: y }; break;
     case "select": drag = { kind: "select", sx: x, sy: y }; selection = { x, y, w: 1, h: 1 }; break;
     case "fill": beginOp(); redrawCells(fillAt(x, y)); endOp(); break;
-    case "pick": {
-      const id = cur.data[layer * cur.w * cur.h + y * cur.w + x];
-      brush = { w: 1, h: 1, ids: [id] }; stamp = null;
-      if (id >= 384) { const t = id - 384; palSel = { x: t % 8, y: 1 + Math.floor(t / 8), w: 1, h: 1 }; } else if (id >= 48) palSel = { x: Math.floor(id / 48), y: 0, w: 1, h: 1 }; else palSel = { x: 0, y: 0, w: 1, h: 1 };
-      drawPalette(); setTool("pencil"); toast("Picked that tile."); break;
-    }
+    case "pick": pickTile(x, y); break;
     case "note": openNewNote(x, y, e); break;
     case "play": openPlayPop(x, y, e); break;
   }
 });
+function pickTile(x, y) {
+  const id = cur.data[layer * cur.w * cur.h + y * cur.w + x];
+  brush = { w: 1, h: 1, ids: [id] }; stamp = null;
+  if (id >= 384) { const t = id - 384; palSel = { x: t % 8, y: 1 + Math.floor(t / 8), w: 1, h: 1 }; } else if (id >= 48) palSel = { x: Math.floor(id / 48), y: 0, w: 1, h: 1 }; else palSel = { x: 0, y: 0, w: 1, h: 1 };
+  if (tool !== "pencil" && tool !== "rect" && tool !== "fill") setTool("pencil");
+  drawPalette(); draw();
+  toast(id ? `Picked that tile from layer ${layer + 1}. Click to paint it.` : `Nothing on layer ${layer + 1} there: you picked an empty tile (paints like the eraser).`);
+}
 function eraseAt(x, y) { const ch = []; if (setCell(layer, x, y, 0)) ch.push([layer, x, y]); ch.push(...fixAutos(layer, [[x, y]])); return ch; }
 view.addEventListener("pointermove", (e) => {
   if (!cur) return;
@@ -1085,7 +1095,7 @@ view.addEventListener("pointerup", (e) => {
   draw();
 });
 view.addEventListener("pointerleave", () => { hover = null; draw(); });
-view.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!cur) return; const { x, y } = cellAt(e); if (inMap(x, y)) openPlayPop(x, y, e); });
+view.addEventListener("contextmenu", (e) => e.preventDefault());
 
 // ---------------------------------------------------------------- copy and paste
 function copySel() {
