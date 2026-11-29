@@ -34,9 +34,10 @@ header button { background: var(--accent-ink); color: var(--accent); border-colo
 .group { display: flex; gap: 3px; align-items: center; }
 .group .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-right: 3px; }
 .sep { width: 1px; height: 22px; background: var(--line); }
-.main { min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr) 282px; }
+.main { min-height: 0; display: grid; grid-template-columns: 220px 282px minmax(0, 1fr); }
+.main > aside.left { order: 1; } .main > aside.right { order: 2; } .main > .stage { order: 3; }
 aside { min-height: 0; overflow: auto; background: var(--panel); border-right: 1px solid var(--line); }
-aside.right { border-right: 0; border-left: 1px solid var(--line); display: flex; flex-direction: column; }
+aside.right { display: flex; flex-direction: column; }
 .side-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 1; }
 .side-head h2 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); flex: 1; }
 #map-search { width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
@@ -170,7 +171,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <div class="group"><span class="lbl">Show</span>
       <button id="t-grid" type="button" title="Grid (G)">#</button>
       <button id="t-walk" type="button" title="Where you can walk (W)">🚶</button>
-      <button id="t-dim" type="button" title="Fade the other layers">◐</button>
+      <button id="t-dim" type="button" title="Shade the other layers">◐</button>
       <button id="t-ba" type="button" title="Before / after">⇆ Before/After</button>
     </div>
     <span class="sep"></span>
@@ -304,7 +305,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <details class="help-item"><summary>Change the name, weather or music</summary><p>⚙ Settings: the name in the list, the name shown when you arrive, indoors or outdoors, weather and music.</p></details>
     <details class="help-item"><summary>See where you can walk</summary><p>🚶 in Show (key W). Red can&#x27;t be walked on; orange lines block one side.</p></details>
     <details class="help-item"><summary>Compare before and after</summary><p>⇆ Before/After, then slide. Left is before your edits, right is after. From History you can see Claude&#x27;s changes the same way.</p></details>
-    <details class="help-item"><summary>Fade the other layers</summary><p>◐ in Show fades the layers above the one you&#x27;re painting.</p></details>
+    <details class="help-item"><summary>See just one layer (shade or fade the others)</summary><p>◐ in Show (on to start): on layers 2 and 3, everything under the layer you&#x27;re painting sits in shadow and the layers above are faint, so you see just that layer. Turn it off to see the map normally.</p></details>
     <h3 class="help-sec">Claude and the game</h3>
     <details class="help-item"><summary>Send my changes</summary><p>📤 Send to Claude, add a message if you like, press Send. Then tell Claude in the chat.</p></details>
     <details class="help-item"><summary>Check on a send</summary><p>🕘 History shows each send: sent → Claude has it → built → in the game.</p></details>
@@ -379,7 +380,7 @@ let applied = new Set();
 let cur = null;               // the open map: {id, w, h, ts, data (Int16Array), base (Int16Array), events, v}
 let layer = 0, tool = "pencil";
 let zoom = store.get("me.zoom", 1.5);
-let showGrid = store.get("me.grid", true), showWalk = false, dimOthers = store.get("me.dim", false), baMode = false;
+let showGrid = store.get("me.grid", true), showWalk = false, dimOthers = store.get("me.dim2", true), baMode = false;
 let brush = { w: 1, h: 1, ids: [0] };       // from the palette
 let stamp = null;             // from copy: {w, h, layers: [Int16Array x3]}
 let selection = null;         // {x, y, w, h}
@@ -642,12 +643,24 @@ function drawNow() {
     vctx.restore();
     vctx.save(); vctx.beginPath(); vctx.rect(split, 0, W - split, H); vctx.clip();
   }
-  for (let z = 0; z < 3; z++) {
-    vctx.globalAlpha = (!baMode && dimOthers && layer !== "ev" && z > layer) ? 0.35 : 1;
-    vctx.drawImage(layerCv[z], 0, 0);
+  if (!baMode && dimOthers && layer !== "ev" && layer > 0) {
+    // the layer being painted stands out: everything under it sits in shadow, layers above are faint
+    for (let z = 0; z < layer; z++) vctx.drawImage(layerCv[z], 0, 0);
+    drawEvents(cur.events);
+    vctx.fillStyle = "rgba(8,6,20,.72)";
+    vctx.fillRect(0, 0, cur.w * T, cur.h * T);
+    vctx.drawImage(layerCv[layer], 0, 0);
+    vctx.globalAlpha = 0.3;
+    for (let z = layer + 1; z < 3; z++) vctx.drawImage(layerCv[z], 0, 0);
+    vctx.globalAlpha = 1;
+  } else {
+    for (let z = 0; z < 3; z++) {
+      vctx.globalAlpha = (!baMode && dimOthers && layer !== "ev" && z > layer) ? 0.3 : 1;
+      vctx.drawImage(layerCv[z], 0, 0);
+    }
+    vctx.globalAlpha = 1;
+    drawEvents(cur.events);
   }
-  vctx.globalAlpha = 1;
-  drawEvents(cur.events);
   if (baMode) {
     vctx.restore();
     vctx.fillStyle = "#fff"; vctx.fillRect(split - 1, 0, 3, H);
@@ -1632,7 +1645,7 @@ function syncToggles() {
 }
 $("t-grid").onclick = () => { showGrid = !showGrid; store.set("me.grid", showGrid); syncToggles(); draw(); };
 $("t-walk").onclick = () => { showWalk = !showWalk; syncToggles(); draw(); };
-$("t-dim").onclick = () => { dimOthers = !dimOthers; store.set("me.dim", dimOthers); syncToggles(); draw(); };
+$("t-dim").onclick = () => { dimOthers = !dimOthers; store.set("me.dim2", dimOthers); syncToggles(); draw(); };
 function setBA(on) {
   baMode = on;
   if (!on) baFrom = "mine";
