@@ -21,6 +21,9 @@ def table(t)
   [xs, ys, zs, d[20..]]
 end
 
+# published file names: letters, digits, dot, dash, underscore only
+def safe(name) = name.gsub(/[^A-Za-z0-9._-]/, "_")
+
 # find a picture whatever its case / extension
 def find_png(dir, name)
   return nil if name.nil? || name.empty?
@@ -76,14 +79,14 @@ used_ts.keys.sort.each do |tsid|
   t = tilesets[tsid]
   name = iv(t, :tileset_name).to_s
   src = find_png(File.join(gfx, "Tilesets"), name)
-  FileUtils.cp(src, File.join(out, "img/tilesets", File.basename(src))) if src
+  FileUtils.cp(src, File.join(out, "img/tilesets", safe(File.basename(src)))) if src
   autos = iv(t, :autotile_names).map do |a|
     s = find_png(File.join(gfx, "Autotiles"), a.to_s)
-    FileUtils.cp(s, File.join(out, "img/autotiles", File.basename(s))) if s
-    s ? File.basename(s) : nil
+    FileUtils.cp(s, File.join(out, "img/autotiles", safe(File.basename(s)))) if s
+    s ? safe(File.basename(s)) : nil
   end
   ts_out[tsid] = {
-    name: iv(t, :name).to_s, image: src ? File.basename(src) : nil, autotiles: autos,
+    name: iv(t, :name).to_s, image: src ? safe(File.basename(src)) : nil, autotiles: autos,
     passages: Base64.strict_encode64(table(iv(t, :passages))[3]),
     priorities: Base64.strict_encode64(table(iv(t, :priorities))[3]),
     terrain: Base64.strict_encode64(table(iv(t, :terrain_tags))[3]),
@@ -94,8 +97,8 @@ char_out = {}
 chars.keys.sort.each do |c|
   s = find_png(File.join(gfx, "Characters"), c)
   next unless s
-  FileUtils.cp(s, File.join(out, "img/characters", File.basename(s)))
-  char_out[c] = File.basename(s)
+  FileUtils.cp(s, File.join(out, "img/characters", safe(File.basename(s))))
+  char_out[c] = safe(File.basename(s))
 end
 
 # What the editor should know beyond the maps: sends already in the game, Claude's changes (the last

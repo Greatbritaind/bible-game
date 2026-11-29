@@ -1,0 +1,1300 @@
+<title>Road to Jerusalem Map Editor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Silkscreen&display=swap">
+<style>
+/* Layout: a workshop table. Map list on the left, the map in the middle, tiles on the right; a toolbar across the top. */
+:root {
+  --bg: #efe6d0; --panel: #f8f2e2; --ink: #2b2418; --muted: #6f604a; --line: #cdbb92;
+  --accent: #8a4b1c; --accent-ink: #fff8ec; --sel: #2f68c7; --ok: #2f7d3a; --warn: #b86b0a; --bad: #a3322a;
+  --pin-me: #f2c230; --pin-claude: #5aa2ff; --canvas: #1d1812;
+  --ui: "Atkinson Hyperlegible", system-ui, sans-serif; --pixel: "Silkscreen", "Atkinson Hyperlegible", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1c1712; --panel: #26201a; --ink: #f1e7d2; --muted: #b3a284; --line: #4a3e30;
+  --accent: #d9874a; --accent-ink: #1c1712; --sel: #6ea0ff; --ok: #6cc07a; --warn: #f0a647; --bad: #ef7d73; --canvas: #0f0c09; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #1c1712; --panel: #26201a; --ink: #f1e7d2; --muted: #b3a284; --line: #4a3e30;
+  --accent: #d9874a; --accent-ink: #1c1712; --sel: #6ea0ff; --ok: #6cc07a; --warn: #f0a647; --bad: #ef7d73; --canvas: #0f0c09; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-size: 14px; overflow: hidden; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--sel); outline-offset: 1px; }
+.app { height: 100%; display: grid; grid-template-rows: auto auto 1fr; padding-left: max(0px, env(safe-area-inset-left, 0px)); padding-right: max(0px, env(safe-area-inset-right, 0px)); }
+header { display: flex; align-items: center; gap: 12px; padding: 8px max(16px, env(safe-area-inset-left, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); background: var(--accent); color: var(--accent-ink); flex-wrap: wrap; }
+header h1 { margin: 0; font-family: var(--pixel); font-size: 16px; font-weight: 400; letter-spacing: .04em; }
+header .sync { font-size: 13px; opacity: .9; margin-right: auto; }
+header button { background: var(--accent-ink); color: var(--accent); border-color: transparent; font-weight: 700; }
+#send-btn .count { display: inline-block; min-width: 1.5em; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px max(16px, env(safe-area-inset-left, 0px)); background: var(--panel); border-bottom: 1px solid var(--line); }
+.group { display: flex; gap: 3px; align-items: center; }
+.group .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-right: 3px; }
+.sep { width: 1px; height: 22px; background: var(--line); }
+.main { min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr) 282px; }
+aside { min-height: 0; overflow: auto; background: var(--panel); border-right: 1px solid var(--line); }
+aside.right { border-right: 0; border-left: 1px solid var(--line); display: flex; flex-direction: column; }
+.side-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.side-head h2 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); flex: 1; }
+#map-search { width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.tree { list-style: none; margin: 0; padding: 4px 0 12px; }
+.tree ul { list-style: none; margin: 0; padding-left: 14px; }
+.tree li > .row { display: flex; align-items: center; gap: 4px; padding: 3px 8px; cursor: pointer; border-radius: 6px; margin: 0 4px; }
+.tree li > .row:hover { background: var(--bg); }
+.tree li > .row.cur { background: var(--sel); color: #fff; }
+.tree .tw { width: 14px; text-align: center; color: var(--muted); flex: none; }
+.tree .row.cur .tw { color: #fff; }
+.tree .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { font-size: 10px; border-radius: 999px; padding: 0 6px; background: var(--warn); color: #fff; flex: none; }
+.badge.new { background: var(--ok); }
+.badge.wait { background: var(--muted); }
+.stage { position: relative; min-width: 0; min-height: 0; overflow: auto; background: var(--canvas); }
+.stage canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+#view { margin: 24px; touch-action: none; }
+.banner { position: sticky; top: 0; left: 0; z-index: 3; display: none; gap: 10px; align-items: center; padding: 8px 14px; background: var(--warn); color: #fff; font-weight: 700; flex-wrap: wrap; }
+.banner.show { display: flex; }
+.banner button { background: #fff; color: var(--ink); border: 0; }
+.ba { position: sticky; bottom: 0; left: 0; z-index: 3; display: none; align-items: center; gap: 10px; padding: 8px 14px; background: var(--panel); border-top: 1px solid var(--line); }
+.ba.show { display: flex; }
+.ba input { flex: 1; }
+.status { position: sticky; bottom: 0; left: 0; z-index: 2; padding: 4px 12px; font-size: 12px; color: #e9dcc0; background: rgba(0,0,0,.55); font-variant-numeric: tabular-nums; width: max-content; border-top-right-radius: 8px; }
+.palette-wrap { overflow: auto; flex: 1; min-height: 120px; background: var(--canvas); }
+#palette { display: block; image-rendering: pixelated; cursor: crosshair; }
+.pal-info { padding: 6px 10px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
+.panel { border-top: 1px solid var(--line); padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 46%; overflow: auto; }
+.panel h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.panel p { margin: 0; }
+.ev-title { font-weight: 700; font-size: 15px; }
+.ev-text { font-size: 13px; background: var(--bg); border-radius: 8px; padding: 6px 8px; white-space: pre-wrap; max-height: 140px; overflow: auto; }
+.hint { font-size: 12px; color: var(--muted); }
+.drawer { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: flex-end; background: rgba(0,0,0,.35); }
+.drawer[hidden] { display: none !important; }
+.drawer-card { width: min(440px, 100%); height: 100%; overflow: auto; background: var(--panel); padding: 16px max(16px, env(safe-area-inset-right, 0px)) 16px 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: -10px 0 30px rgba(0,0,0,.3); }
+.drawer-card h2 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.drawer-card h2 span { flex: 1; }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.item { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--bg); display: flex; flex-direction: column; gap: 4px; }
+.item .meta { font-size: 12px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.item .who { font-weight: 700; }
+.item .who.claude { color: var(--sel); }
+.item .txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.item .reply { margin-left: 12px; padding-left: 8px; border-left: 3px solid var(--line); font-size: 13px; }
+.item .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--line); color: var(--ink); }
+.pill.sent { background: var(--muted); color: #fff; } .pill.received { background: var(--sel); color: #fff; }
+.pill.built { background: var(--warn); color: #fff; } .pill.published { background: var(--ok); color: #fff; } .pill.problem { background: var(--bad); color: #fff; }
+.pill.done { background: var(--ok); color: #fff; } .pill.open { background: var(--pin-me); color: #2b2418; }
+textarea, input[type="text"], input[type="number"], select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+textarea { width: 100%; resize: vertical; min-height: 70px; }
+.pop { position: fixed; z-index: 30; width: min(320px, calc(100vw - 32px)); background: var(--panel); border: 2px solid var(--accent); border-radius: 12px; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 8px; }
+.pop[hidden] { display: none !important; }
+.pop .acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.pop a.play { display: inline-block; padding: 6px 12px; border-radius: 8px; background: var(--ok); color: #fff; text-decoration: none; font-weight: 700; }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 40; background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 10px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.toast.show { opacity: 1; }
+.empty { color: var(--muted); font-size: 13px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 13px; }
+.row2 { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+.mob-only { display: none; }
+@media (max-width: 900px) {
+  .main { grid-template-columns: minmax(0, 1fr); }
+  aside.left, aside.right { position: fixed; top: 0; bottom: 0; z-index: 15; width: min(300px, 86vw); box-shadow: 0 0 30px rgba(0,0,0,.35); }
+  aside.left { left: 0; } aside.right { right: 0; }
+  aside.closed { display: none; }
+  .mob-only { display: inline-block; }
+}
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+
+<div class="app">
+  <header>
+    <h1>Map Editor</h1>
+    <span id="sync" class="sync">Loading maps…</span>
+    <button id="notes-btn" type="button">📌 Notes <span id="notes-count"></span></button>
+    <button id="hist-btn" type="button">🕘 History</button>
+    <button id="send-btn" type="button">📤 Send to Claude <span class="count" id="send-count">0</span></button>
+  </header>
+
+  <div class="toolbar" role="toolbar" aria-label="Tools">
+    <button class="mob-only" id="maps-toggle" type="button">🗺 Maps</button>
+    <div class="group" aria-label="Layer"><span class="lbl">Layer</span>
+      <button data-layer="0" type="button" title="Layer 1: ground (key 1)">1</button>
+      <button data-layer="1" type="button" title="Layer 2 (key 2)">2</button>
+      <button data-layer="2" type="button" title="Layer 3: on top (key 3)">3</button>
+      <button data-layer="ev" type="button" title="People and doors: drag to move (key 4)">🧍 People</button>
+    </div>
+    <span class="sep"></span>
+    <div class="group" aria-label="Tool"><span class="lbl">Tool</span>
+      <button data-tool="pencil" type="button" title="Pencil (B)">✏️</button>
+      <button data-tool="rect" type="button" title="Rectangle (R)">▭</button>
+      <button data-tool="fill" type="button" title="Fill (F)">🪣</button>
+      <button data-tool="eraser" type="button" title="Eraser (E)">🧽</button>
+      <button data-tool="pick" type="button" title="Eyedropper: pick a tile from the map (I)">💧</button>
+      <button data-tool="select" type="button" title="Select an area to copy (S), then Ctrl+C / Ctrl+V">⬚</button>
+      <button data-tool="note" type="button" title="Sticky note for Claude (N)">📌</button>
+      <button data-tool="play" type="button" title="Play the game from a tile">▶</button>
+    </div>
+    <span class="sep"></span>
+    <div class="group">
+      <button id="undo" type="button" title="Undo (Ctrl+Z)">↶</button>
+      <button id="redo" type="button" title="Redo (Ctrl+Y)">↷</button>
+      <button id="copy" type="button" title="Copy the selected area (Ctrl+C)">Copy</button>
+      <button id="paste" type="button" title="Paste as a stamp (Ctrl+V)">Paste</button>
+    </div>
+    <span class="sep"></span>
+    <div class="group"><span class="lbl">Show</span>
+      <button id="t-grid" type="button" title="Grid (G)">#</button>
+      <button id="t-walk" type="button" title="Where you can walk (W)">🚶</button>
+      <button id="t-dim" type="button" title="Fade the other layers">◐</button>
+      <button id="t-ba" type="button" title="Before / after">⇆ Before/After</button>
+    </div>
+    <span class="sep"></span>
+    <div class="group">
+      <button id="zout" type="button" title="Zoom out">−</button>
+      <span id="zlabel" class="hint">100%</span>
+      <button id="zin" type="button" title="Zoom in">+</button>
+    </div>
+    <span class="sep"></span>
+    <div class="group">
+      <button id="resize-btn" type="button">↔ Resize</button>
+      <button id="newmap-btn" type="button">➕ New map</button>
+      <button id="revert-btn" type="button" title="Throw away my unsent changes on this map">Undo all here</button>
+    </div>
+    <button class="mob-only" id="tiles-toggle" type="button">🧱 Tiles</button>
+  </div>
+
+  <div class="main">
+    <aside class="left closed" id="left">
+      <div class="side-head"><input id="map-search" type="search" placeholder="Find a map…" aria-label="Find a map"></div>
+      <ul class="tree" id="tree"></ul>
+    </aside>
+
+    <div class="stage" id="stage">
+      <div class="banner" id="banner"><span id="banner-text"></span><button id="banner-keep" type="button">Keep my edits</button><button id="banner-drop" type="button">Drop my edits here</button></div>
+      <canvas id="view" width="32" height="32" aria-label="Map"></canvas>
+      <div class="ba" id="ba-bar"><span id="ba-label" class="hint">Before</span><input id="ba-slider" type="range" min="0" max="100" value="50" aria-label="Before and after"><span class="hint">After</span></div>
+      <div class="status" id="status">Pick a map on the left.</div>
+    </div>
+
+    <aside class="right closed" id="right">
+      <div class="side-head"><h2>Tiles</h2><span id="pal-ts" class="hint"></span></div>
+      <div class="palette-wrap"><canvas id="palette" width="256" height="32"></canvas></div>
+      <p class="pal-info" id="pal-info">Click a tile, or drag to pick a block of tiles. The top row is the moving tiles (water, flowers…).</p>
+      <div class="panel" id="ev-panel" hidden></div>
+      <div class="panel" id="changes-panel" hidden></div>
+    </aside>
+  </div>
+</div>
+
+<div class="pop" id="pop" hidden></div>
+
+<div class="drawer" id="notes-drawer" hidden><div class="drawer-card">
+  <h2><span>📌 Notes</span><button type="button" data-close>Close</button></h2>
+  <p class="hint">Notes are for things the editor can't do: a new person, what someone says, a new door. Pick 📌 and click the map to add one. Claude's notes to you are blue.</p>
+  <label class="field" style="flex-direction:row;align-items:center;gap:6px;font-weight:400"><input type="checkbox" id="notes-done"> Show finished notes</label>
+  <div class="list" id="notes-list"></div>
+</div></div>
+
+<div class="drawer" id="hist-drawer" hidden><div class="drawer-card">
+  <h2><span>🕘 History</span><button type="button" data-close>Close</button></h2>
+  <p class="hint">What you sent, and what Claude changed. Click a map name to see it with Before/After.</p>
+  <div class="list" id="hist-list"></div>
+</div></div>
+
+<div class="drawer" id="send-drawer" hidden><div class="drawer-card">
+  <h2><span>📤 Send to Claude</span><button type="button" data-close>Close</button></h2>
+  <div class="list" id="send-list"></div>
+  <label class="field">Anything Claude should know? (optional)<textarea id="send-msg" maxlength="2000" placeholder="I moved the market stalls closer to the well."></textarea></label>
+  <button id="send-go" type="button" class="on">Send these changes</button>
+  <p class="hint">After you send, tell Claude in the chat. Your changes show a "waiting" badge until they're in the game.</p>
+</div></div>
+
+<div class="drawer" id="resize-drawer" hidden><div class="drawer-card">
+  <h2><span>↔ Resize map</span><button type="button" data-close>Close</button></h2>
+  <p class="hint">Grows or shrinks the map on the right and bottom edges. New space is empty.</p>
+  <div class="row2">
+    <label class="field">Width (tiles)<input id="rs-w" type="number" min="1" max="500"></label>
+    <label class="field">Height (tiles)<input id="rs-h" type="number" min="1" max="500"></label>
+  </div>
+  <button id="rs-go" type="button" class="on">Resize</button>
+</div></div>
+
+<div class="drawer" id="newmap-drawer" hidden><div class="drawer-card">
+  <h2><span>➕ New map</span><button type="button" data-close>Close</button></h2>
+  <p class="hint">Starts as a copy of a map you pick (like a house inside), then you change it. Claude adds the door to it.</p>
+  <label class="field">Copy of<select id="nm-src"></select></label>
+  <label class="field">Name<input id="nm-name" type="text" maxlength="60" placeholder="Capernaum House 7"></label>
+  <label class="field">Belongs under<select id="nm-parent"></select></label>
+  <button id="nm-go" type="button" class="on">Make the map</button>
+</div></div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+"use strict";
+const GAME_URL = "https://greatbritaind.github.io/bible-game/";
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const T = 32;
+let toastT = 0;
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 2600); };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+const b64ToI16 = (b) => { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Int16Array(u.buffer); };
+const i16ToB64 = (a) => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const fmtDate = (t) => { try { return new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch { return ""; } };
+
+// ---------------------------------------------------------------- autotiles (RPG Maker XP's 48 shapes)
+const AUTO_PAT = [[27,28,33,34],[5,28,33,34],[27,6,33,34],[5,6,33,34],[27,28,33,12],[5,28,33,12],[27,6,33,12],[5,6,33,12],[27,28,11,34],[5,28,11,34],[27,6,11,34],[5,6,11,34],[27,28,11,12],[5,28,11,12],[27,6,11,12],[5,6,11,12],[25,26,31,32],[25,6,31,32],[25,26,31,12],[25,6,31,12],[15,16,21,22],[15,16,21,12],[15,16,11,22],[15,16,11,12],[29,30,35,36],[29,30,11,36],[5,30,35,36],[5,30,11,36],[39,40,45,46],[5,40,45,46],[39,6,45,46],[5,6,45,46],[25,30,31,36],[15,16,45,46],[13,14,19,20],[13,14,19,12],[17,18,23,24],[17,18,11,24],[41,42,47,48],[5,42,47,48],[37,38,43,44],[37,6,43,44],[13,18,19,24],[13,14,43,44],[37,42,43,48],[17,18,47,48],[13,18,43,48],[13,18,43,48]];
+// Each quarter of a shape is one of: n (inside), i (inner corner), v (top/bottom edge), h (side edge), o (outer corner)
+function pieceClass(n) {
+  const r = Math.floor((n - 1) / 6), c = (n - 1) % 6;
+  if (r < 2) return c >= 4 ? "i" : "x";
+  const tx = Math.floor(c / 2), ty = Math.floor((r - 2) / 2), qx = c % 2, qy = r % 2;
+  const v = qy === 0 ? ty === 0 : ty === 2, h = qx === 0 ? tx === 0 : tx === 2;
+  return v && h ? "o" : v ? "v" : h ? "h" : "n";
+}
+const AUTO_LOOKUP = new Map();
+AUTO_PAT.forEach((q, i) => { const k = q.map(pieceClass).join(""); if (!AUTO_LOOKUP.has(k)) AUTO_LOOKUP.set(k, i); });
+function autoShape(same) {
+  const U = same(0, -1), D = same(0, 1), L = same(-1, 0), R = same(1, 0);
+  const q = (a, b, diag) => (a && b ? (diag ? "n" : "i") : !a && b ? "v" : a && !b ? "h" : "o");
+  const key = q(U, L, same(-1, -1)) + q(U, R, same(1, -1)) + q(D, L, same(-1, 1)) + q(D, R, same(1, 1));
+  return AUTO_LOOKUP.get(key) ?? 0;
+}
+
+// ---------------------------------------------------------------- state
+let INDEX = null, MAPS = null, TS = {};
+const IMG = new Map();
+let applied = new Set();
+let cur = null;               // the open map: {id, w, h, ts, data (Int16Array), base (Int16Array), events, v}
+let layer = 0, tool = "pencil";
+let zoom = store.get("me.zoom", 1.5);
+let showGrid = store.get("me.grid", true), showWalk = false, dimOthers = store.get("me.dim", false), baMode = false;
+let brush = { w: 1, h: 1, ids: [0] };       // from the palette
+let stamp = null;             // from copy: {w, h, layers: [Int16Array x3]}
+let selection = null;         // {x, y, w, h}
+let drafts = store.get("me.drafts", {});    // mapId -> {v, cells: {idx: [old, new]}, ev: {id: [ox, oy, x, y]}, full?: {w, h, d}, isNew?: {...}}
+let undoStack = [], redoStack = [];
+let db = null, notes = [], sends = [];
+let hover = null;
+const layerCv = [0, 1, 2].map(() => document.createElement("canvas"));
+const baseCv = [0, 1, 2].map(() => document.createElement("canvas"));
+const view = $("view"), vctx = view.getContext("2d");
+
+// ---------------------------------------------------------------- loading
+async function loadImage(src) {
+  if (IMG.has(src)) return IMG.get(src);
+  const p = new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+  IMG.set(src, p);
+  return p;
+}
+async function boot() {
+  try {
+    const [ix, mp] = await Promise.all([fetch("data/index.json").then((r) => r.json()), fetch("data/maps.json").then((r) => r.json())]);
+    INDEX = ix; MAPS = mp;
+  } catch (e) {
+    $("sync").textContent = "Couldn't load the maps. Reload the page to try again.";
+    return;
+  }
+  applied = new Set(INDEX.applied || []);
+  for (const [id, t] of Object.entries(INDEX.tilesets)) {
+    TS[id] = { ...t, pass: b64ToI16(t.passages), prio: b64ToI16(t.priorities) };
+  }
+  $("sync").textContent = `Maps as of ${fmtDate(INDEX.built)}` + (INDEX.pcSaved ? ` · last saved to your PC ${fmtDate(INDEX.pcSaved)}` : "");
+  cleanDrafts();
+  buildTree();
+  renderChangesPanel();
+  const last = store.get("me.lastMap", null);
+  const first = last && (MAPS[last] || drafts[last]?.isNew) ? last : (INDEX.maps.find((m) => /capernaum/i.test(m.name))?.id ?? INDEX.maps[0].id);
+  await openMap(String(first));
+  setLayer(0); setTool("pencil"); syncToggles(); updateSendCount();
+  connectDb();
+}
+
+// ---------------------------------------------------------------- the shared store (notes and sends)
+async function connectDb() {
+  try {
+    db = await window.claude?.use?.("db");
+  } catch { db = null; }
+  if (!db) { $("notes-btn").title = "Notes need the page open in Claude"; return; }
+  const loadTimer = setTimeout(() => toast("Notes and sends can't be reached yet."), 10000);
+  db.collection("notes").onSnapshot((s) => {
+    clearTimeout(loadTimer);
+    notes = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderNotes(); draw();
+  }, () => clearTimeout(loadTimer));
+  db.collection("sends").onSnapshot((s) => {
+    sends = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created || 0) - (a.created || 0));
+    renderHistory(); buildTree();
+    if (cur) { applyPending(cur); rebuildAll(); }
+  }, () => {});
+}
+
+// ---------------------------------------------------------------- map list
+function mapName(id) {
+  const m = INDEX.maps.find((x) => String(x.id) === String(id));
+  if (m) return m.name;
+  return drafts[id]?.isNew?.name ?? `Map ${id}`;
+}
+function pendingFor(id) { return sends.filter((s) => !applied.has(s.id) && s.status !== "problem" && (s.maps || []).some((m) => String(m.id) === String(id))); }
+function buildTree() {
+  if (!INDEX) return;
+  const q = $("map-search").value.trim().toLowerCase();
+  // the game's maps live under INTRO (79); Essentials' sample maps get folded into one group
+  const GAME_ROOT = "79";
+  const all = [...INDEX.maps.map((m) => ({ id: String(m.id), name: String(m.id) === GAME_ROOT ? "Road to Jerusalem" : m.name, parent: String(m.parent) === "0" && String(m.id) !== GAME_ROOT ? "samples" : String(m.parent), order: String(m.id) === GAME_ROOT ? -1 : m.order }))];
+  all.push({ id: "samples", name: "Essentials sample maps (not in the game)", parent: "0", order: 1e9, virtual: true });
+  for (const [id, d] of Object.entries(drafts)) if (d.isNew) all.push({ id, name: d.isNew.name, parent: String(d.isNew.parent), order: 1e9, isNew: true });
+  const kids = new Map();
+  for (const m of all) { if (!kids.has(m.parent)) kids.set(m.parent, []); kids.get(m.parent).push(m); }
+  for (const l of kids.values()) l.sort((a, b) => a.order - b.order);
+  const open = store.get("me.open", { "79": true });
+  const match = (m) => !q || m.name.toLowerCase().includes(q);
+  const hasMatch = (m) => match(m) || (kids.get(m.id) || []).some(hasMatch);
+  const make = (parent) => {
+    const ul = el("ul");
+    for (const m of kids.get(parent) || []) {
+      if (!hasMatch(m)) continue;
+      const li = el("li");
+      const row = el("div", "row" + (cur && cur.id === m.id ? " cur" : ""));
+      const has = (kids.get(m.id) || []).length > 0;
+      const isOpen = q || open[m.id];
+      const tw = el("span", "tw", has ? (isOpen ? "▾" : "▸") : "");
+      tw.onclick = (e) => { e.stopPropagation(); open[m.id] = !open[m.id]; store.set("me.open", open); buildTree(); };
+      row.append(tw, el("span", "nm", m.name));
+      if (m.isNew) row.append(el("span", "badge new", "new"));
+      else if (drafts[m.id]) row.append(el("span", "badge", "edited"));
+      if (pendingFor(m.id).length) row.append(el("span", "badge wait", "waiting"));
+      row.onclick = () => {
+        if (m.virtual) { open[m.id] = !open[m.id]; store.set("me.open", open); buildTree(); return; }
+        openMap(m.id); if (innerWidth <= 900) $("left").classList.add("closed");
+      };
+      li.append(row);
+      if (has && isOpen) li.append(make(m.id));
+      ul.append(li);
+    }
+    return ul;
+  };
+  const tree = make("0");
+  $("tree").replaceChildren(...tree.childNodes);
+}
+$("map-search").addEventListener("input", buildTree);
+
+// ---------------------------------------------------------------- opening a map
+async function openMap(id) {
+  id = String(id);
+  const d = drafts[id];
+  let src = MAPS[id];
+  if (!src && d?.isNew) src = MAPS[String(d.isNew.copyOf)];
+  if (!src) return;
+  const ts = TS[src.ts];
+  await Promise.all([ts.image ? loadImage("img/tilesets/" + encodeURIComponent(ts.image)) : null,
+    ...ts.autotiles.map((a) => a ? loadImage("img/autotiles/" + encodeURIComponent(a)) : null),
+    ...src.ev.map((e) => e.c && INDEX.characters[e.c] ? loadImage("img/characters/" + encodeURIComponent(INDEX.characters[e.c])) : null)]);
+  await primeSync();
+  const base = b64ToI16(src.d);
+  cur = { id, w: src.w, h: src.h, ts: src.ts, v: src.v, base, baseW: src.w, baseH: src.h, data: base.slice(), events: src.ev.map((e) => ({ ...e })), isNew: !!d?.isNew,
+    prev: !d?.isNew && src.prev ? b64ToI16(src.prev) : null, prevW: src.prevW, prevH: src.prevH };
+  applyPending(cur);
+  applyDraft(cur);
+  undoStack = []; redoStack = []; selection = null;
+  store.set("me.lastMap", id);
+  $("pal-ts").textContent = ts.name;
+  buildPalette();
+  rebuildAll();
+  buildTree();
+  checkConflict();
+  showEventPanel(null);
+  $("status").textContent = `${mapName(id)} · ${cur.w}×${cur.h}`;
+  renderChangesPanel();
+}
+// sends that aren't in the game yet show on top, so the map doesn't seem to lose them
+function applyPending(m) {
+  if (m.isNew) return;
+  const src = MAPS[m.id];
+  if (!src) return;
+  m.base = b64ToI16(src.d); m.baseW = src.w; m.baseH = src.h;
+  const evs = src.ev.map((e) => ({ ...e }));
+  let data = m.base.slice(), w = src.w, h = src.h;
+  for (const s of pendingFor(m.id).slice().reverse()) {
+    const p = s.maps.find((x) => String(x.id) === String(m.id));
+    if (p.full) { data = b64ToI16(p.full.d); w = p.full.w; h = p.full.h; }
+    for (const [i, , nv] of p.cells || []) if (i < data.length) data[i] = nv;
+    for (const [eid, , , x, y] of p.ev || []) { const e = evs.find((q) => q.id === eid); if (e) { e.x = x; e.y = y; } }
+  }
+  m.pendingBase = data; m.w = w; m.h = h; m.data = data.slice(); m.events = evs;
+}
+function applyDraft(m) {
+  const d = drafts[m.id];
+  if (!d) return;
+  if (d.full) { m.w = d.full.w; m.h = d.full.h; m.data = b64ToI16(d.full.d); }
+  for (const [i, [, nv]] of Object.entries(d.cells || {})) if (+i < m.data.length) m.data[+i] = nv;
+  for (const [eid, [, , x, y]] of Object.entries(d.ev || {})) { const e = m.events.find((q) => String(q.id) === eid); if (e) { e.x = x; e.y = y; } }
+}
+function checkConflict() {
+  const d = drafts[cur.id];
+  const b = $("banner");
+  if (!d || cur.isNew || d.v === cur.v) { b.classList.remove("show"); return; }
+  let clash = 0;
+  const pb = cur.pendingBase || cur.base;
+  for (const [i, [ov]] of Object.entries(d.cells || {})) if (pb[+i] !== ov) clash++;
+  $("banner-text").textContent = `This map changed after you started editing it (on your PC or by Claude).` + (clash ? ` ${clash} of your tiles were also changed there.` : " None of your tiles clash.");
+  b.classList.add("show");
+}
+$("banner-keep").onclick = () => { const d = drafts[cur.id]; if (d) { d.v = cur.v; saveDrafts(); } $("banner").classList.remove("show"); };
+$("banner-drop").onclick = () => { delete drafts[cur.id]; saveDrafts(); openMap(cur.id); };
+
+// ---------------------------------------------------------------- drawing tiles
+function tileImg(ts, id) {
+  const t = TS[ts];
+  if (id >= 384) return [IMG_SYNC("img/tilesets/" + encodeURIComponent(t.image)), ((id - 384) % 8) * T, Math.floor((id - 384) / 8) * T];
+  return null;
+}
+const loaded = new Map();
+function IMG_SYNC(src) { return loaded.get(src) ?? null; }
+async function primeSync() { for (const [src, p] of IMG) { const i = await p; if (i) loaded.set(src, i); } }
+function drawTile(ctx, ts, id, px, py) {
+  if (!id) return;
+  const t = TS[ts];
+  if (id >= 384) {
+    const img = loaded.get("img/tilesets/" + encodeURIComponent(t.image));
+    if (img) ctx.drawImage(img, ((id - 384) % 8) * T, Math.floor((id - 384) / 8) * T, T, T, px, py, T, T);
+    return;
+  }
+  if (id < 48) return;
+  const a = t.autotiles[Math.floor(id / 48) - 1];
+  const img = a && loaded.get("img/autotiles/" + encodeURIComponent(a));
+  if (!img) return;
+  if (img.height < 96) { ctx.drawImage(img, 0, 0, T, T, px, py, T, T); return; }
+  const q = AUTO_PAT[id % 48];
+  for (let k = 0; k < 4; k++) {
+    const n = q[k] - 1;
+    ctx.drawImage(img, (n % 6) * 16, Math.floor(n / 6) * 16, 16, 16, px + (k % 2) * 16, py + Math.floor(k / 2) * 16, 16, 16);
+  }
+}
+function paintLayer(cv, data, w, h, z, ts) {
+  cv.width = w * T; cv.height = h * T;
+  const c = cv.getContext("2d");
+  c.clearRect(0, 0, cv.width, cv.height);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) drawTile(c, ts, data[z * w * h + y * w + x], x * T, y * T);
+}
+async function rebuildAll() {
+  if (!cur) return;
+  await primeSync();
+  for (let z = 0; z < 3; z++) paintLayer(layerCv[z], cur.data, cur.w, cur.h, z, cur.ts);
+  const before = baSource();
+  for (let z = 0; z < 3; z++) paintLayer(baseCv[z], before.data, before.w, before.h, z, cur.ts);
+  view.width = Math.max(cur.w, before.w) * T; view.height = Math.max(cur.h, before.h) * T;
+  applyZoom();
+  draw();
+}
+// what "before" means: Claude's last change when looking at it from History, else the map without my edits
+let baFrom = "mine";
+function baSource() {
+  if (baFrom === "claude" && cur.prev) return { data: cur.prev, w: cur.prevW ?? cur.baseW, h: cur.prevH ?? cur.baseH };
+  if (cur.isNew) { const s = MAPS[String(drafts[cur.id].isNew.copyOf)]; return { data: b64ToI16(s.d), w: s.w, h: s.h }; }
+  return { data: cur.pendingBase || cur.base, w: cur.pendingBase ? cur.w : cur.baseW, h: cur.pendingBase ? cur.h : cur.baseH };
+}
+function redrawCells(cells) {
+  for (const [z, x, y] of cells) {
+    const c = layerCv[z].getContext("2d");
+    c.clearRect(x * T, y * T, T, T);
+    drawTile(c, cur.ts, cur.data[z * cur.w * cur.h + y * cur.w + x], x * T, y * T);
+  }
+  draw();
+}
+let raf = 0;
+function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawNow(); }); }
+function drawNow() {
+  if (!cur) return;
+  const W = view.width, H = view.height;
+  vctx.fillStyle = getComputedStyle(document.body).getPropertyValue("--canvas").trim() || "#111";
+  vctx.fillRect(0, 0, W, H);
+  const split = baMode ? Math.round($("ba-slider").value / 100 * W) : 0;
+  if (baMode) {
+    vctx.save(); vctx.beginPath(); vctx.rect(0, 0, split, H); vctx.clip();
+    for (let z = 0; z < 3; z++) vctx.drawImage(baseCv[z], 0, 0);
+    drawEvents(beforeEvents());
+    vctx.restore();
+    vctx.save(); vctx.beginPath(); vctx.rect(split, 0, W - split, H); vctx.clip();
+  }
+  for (let z = 0; z < 3; z++) {
+    vctx.globalAlpha = (!baMode && dimOthers && layer !== "ev" && z > layer) ? 0.35 : 1;
+    vctx.drawImage(layerCv[z], 0, 0);
+  }
+  vctx.globalAlpha = 1;
+  drawEvents(cur.events);
+  if (baMode) {
+    vctx.restore();
+    vctx.fillStyle = "#fff"; vctx.fillRect(split - 1, 0, 3, H);
+  }
+  if (showWalk) drawWalk();
+  if (showGrid) {
+    vctx.strokeStyle = "rgba(255,255,255,.18)"; vctx.lineWidth = 1;
+    vctx.beginPath();
+    for (let x = 0; x <= cur.w; x++) { vctx.moveTo(x * T + .5, 0); vctx.lineTo(x * T + .5, cur.h * T); }
+    for (let y = 0; y <= cur.h; y++) { vctx.moveTo(0, y * T + .5); vctx.lineTo(cur.w * T, y * T + .5); }
+    vctx.stroke();
+  }
+  drawNotes();
+  if (selection) {
+    vctx.setLineDash([6, 4]); vctx.strokeStyle = "#fff"; vctx.lineWidth = 2;
+    vctx.strokeRect(selection.x * T + 1, selection.y * T + 1, selection.w * T - 2, selection.h * T - 2);
+    vctx.setLineDash([]);
+  }
+  drawCursor();
+}
+function beforeEvents() {
+  const d = drafts[cur.id]?.ev || {};
+  return cur.events.map((e) => (d[e.id] ? { ...e, x: d[e.id][0], y: d[e.id][1] } : e));
+}
+function drawEvents(list) {
+  for (const e of list) {
+    const px = e.x * T, py = e.y * T;
+    const file = e.c && INDEX.characters[e.c];
+    const img = file && loaded.get("img/characters/" + encodeURIComponent(file));
+    if (img) {
+      const fw = img.width / 4, fh = img.height / 4;
+      const row = Math.max(0, Math.min(3, (e.dir / 2) - 1));
+      vctx.drawImage(img, (e.pat || 0) * fw, row * fh, fw, fh, px + 16 - fw / 2, py + 32 - fh, fw, fh);
+    } else if (e.tile >= 384) {
+      drawTile(vctx, cur.ts, e.tile, px, py);
+    } else if (layer === "ev") {
+      vctx.fillStyle = e.dest ? "rgba(90,162,255,.45)" : "rgba(242,194,48,.35)";
+      vctx.fillRect(px + 4, py + 4, T - 8, T - 8);
+      vctx.fillStyle = "#fff"; vctx.font = "16px sans-serif"; vctx.textAlign = "center"; vctx.textBaseline = "middle";
+      vctx.fillText(e.dest ? "🚪" : "◆", px + 16, py + 17);
+    }
+    if (layer === "ev") {
+      vctx.strokeStyle = picked && picked.id === e.id ? "#5aa2ff" : "rgba(255,255,255,.55)";
+      vctx.lineWidth = picked && picked.id === e.id ? 3 : 1;
+      vctx.strokeRect(px + 1.5, py + 1.5, T - 3, T - 3);
+    }
+  }
+}
+function walkInfo(x, y) {
+  const t = TS[cur.ts];
+  for (let z = 2; z >= 0; z--) {
+    const id = cur.data[z * cur.w * cur.h + y * cur.w + x];
+    if (id === 0) continue;
+    const p = t.pass[id] ?? 0;
+    if ((p & 0x0f) === 0x0f) return 15;
+    if (p & 0x0f) return p & 0x0f;
+    if ((t.prio[id] ?? 0) === 0) return 0;
+  }
+  return 0;
+}
+function drawWalk() {
+  for (let y = 0; y < cur.h; y++) for (let x = 0; x < cur.w; x++) {
+    const p = walkInfo(x, y);
+    if (p === 15) { vctx.fillStyle = "rgba(220,40,40,.42)"; vctx.fillRect(x * T, y * T, T, T); }
+    else if (p) {
+      vctx.fillStyle = "rgba(255,140,0,.85)";
+      if (p & 1) vctx.fillRect(x * T, y * T + T - 4, T, 4);
+      if (p & 2) vctx.fillRect(x * T, y * T, 4, T);
+      if (p & 4) vctx.fillRect(x * T + T - 4, y * T, 4, T);
+      if (p & 8) vctx.fillRect(x * T, y * T, T, 4);
+    }
+  }
+}
+function drawNotes() {
+  for (const n of notes) {
+    if (String(n.map) !== cur.id || n.status === "done") continue;
+    const px = n.x * T, py = n.y * T;
+    vctx.fillStyle = n.by === "claude" ? "#5aa2ff" : "#f2c230";
+    vctx.beginPath(); vctx.moveTo(px + 6, py + 4); vctx.lineTo(px + 26, py + 4); vctx.lineTo(px + 26, py + 22); vctx.lineTo(px + 16, py + 28); vctx.lineTo(px + 6, py + 22); vctx.closePath(); vctx.fill();
+    vctx.strokeStyle = "#2b2418"; vctx.lineWidth = 1.5; vctx.stroke();
+    vctx.fillStyle = "#2b2418"; vctx.font = "bold 13px sans-serif"; vctx.textAlign = "center"; vctx.textBaseline = "middle";
+    vctx.fillText(n.by === "claude" ? "C" : "!", px + 16, py + 14);
+  }
+}
+function drawCursor() {
+  if (!hover || baMode) return;
+  const { x, y } = hover;
+  if (layer === "ev" || ["note", "play", "pick"].includes(tool)) {
+    vctx.strokeStyle = "#fff"; vctx.lineWidth = 2; vctx.strokeRect(x * T + 1, y * T + 1, T - 2, T - 2); return;
+  }
+  if (stamp && tool === "pencil") {
+    vctx.globalAlpha = 0.65;
+    for (let sy = 0; sy < stamp.h; sy++) for (let sx = 0; sx < stamp.w; sx++) for (let z = 0; z < 3; z++) drawTile(vctx, cur.ts, stamp.layers[z][sy * stamp.w + sx], (x + sx) * T, (y + sy) * T);
+    vctx.globalAlpha = 1;
+    vctx.strokeStyle = "#5aa2ff"; vctx.lineWidth = 2; vctx.strokeRect(x * T, y * T, stamp.w * T, stamp.h * T);
+    return;
+  }
+  if (drag && drag.kind === "rect") {
+    const r = rectOf(drag.sx, drag.sy, x, y);
+    vctx.fillStyle = "rgba(90,162,255,.25)"; vctx.fillRect(r.x * T, r.y * T, r.w * T, r.h * T);
+    vctx.strokeStyle = "#5aa2ff"; vctx.lineWidth = 2; vctx.strokeRect(r.x * T, r.y * T, r.w * T, r.h * T);
+    return;
+  }
+  if (tool === "pencil") {
+    vctx.globalAlpha = 0.6;
+    for (let by = 0; by < brush.h; by++) for (let bx = 0; bx < brush.w; bx++) drawTile(vctx, cur.ts, autoPreview(brush.ids[by * brush.w + bx]), (x + bx) * T, (y + by) * T);
+    vctx.globalAlpha = 1;
+  }
+  vctx.strokeStyle = tool === "eraser" ? "#ff6b6b" : "#fff"; vctx.lineWidth = 2;
+  const bw = tool === "pencil" ? brush.w : 1, bh = tool === "pencil" ? brush.h : 1;
+  vctx.strokeRect(x * T + 1, y * T + 1, bw * T - 2, bh * T - 2);
+}
+const autoPreview = (id) => (id >= 48 && id < 384 ? Math.floor(id / 48) * 48 : id);
+
+// ---------------------------------------------------------------- zoom
+function applyZoom() {
+  view.style.width = view.width * zoom / 1 + "px";
+  view.style.height = view.height * zoom / 1 + "px";
+  $("zlabel").textContent = Math.round(zoom * 100) + "%";
+}
+// a map tile is 32 px in the editor; 100% here is the in-game size (16 px tiles shown at 32)
+function setZoom(z, cx, cy) {
+  const st = $("stage");
+  const old = zoom;
+  zoom = Math.max(0.25, Math.min(4, z));
+  store.set("me.zoom", zoom);
+  applyZoom();
+  if (cx != null) { st.scrollLeft = (st.scrollLeft + cx) * zoom / old - cx; st.scrollTop = (st.scrollTop + cy) * zoom / old - cy; }
+}
+$("zin").onclick = () => setZoom(zoom * 1.25);
+$("zout").onclick = () => setZoom(zoom / 1.25);
+$("stage").addEventListener("wheel", (e) => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  const r = $("stage").getBoundingClientRect();
+  setZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+
+// ---------------------------------------------------------------- palette
+const pal = $("palette"), pctx = pal.getContext("2d");
+let palSel = { x: 0, y: 1, w: 1, h: 1 };
+function buildPalette() {
+  const t = TS[cur.ts];
+  const img = loaded.get("img/tilesets/" + encodeURIComponent(t.image)) ?? null;
+  const rows = 1 + (img ? Math.ceil(img.height / T) : 0);
+  pal.width = 8 * T; pal.height = rows * T;
+  pal.style.width = 8 * T * 1 + "px";
+  drawPalette();
+}
+function drawPalette() {
+  const t = TS[cur.ts];
+  const img = loaded.get("img/tilesets/" + encodeURIComponent(t.image));
+  pctx.fillStyle = "#3a3026"; pctx.fillRect(0, 0, pal.width, pal.height);
+  for (let i = 0; i < 7; i++) drawTile(pctx, cur.ts, (i + 1) * 48, (i + 1) * T, 0);
+  pctx.fillStyle = "rgba(255,255,255,.08)"; pctx.fillRect(0, 0, T, T);
+  pctx.fillStyle = "#c9b88f"; pctx.font = "10px sans-serif"; pctx.textAlign = "center"; pctx.fillText("empty", 16, 19);
+  if (img) pctx.drawImage(img, 0, T);
+  pctx.strokeStyle = "#5aa2ff"; pctx.lineWidth = 3;
+  pctx.strokeRect(palSel.x * T + 1.5, palSel.y * T + 1.5, palSel.w * T - 3, palSel.h * T - 3);
+}
+const palId = (x, y) => (y === 0 ? (x === 0 ? 0 : x * 48) : 384 + (y - 1) * 8 + x);
+let palDrag = null;
+pal.addEventListener("pointerdown", (e) => {
+  const x = Math.floor(e.offsetX / (pal.clientWidth / 8)), y = Math.floor(e.offsetY / (pal.clientWidth / 8));
+  palDrag = { x, y };
+  setPal(x, y, x, y);
+  pal.setPointerCapture(e.pointerId);
+});
+pal.addEventListener("pointermove", (e) => {
+  if (!palDrag) return;
+  const s = pal.clientWidth / 8;
+  setPal(palDrag.x, palDrag.y, Math.max(0, Math.min(7, Math.floor(e.offsetX / s))), Math.max(0, Math.floor(e.offsetY / s)));
+});
+pal.addEventListener("pointerup", () => { palDrag = null; });
+function setPal(x0, y0, x1, y1) {
+  if (y0 === 0 || y1 === 0) { x1 = x0; y1 = y0; }   // the moving tiles row: one at a time
+  const r = rectOf(x0, y0, x1, y1);
+  palSel = r;
+  brush = { w: r.w, h: r.h, ids: [] };
+  for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) brush.ids.push(palId(x, y));
+  stamp = null;
+  if (tool !== "pencil" && tool !== "rect" && tool !== "fill") setTool("pencil");
+  if (layer === "ev") setLayer(0);
+  drawPalette();
+  $("pal-info").textContent = r.w * r.h > 1 ? `${r.w}×${r.h} tiles picked. Click the map to paint them.` : (brush.ids[0] === 0 ? "Empty tile: paints nothing (like the eraser)." : brush.ids[0] < 384 ? "A moving tile. It joins up with the same tile next to it." : `Tile ${brush.ids[0] - 384} picked.`);
+}
+
+// ---------------------------------------------------------------- editing
+const rectOf = (x0, y0, x1, y1) => ({ x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0) + 1, h: Math.abs(y1 - y0) + 1 });
+const inMap = (x, y) => x >= 0 && y >= 0 && x < cur.w && y < cur.h;
+let op = null;   // the edit in progress: {cells: Map(idx -> [old, new]), ev: []}
+function beginOp() { op = { cells: new Map(), ev: [] }; }
+function setCell(z, x, y, id) {
+  if (!inMap(x, y)) return false;
+  const i = z * cur.w * cur.h + y * cur.w + x;
+  const old = cur.data[i];
+  if (old === id) return false;
+  if (!op.cells.has(i)) op.cells.set(i, [old, id]); else op.cells.get(i)[1] = id;
+  cur.data[i] = id;
+  return true;
+}
+const isAuto = (id) => id >= 48 && id < 384;
+function fixAutos(z, cells) {
+  // reshape moving tiles (and their neighbors) so edges join up
+  const todo = new Set();
+  for (const [x, y] of cells) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inMap(x + dx, y + dy)) todo.add((y + dy) * cur.w + (x + dx));
+  const out = [];
+  for (const k of todo) {
+    const x = k % cur.w, y = Math.floor(k / cur.w);
+    const id = cur.data[z * cur.w * cur.h + k];
+    if (!isAuto(id)) continue;
+    const kind = Math.floor(id / 48);
+    const same = (dx, dy) => { const nx = x + dx, ny = y + dy; if (!inMap(nx, ny)) return true; const n = cur.data[z * cur.w * cur.h + ny * cur.w + nx]; return isAuto(n) && Math.floor(n / 48) === kind; };
+    if (setCell(z, x, y, kind * 48 + autoShape(same))) out.push([z, x, y]);
+  }
+  return out;
+}
+function paintBrush(x, y) {
+  const z = layer, ch = [];
+  const touched = [];
+  for (let by = 0; by < brush.h; by++) for (let bx = 0; bx < brush.w; bx++) {
+    const id = brush.ids[by * brush.w + bx];
+    if (setCell(z, x + bx, y + by, isAuto(id) ? Math.floor(id / 48) * 48 : id)) { ch.push([z, x + bx, y + by]); }
+    touched.push([x + bx, y + by]);
+  }
+  ch.push(...fixAutos(z, touched));
+  return ch;
+}
+function placeStamp(x, y) {
+  const ch = [];
+  const touched = [[], [], []];
+  for (let sy = 0; sy < stamp.h; sy++) for (let sx = 0; sx < stamp.w; sx++) for (let z = 0; z < 3; z++) {
+    const id = stamp.layers[z][sy * stamp.w + sx];
+    if (setCell(z, x + sx, y + sy, id)) ch.push([z, x + sx, y + sy]);
+    touched[z].push([x + sx, y + sy]);
+  }
+  for (let z = 0; z < 3; z++) ch.push(...fixAutos(z, touched[z]));
+  return ch;
+}
+function fillAt(x, y) {
+  const z = layer, w = cur.w, h = cur.h, off = z * w * h;
+  const target = cur.data[off + y * w + x];
+  const kindOf = (id) => (isAuto(id) ? 1000 + Math.floor(id / 48) : id);
+  const tk = kindOf(target);
+  const seen = new Uint8Array(w * h), q = [[x, y]], area = [];
+  seen[y * w + x] = 1;
+  while (q.length) {
+    const [cx, cy] = q.pop();
+    area.push([cx, cy]);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy;
+      if (!inMap(nx, ny) || seen[ny * w + nx]) continue;
+      if (kindOf(cur.data[off + ny * w + nx]) !== tk) continue;
+      seen[ny * w + nx] = 1; q.push([nx, ny]);
+    }
+    if (area.length > 40000) break;
+  }
+  const ch = [];
+  for (const [ax, ay] of area) {
+    const bx = ((ax - x) % brush.w + brush.w) % brush.w, by = ((ay - y) % brush.h + brush.h) % brush.h;
+    const id = brush.ids[by * brush.w + bx];
+    if (setCell(z, ax, ay, isAuto(id) ? Math.floor(id / 48) * 48 : id)) ch.push([z, ax, ay]);
+  }
+  ch.push(...fixAutos(z, area));
+  return ch;
+}
+function rectFill(r, erase) {
+  const ch = [], touched = [];
+  for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+    const id = erase ? 0 : brush.ids[((y - r.y) % brush.h) * brush.w + ((x - r.x) % brush.w)];
+    if (setCell(layer, x, y, isAuto(id) ? Math.floor(id / 48) * 48 : id)) ch.push([layer, x, y]);
+    touched.push([x, y]);
+  }
+  ch.push(...fixAutos(layer, touched));
+  return ch;
+}
+function endOp() {
+  if (!op || (!op.cells.size && !op.ev.length)) { op = null; return; }
+  undoStack.push({ map: cur.id, cells: [...op.cells.entries()], ev: op.ev });
+  if (undoStack.length > 200) undoStack.shift();
+  redoStack = [];
+  recordDraft(op);
+  op = null;
+}
+function recordDraft(o, reverse) {
+  const d = drafts[cur.id] ?? (drafts[cur.id] = { v: cur.v, cells: {}, ev: {} });
+  const pb = cur.pendingBase || cur.base;
+  const entries = o.cells instanceof Map ? [...o.cells.entries()] : o.cells;
+  if (d.full) d.full = { w: cur.w, h: cur.h, d: i16ToB64(cur.data) };
+  else for (const [i, [ov, nv]] of entries) {
+    const val = reverse ? ov : nv;
+    if (val === pb[i]) delete d.cells[i]; else d.cells[i] = [pb[i], val];
+  }
+  for (const [id, ox, oy, x, y] of o.ev) {
+    const tx = reverse ? ox : x, ty = reverse ? oy : y;
+    const was = d.ev[id] ? [d.ev[id][0], d.ev[id][1]] : (reverse ? [x, y] : [ox, oy]);
+    if (was[0] === tx && was[1] === ty) delete d.ev[id]; else d.ev[id] = [was[0], was[1], tx, ty];
+  }
+  if (!d.full && !d.isNew && !Object.keys(d.cells).length && !Object.keys(d.ev).length) delete drafts[cur.id];
+  saveDrafts();
+}
+function saveDrafts() {
+  if (!store.set("me.drafts", drafts)) toast("Couldn't save your edits on this computer. Send them soon.");
+  updateSendCount(); buildTree();
+}
+function undo(redo) {
+  const st = redo ? redoStack : undoStack;
+  const o = st.pop();
+  if (!o || o.map !== cur.id) { if (o) st.push(o); return; }
+  const ch = [];
+  for (const [i, [ov, nv]] of o.cells) {
+    cur.data[i] = redo ? nv : ov;
+    const z = Math.floor(i / (cur.w * cur.h)), r = i % (cur.w * cur.h);
+    ch.push([z, r % cur.w, Math.floor(r / cur.w)]);
+  }
+  for (const [id, ox, oy, x, y] of o.ev) { const e = cur.events.find((q) => q.id === id); if (e) { e.x = redo ? x : ox; e.y = redo ? y : oy; } }
+  (redo ? undoStack : redoStack).push(o);
+  recordDraft(o, !redo);
+  redrawCells(ch);
+}
+$("undo").onclick = () => undo(false);
+$("redo").onclick = () => undo(true);
+
+// ---------------------------------------------------------------- mouse on the map
+let drag = null, picked = null, panning = null, spaceDown = false;
+function cellAt(e) {
+  const r = view.getBoundingClientRect();
+  return { x: Math.floor((e.clientX - r.left) / (r.width / view.width) / T), y: Math.floor((e.clientY - r.top) / (r.height / view.height) / T) };
+}
+view.addEventListener("pointerdown", (e) => {
+  if (!cur) return;
+  hidePop();
+  if (e.button === 1 || spaceDown) {
+    panning = { x: e.clientX, y: e.clientY, sl: $("stage").scrollLeft, st: $("stage").scrollTop };
+    view.setPointerCapture(e.pointerId); return;
+  }
+  if (baMode) return;
+  const { x, y } = cellAt(e);
+  view.setPointerCapture(e.pointerId);
+  if (tool === "note" && inMap(x, y)) { openNewNote(x, y, e); return; }
+  if (tool === "play" && inMap(x, y)) { openPlayPop(x, y, e); return; }
+  if (layer === "ev") {
+    const ev = cur.events.find((q) => q.x === x && q.y === y);
+    picked = ev || null;
+    showEventPanel(ev || null);
+    if (ev) drag = { kind: "event", ev, ox: ev.x, oy: ev.y };
+    draw();
+    return;
+  }
+  const note = notes.find((n) => String(n.map) === cur.id && n.x === x && n.y === y && n.status !== "done");
+  if (note && tool !== "note") { openNotePop(note, e); return; }
+  if (!inMap(x, y)) return;
+  switch (tool) {
+    case "pencil": beginOp(); redrawCells(stamp ? placeStamp(x, y) : paintBrush(x, y)); drag = { kind: "paint", lx: x, ly: y }; break;
+    case "eraser": beginOp(); redrawCells(eraseAt(x, y)); drag = { kind: "erase" }; break;
+    case "rect": drag = { kind: "rect", sx: x, sy: y }; break;
+    case "select": drag = { kind: "select", sx: x, sy: y }; selection = { x, y, w: 1, h: 1 }; break;
+    case "fill": beginOp(); redrawCells(fillAt(x, y)); endOp(); break;
+    case "pick": {
+      const id = cur.data[layer * cur.w * cur.h + y * cur.w + x];
+      brush = { w: 1, h: 1, ids: [id] }; stamp = null;
+      if (id >= 384) { const t = id - 384; palSel = { x: t % 8, y: 1 + Math.floor(t / 8), w: 1, h: 1 }; } else if (id >= 48) palSel = { x: Math.floor(id / 48), y: 0, w: 1, h: 1 }; else palSel = { x: 0, y: 0, w: 1, h: 1 };
+      drawPalette(); setTool("pencil"); toast("Picked that tile."); break;
+    }
+    case "note": openNewNote(x, y, e); break;
+    case "play": openPlayPop(x, y, e); break;
+  }
+});
+function eraseAt(x, y) { const ch = []; if (setCell(layer, x, y, 0)) ch.push([layer, x, y]); ch.push(...fixAutos(layer, [[x, y]])); return ch; }
+view.addEventListener("pointermove", (e) => {
+  if (!cur) return;
+  if (panning) { $("stage").scrollLeft = panning.sl - (e.clientX - panning.x); $("stage").scrollTop = panning.st - (e.clientY - panning.y); return; }
+  const c = cellAt(e);
+  if (!hover || hover.x !== c.x || hover.y !== c.y) {
+    hover = c;
+    const ev = cur.events.find((q) => q.x === c.x && q.y === c.y);
+    $("status").textContent = `${mapName(cur.id)} · ${cur.w}×${cur.h} · tile ${c.x}, ${c.y}` + (ev ? ` · ${ev.name}${ev.dest ? " → " + mapName(ev.dest[0]) : ""}` : "");
+    if (drag?.kind === "paint" && inMap(c.x, c.y) && !stamp) redrawCells(paintBrush(c.x, c.y));
+    else if (drag?.kind === "erase" && inMap(c.x, c.y)) redrawCells(eraseAt(c.x, c.y));
+    else if (drag?.kind === "select") { selection = rectOf(drag.sx, drag.sy, Math.max(0, Math.min(cur.w - 1, c.x)), Math.max(0, Math.min(cur.h - 1, c.y))); }
+    else if (drag?.kind === "event" && inMap(c.x, c.y)) { drag.ev.x = c.x; drag.ev.y = c.y; }
+    draw();
+  }
+});
+view.addEventListener("pointerup", (e) => {
+  if (panning) { panning = null; return; }
+  if (!drag) return;
+  const c = cellAt(e);
+  if (drag.kind === "rect") { beginOp(); redrawCells(rectFill(rectOf(drag.sx, drag.sy, Math.max(0, Math.min(cur.w - 1, c.x)), Math.max(0, Math.min(cur.h - 1, c.y))), false)); endOp(); }
+  else if (drag.kind === "paint" || drag.kind === "erase") endOp();
+  else if (drag.kind === "event") {
+    const ev = drag.ev;
+    if (ev.x !== drag.ox || ev.y !== drag.oy) {
+      const other = cur.events.find((q) => q !== ev && q.x === ev.x && q.y === ev.y);
+      if (other) toast(`Careful: ${other.name} is on that tile too.`);
+      beginOp(); op.ev.push([ev.id, drag.ox, drag.oy, ev.x, ev.y]); endOp();
+      showEventPanel(ev);
+    }
+  } else if (drag.kind === "select") toast("Area picked. Copy it (Ctrl+C), then Paste (Ctrl+V) to stamp it.");
+  drag = null;
+  draw();
+});
+view.addEventListener("pointerleave", () => { hover = null; draw(); });
+view.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!cur) return; const { x, y } = cellAt(e); if (inMap(x, y)) openPlayPop(x, y, e); });
+
+// ---------------------------------------------------------------- copy and paste
+function copySel() {
+  if (!selection) { toast("Pick an area first with the ⬚ select tool."); return; }
+  const s = selection;
+  stamp = { w: s.w, h: s.h, layers: [0, 1, 2].map((z) => { const a = new Int16Array(s.w * s.h); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) a[y * s.w + x] = cur.data[z * cur.w * cur.h + (s.y + y) * cur.w + (s.x + x)]; return a; }), ts: cur.ts };
+  toast(`Copied ${s.w}×${s.h} tiles (all 3 layers).`);
+}
+function pasteStamp() {
+  if (!stamp) { toast("Copy an area first."); return; }
+  if (stamp.ts !== cur.ts) { toast("That was copied from a map with different tiles."); return; }
+  if (layer === "ev") setLayer(0);
+  setTool("pencil"); selection = null;
+  toast("Click the map to stamp it. Pick a tile to stop.");
+  draw();
+}
+$("copy").onclick = copySel;
+$("paste").onclick = pasteStamp;
+
+// ---------------------------------------------------------------- people and doors
+function showEventPanel(ev) {
+  const p = $("ev-panel");
+  if (!ev) { p.hidden = layer !== "ev"; if (layer === "ev") p.replaceChildren(el("h3", null, "People and doors"), el("p", "hint", "Drag someone to move them. Click to see what they say. To change what they say, add a 📌 note.")); return; }
+  p.hidden = false;
+  const kids = [el("h3", null, ev.dest ? "Door" : "Person or thing"), el("p", "ev-title", ev.name || "(no name)"), el("p", "hint", `Tile ${ev.x}, ${ev.y}` + (ev.pages > 1 ? ` · changes ${ev.pages - 1} ${ev.pages === 2 ? "time" : "times"} as the story goes` : ""))];
+  if (ev.dest) {
+    const b = el("button", null, `Go to ${mapName(ev.dest[0])} →`);
+    b.type = "button";
+    b.onclick = () => openMap(ev.dest[0]);
+    kids.push(b);
+  }
+  const clean = (t) => t.replace(/\\[a-zA-Z]+(\[[^\]]*\])?/g, "").replace(/\\[.|!<>^]/g, "").trim();
+  if (ev.text?.length) kids.push(el("p", "ev-text", ev.text.slice(0, 12).map(clean).join("\n") + (ev.text.length > 12 ? "\n…" : "")));
+  const d = drafts[cur.id]?.ev?.[ev.id];
+  if (d) {
+    const back = el("button", null, "Put back where it was");
+    back.type = "button";
+    back.onclick = () => { beginOp(); op.ev.push([ev.id, ev.x, ev.y, d[0], d[1]]); ev.x = d[0]; ev.y = d[1]; endOp(); showEventPanel(ev); draw(); };
+    kids.push(back);
+  }
+  const ask = el("button", null, "📌 Ask Claude to change this");
+  ask.type = "button";
+  ask.onclick = (e) => openNewNote(ev.x, ev.y, e, `${ev.name}: `);
+  kids.push(ask);
+  p.replaceChildren(...kids);
+}
+
+// ---------------------------------------------------------------- notes
+function openNewNote(x, y, e, prefill = "") {
+  if (!db) { toast("Notes only work when this page is open in Claude."); return; }
+  const pop = $("pop");
+  const ta = el("textarea"); ta.id = "note-text"; ta.maxLength = 2000; ta.placeholder = "A fisherman here who talks about nets."; ta.value = prefill;
+  const save = el("button", "on", "Save note"); save.type = "button";
+  const cancel = el("button", null, "Cancel"); cancel.type = "button";
+  save.onclick = async () => {
+    const text = ta.value.trim();
+    if (!text) return;
+    save.disabled = true;
+    try {
+      await db.collection("notes").add({ map: cur.id, mapName: mapName(cur.id), x, y, text, by: "britain", status: "open", created: Date.now(), replies: [] });
+      hidePop(); toast("Note saved for Claude.");
+    } catch (err) { save.disabled = false; toast(err?.code === "quota_exceeded" ? "Too many notes. Delete some finished ones first." : "Couldn't save the note. Try again."); }
+  };
+  cancel.onclick = hidePop;
+  const acts = el("div", "acts"); acts.append(cancel, save);
+  pop.replaceChildren(el("strong", null, `📌 Note at ${mapName(cur.id)} (${x}, ${y})`), ta, acts);
+  showPop(e); ta.focus();
+}
+function openNotePop(n, e) {
+  const pop = $("pop");
+  const kids = [el("strong", null, n.by === "claude" ? "Claude's note" : "Your note"), el("p", "txt", n.text)];
+  for (const r of n.replies || []) { const p = el("p", "reply"); p.append(el("span", "who" + (r.by === "claude" ? " claude" : ""), r.by === "claude" ? "Claude: " : "You: "), document.createTextNode(r.text)); kids.push(p); }
+  const ta = el("textarea"); ta.placeholder = "Write a reply…"; ta.maxLength = 1000; ta.id = "reply-text";
+  const send = el("button", null, "Reply"); send.type = "button";
+  send.onclick = async () => { const t = ta.value.trim(); if (!t) return; await db.doc("notes/" + n.id).update({ replies: [...(n.replies || []), { by: "britain", text: t, at: Date.now() }], status: "open" }).catch(() => toast("Couldn't reply. Try again.")); hidePop(); };
+  const done = el("button", null, "✔ Done"); done.type = "button";
+  done.onclick = async () => { await db.doc("notes/" + n.id).update({ status: "done" }).catch(() => {}); hidePop(); };
+  const close = el("button", null, "Close"); close.type = "button"; close.onclick = hidePop;
+  const acts = el("div", "acts"); acts.append(close, done, send);
+  kids.push(ta, acts);
+  pop.replaceChildren(...kids);
+  showPop(e);
+}
+function renderNotes() {
+  const showDone = $("notes-done").checked;
+  const open = notes.filter((n) => n.status !== "done");
+  $("notes-count").textContent = open.length ? `(${open.length})` : "";
+  const list = notes.filter((n) => showDone || n.status !== "done").sort((a, b) => (b.created || 0) - (a.created || 0));
+  $("notes-list").replaceChildren(...(list.length ? list.map((n) => {
+    const it = el("div", "item");
+    const meta = el("div", "meta");
+    meta.append(el("span", "who" + (n.by === "claude" ? " claude" : ""), n.by === "claude" ? "Claude" : "You"), el("span", "pill " + (n.status === "done" ? "done" : "open"), n.status === "done" ? "done" : "open"), el("span", null, `${n.mapName || mapName(n.map)} (${n.x}, ${n.y})`), el("span", null, fmtDate(n.created)));
+    it.append(meta, el("p", "txt", n.text));
+    for (const r of n.replies || []) { const p = el("p", "reply"); p.append(el("span", "who" + (r.by === "claude" ? " claude" : ""), r.by === "claude" ? "Claude: " : "You: "), document.createTextNode(r.text)); it.append(p); }
+    const acts = el("div", "acts");
+    const go = el("button", null, "Show on map"); go.type = "button";
+    go.onclick = async () => { closeDrawers(); await openMap(n.map); scrollToCell(n.x, n.y); };
+    const del = el("button", null, "Delete"); del.type = "button";
+    let armed = false;
+    del.onclick = async () => { if (!armed) { armed = true; del.textContent = "Tap again to delete"; return; } await db.doc("notes/" + n.id).delete().catch(() => toast("Couldn't delete it.")); };
+    acts.append(go);
+    if (n.status !== "done") { const done = el("button", null, "✔ Done"); done.type = "button"; done.onclick = () => db.doc("notes/" + n.id).update({ status: "done" }).catch(() => {}); acts.append(done); }
+    acts.append(del);
+    it.append(acts);
+    return it;
+  }) : [el("p", "empty", db ? "No notes yet. Pick 📌 and click the map to add one." : "Notes need this page open in Claude.")]));
+}
+$("notes-done").onchange = renderNotes;
+function scrollToCell(x, y) {
+  const st = $("stage");
+  const r = view.getBoundingClientRect(), s = r.width / view.width;
+  st.scrollLeft += (x * T * s) - st.clientWidth / 2 + (r.left - st.getBoundingClientRect().left);
+  st.scrollTop += (y * T * s) - st.clientHeight / 2 + (r.top - st.getBoundingClientRect().top);
+}
+
+// ---------------------------------------------------------------- play from here
+function openPlayPop(x, y, e) {
+  const pop = $("pop");
+  const a = el("a", "play", "▶ Play here");
+  const mid = cur.isNew ? null : cur.id;
+  a.href = mid ? `${GAME_URL}?editwarp=${mid},${x},${y}` : "#";
+  a.target = "_blank"; a.rel = "noopener";
+  const kids = [el("strong", null, `${mapName(cur.id)} · tile ${x}, ${y}`)];
+  if (!mid) kids.push(el("p", "hint", "This map isn't in the game yet. Send it to Claude first."));
+  else {
+    kids.push(el("p", "hint", "Opens the game. Load your save, and you'll be standing here."));
+    if (drafts[cur.id] || pendingFor(cur.id).length) kids.push(el("p", "hint", "Your unsent or waiting changes here won't be in the game until Claude publishes them."));
+    kids.push(a);
+  }
+  const close = el("button", null, "Close"); close.type = "button"; close.onclick = hidePop;
+  const acts = el("div", "acts"); acts.append(close);
+  kids.push(acts);
+  pop.replaceChildren(...kids);
+  showPop(e);
+}
+function showPop(e) {
+  const pop = $("pop");
+  pop.hidden = false;
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(16, Math.min(innerWidth - w - 16, (e.clientX ?? innerWidth / 2) + 12)) + "px";
+  pop.style.top = Math.max(16, Math.min(innerHeight - h - 16, (e.clientY ?? innerHeight / 2) + 12)) + "px";
+}
+function hidePop() { $("pop").hidden = true; }
+
+// ---------------------------------------------------------------- resize and new maps
+$("resize-btn").onclick = () => { $("rs-w").value = cur.w; $("rs-h").value = cur.h; openDrawer("resize-drawer"); };
+$("rs-go").onclick = () => {
+  const w = Math.max(1, Math.min(500, +$("rs-w").value | 0)), h = Math.max(1, Math.min(500, +$("rs-h").value | 0));
+  if (w === cur.w && h === cur.h) { closeDrawers(); return; }
+  const nd = new Int16Array(w * h * 3);
+  for (let z = 0; z < 3; z++) for (let y = 0; y < Math.min(h, cur.h); y++) for (let x = 0; x < Math.min(w, cur.w); x++) nd[z * w * h + y * w + x] = cur.data[z * cur.w * cur.h + y * cur.w + x];
+  cur.w = w; cur.h = h; cur.data = nd;
+  const d = drafts[cur.id] ?? (drafts[cur.id] = { v: cur.v, cells: {}, ev: {} });
+  d.full = { w, h, d: i16ToB64(nd) }; d.cells = {};
+  for (const e of cur.events) if (e.x >= w || e.y >= h) toast(`${e.name} is now outside the map. Move it back in.`);
+  undoStack = []; redoStack = [];
+  saveDrafts(); closeDrawers(); rebuildAll();
+};
+$("newmap-btn").onclick = () => {
+  const opts = INDEX.maps.slice().sort((a, b) => a.name.localeCompare(b.name));
+  $("nm-src").replaceChildren(...opts.map((m) => new Option(`${m.name} (${m.w}×${m.h})`, m.id)));
+  $("nm-parent").replaceChildren(new Option("(top level)", "0"), ...opts.map((m) => new Option(m.name, m.id)));
+  $("nm-src").value = cur.isNew ? drafts[cur.id].isNew.copyOf : cur.id;
+  const parent = INDEX.maps.find((m) => String(m.id) === cur.id)?.parent ?? 0;
+  $("nm-parent").value = String(parent);
+  $("nm-name").value = "";
+  openDrawer("newmap-drawer");
+};
+$("nm-go").onclick = () => {
+  const name = $("nm-name").value.trim();
+  if (!name) { toast("Give the new map a name."); return; }
+  const src = MAPS[$("nm-src").value];
+  const id = "new" + Date.now().toString(36);
+  drafts[id] = { v: src.v, cells: {}, ev: {}, isNew: { name, parent: +$("nm-parent").value, copyOf: +$("nm-src").value }, full: { w: src.w, h: src.h, d: src.d } };
+  saveDrafts(); closeDrawers(); openMap(id);
+  toast(`Made "${name}". Claude will add a door to it.`);
+};
+$("revert-btn").onclick = () => {
+  if (!drafts[cur.id]) { toast("No unsent changes on this map."); return; }
+  const b = $("revert-btn");
+  if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to undo all"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Undo all here"; }, 3000); return; }
+  b.dataset.armed = ""; b.textContent = "Undo all here";
+  const wasNew = drafts[cur.id].isNew;
+  delete drafts[cur.id]; saveDrafts();
+  if (wasNew) openMap(String(INDEX.maps[0].id)); else openMap(cur.id);
+};
+
+// ---------------------------------------------------------------- sending to Claude
+function updateSendCount() {
+  const n = Object.keys(drafts).length;
+  $("send-count").textContent = String(n);
+  $("send-btn").disabled = false;
+}
+function describeDraft(id, d) {
+  const cells = Object.keys(d.cells || {}).length, ev = Object.keys(d.ev || {}).length;
+  const bits = [];
+  if (d.isNew) bits.push(`new map (copy of ${mapName(d.isNew.copyOf)})`);
+  else if (d.full) bits.push(`resized to ${d.full.w}×${d.full.h}`);
+  if (cells) bits.push(`${cells} ${cells === 1 ? "tile" : "tiles"}`);
+  if (ev) bits.push(`${ev} ${ev === 1 ? "person or door moved" : "people or doors moved"}`);
+  return bits.join(" · ") || "changes";
+}
+$("send-btn").onclick = () => {
+  const ids = Object.keys(drafts);
+  $("send-list").replaceChildren(...(ids.length ? ids.map((id) => { const it = el("div", "item"); it.append(el("strong", null, mapName(id)), el("span", "hint", describeDraft(id, drafts[id]))); return it; }) : [el("p", "empty", "Nothing to send yet. Paint a map or move someone first. (Notes reach Claude as soon as you save them.)")]));
+  $("send-go").disabled = !ids.length || !db;
+  if (!db && ids.length) $("send-list").append(el("p", "empty", "Sending needs this page open in Claude."));
+  openDrawer("send-drawer");
+};
+$("send-go").onclick = async () => {
+  const ids = Object.keys(drafts);
+  if (!ids.length || !db) return;
+  const maps = ids.map((id) => {
+    const d = drafts[id];
+    const out = { id, name: mapName(id), v: d.v, cells: Object.entries(d.cells || {}).map(([i, [o, n]]) => [+i, o, n]), ev: Object.entries(d.ev || {}).map(([eid, [ox, oy, x, y]]) => [+eid, ox, oy, x, y]) };
+    if (d.full) out.full = d.full;
+    if (d.isNew) out.isNew = d.isNew;
+    return out;
+  });
+  const body = { created: Date.now(), status: "sent", message: $("send-msg").value.trim(), maps, summary: ids.map((id) => `${mapName(id)}: ${describeDraft(id, drafts[id])}`).join("\n") };
+  if (JSON.stringify(body).length > 240000) { toast("That's too much for one send. Send a few maps at a time (Undo all on some, send, then redo)."); return; }
+  $("send-go").disabled = true;
+  try {
+    await db.collection("sends").add(body);
+    drafts = {}; saveDrafts();
+    $("send-msg").value = "";
+    closeDrawers();
+    toast("Sent! Tell Claude in the chat.");
+    openMap(cur.isNew ? String(INDEX.maps[0].id) : cur.id);
+  } catch (e) {
+    $("send-go").disabled = false;
+    toast(e?.code === "quota_exceeded" ? "The send store is full. Ask Claude to clear old sends." : "Couldn't send. Check the internet and try again.");
+  }
+};
+
+// ---------------------------------------------------------------- history and Claude's changes
+const STATUS_WORDS = { sent: "sent", received: "Claude has it", built: "built, not live yet", published: "in the game", problem: "needs a look" };
+function renderHistory() {
+  const items = [];
+  for (const s of sends) {
+    const it = el("div", "item");
+    const meta = el("div", "meta");
+    meta.append(el("span", "who", "You sent"), el("span", "pill " + (s.status || "sent"), STATUS_WORDS[s.status] || s.status || "sent"), el("span", null, fmtDate(s.created)));
+    it.append(meta);
+    for (const m of s.maps || []) {
+      const b = el("button", null, m.name || mapName(m.id)); b.type = "button";
+      b.onclick = async () => { closeDrawers(); if (MAPS[m.id]) { await openMap(m.id); } };
+      it.append(b);
+    }
+    if (s.message) it.append(el("p", "txt", `“${s.message}”`));
+    if (s.reply) { const p = el("p", "reply"); p.append(el("span", "who claude", "Claude: "), document.createTextNode(s.reply)); it.append(p); }
+    items.push([s.created || 0, it]);
+  }
+  for (const c of INDEX?.changes || []) {
+    const it = el("div", "item");
+    const meta = el("div", "meta");
+    meta.append(el("span", "who claude", "Claude changed"), el("span", null, fmtDate(c.at)));
+    it.append(meta, el("p", "txt", c.note || ""));
+    for (const id of c.maps || []) {
+      const b = el("button", null, `${mapName(id)} · before/after`); b.type = "button";
+      b.onclick = async () => { closeDrawers(); await openMap(id); if (cur.prev) { baFrom = "claude"; setBA(true); } };
+      it.append(b);
+    }
+    items.push([Date.parse(c.at) || 0, it]);
+  }
+  items.sort((a, b) => b[0] - a[0]);
+  $("hist-list").replaceChildren(...(items.length ? items.map((x) => x[1]) : [el("p", "empty", "Nothing yet.")]));
+}
+function renderChangesPanel() {
+  const p = $("changes-panel");
+  if (!INDEX || !cur) { p.hidden = true; return; }
+  const mine = (INDEX.changes || []).filter((c) => (c.maps || []).map(String).includes(cur.id));
+  if (!mine.length || !cur.prev) { p.hidden = true; return; }
+  const last = mine[mine.length - 1];
+  const b = el("button", null, "⇆ See before/after"); b.type = "button";
+  b.onclick = () => { baFrom = "claude"; setBA(true); };
+  p.replaceChildren(el("h3", null, "Claude's last change here"), el("p", null, last.note || ""), el("p", "hint", fmtDate(last.at)), b);
+  p.hidden = false;
+}
+
+// ---------------------------------------------------------------- drawers
+function openDrawer(id) { closeDrawers(); $(id).hidden = false; $(id).querySelector("button, input, select, textarea")?.focus(); }
+function closeDrawers() { document.querySelectorAll(".drawer").forEach((d) => (d.hidden = true)); }
+document.querySelectorAll(".drawer").forEach((d) => {
+  d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-close]")) closeDrawers(); });
+});
+$("notes-btn").onclick = () => { renderNotes(); openDrawer("notes-drawer"); };
+$("hist-btn").onclick = () => { renderHistory(); openDrawer("hist-drawer"); };
+$("maps-toggle").onclick = () => $("left").classList.toggle("closed");
+$("tiles-toggle").onclick = () => $("right").classList.toggle("closed");
+if (innerWidth > 900) { $("left").classList.remove("closed"); $("right").classList.remove("closed"); }
+
+// ---------------------------------------------------------------- toolbar state
+function setLayer(l) {
+  layer = l === "ev" ? "ev" : +l;
+  document.querySelectorAll("[data-layer]").forEach((b) => b.classList.toggle("on", b.dataset.layer === String(layer)));
+  if (layer === "ev" && !["play", "note", "move"].includes(tool)) setTool("move");
+  if (layer !== "ev" && tool === "move") setTool("pencil");
+  picked = null;
+  showEventPanel(null);
+  draw();
+}
+function setTool(t) {
+  tool = t;
+  if (t !== "pencil") stamp = t === "select" ? stamp : null;
+  if (t !== "select") selection = t === "pencil" ? selection : null;
+  document.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("on", b.dataset.tool === t));
+  if (["pencil", "rect", "fill", "eraser", "pick", "select"].includes(t) && layer === "ev") setLayer(0);
+  view.style.cursor = t === "pick" ? "copy" : t === "move" || layer === "ev" ? "grab" : "crosshair";
+  draw();
+}
+document.querySelectorAll("[data-layer]").forEach((b) => (b.onclick = () => setLayer(b.dataset.layer)));
+document.querySelectorAll("[data-tool]").forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
+function syncToggles() {
+  $("t-grid").classList.toggle("on", showGrid); $("t-walk").classList.toggle("on", showWalk);
+  $("t-dim").classList.toggle("on", dimOthers); $("t-ba").classList.toggle("on", baMode);
+}
+$("t-grid").onclick = () => { showGrid = !showGrid; store.set("me.grid", showGrid); syncToggles(); draw(); };
+$("t-walk").onclick = () => { showWalk = !showWalk; syncToggles(); draw(); };
+$("t-dim").onclick = () => { dimOthers = !dimOthers; store.set("me.dim", dimOthers); syncToggles(); draw(); };
+function setBA(on) {
+  baMode = on;
+  if (!on) baFrom = "mine";
+  $("ba-bar").classList.toggle("show", on);
+  $("ba-label").textContent = baFrom === "claude" ? "Before Claude's change" : "Before your edits";
+  syncToggles();
+  rebuildAll();
+}
+$("t-ba").onclick = () => setBA(!baMode);
+$("ba-slider").addEventListener("input", draw);
+
+// ---------------------------------------------------------------- keyboard
+addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea, select")) return;
+  if (e.code === "Space") { spaceDown = true; view.style.cursor = "grab"; e.preventDefault(); return; }
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); undo(e.shiftKey); return; }
+  if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); undo(true); return; }
+  if ((e.ctrlKey || e.metaKey) && k === "c") { e.preventDefault(); copySel(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === "v") { e.preventDefault(); pasteStamp(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Escape") { hidePop(); closeDrawers(); stamp = null; selection = null; draw(); return; }
+  const map = { b: "pencil", r: "rect", f: "fill", e: "eraser", i: "pick", s: "select", n: "note" };
+  if (map[k]) { setTool(map[k]); return; }
+  if (["1", "2", "3"].includes(k)) { setLayer(+k - 1); return; }
+  if (k === "4") { setLayer("ev"); return; }
+  if (k === "g") $("t-grid").click();
+  if (k === "w") $("t-walk").click();
+});
+addEventListener("keyup", (e) => { if (e.code === "Space") { spaceDown = false; setTool(tool); } });
+
+// ---------------------------------------------------------------- tidy drafts the game already has
+function cleanDrafts() {
+  for (const [id, d] of Object.entries(drafts)) {
+    if (d.isNew) continue;
+    if (!MAPS[id]) delete drafts[id];
+  }
+  store.set("me.drafts", drafts);
+}
+
+boot();
+})();
+</script>
