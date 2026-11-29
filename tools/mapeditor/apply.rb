@@ -49,6 +49,9 @@ relook = lambda do |e, dir, cname|
     end
   end
 end
+# copies are taken from the maps as they were before this send (a move = copy here + remove there)
+originals = {}
+send["maps"].each { |m| (m["add"] || []).each { |a| fid = a["from"][0].to_i; originals[fid] ||= File.binread(mapfile.(fid)) if File.exist?(mapfile.(fid)) } }
 send["maps"].each do |m|
   label = m["name"] || m["id"]
   if m["isNew"]
@@ -117,7 +120,7 @@ send["maps"].each do |m|
   # copies: the whole event (every page, what it says and does), with a new id
   (m["add"] || []).each do |a|
     from_map, from_id = a["from"]
-    src_map = from_map.to_i == id ? map : Marshal.load(File.binread(mapfile.(from_map.to_i)))
+    src_map = originals[from_map.to_i] ? Marshal.load(originals[from_map.to_i]) : map
     src = iv(src_map, :events)[from_id.to_i]
     unless src
       report << "  copy of event #{from_id} from map #{from_map}: not found, skipped"
