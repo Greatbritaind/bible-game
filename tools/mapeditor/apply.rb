@@ -33,6 +33,22 @@ changed_any = false
 new_ids = {}
 settings = []
 
+# facing and picture: every page that looks like the first page gets the new look
+relook = lambda do |e, dir, cname|
+  pages = iv(e, :pages)
+  g0 = iv(pages[0], :graphic)
+  match = [iv(g0, :character_name).to_s, iv(g0, :tile_id)]
+  pages.each do |pg|
+    g = iv(pg, :graphic)
+    next unless [iv(g, :character_name).to_s, iv(g, :tile_id)] == match
+    g.instance_variable_set(:@direction, dir.to_i) if [2, 4, 6, 8].include?(dir.to_i)
+    if cname && !cname.to_s.empty? && cname.to_s != match[0]
+      g.instance_variable_set(:@character_name, cname.to_s)
+      g.instance_variable_set(:@tile_id, 0)
+      g.instance_variable_set(:@pattern, 0)
+    end
+  end
+end
 send["maps"].each do |m|
   label = m["name"] || m["id"]
   if m["isNew"]
@@ -113,12 +129,28 @@ send["maps"].each do |m|
     e.instance_variable_set(:@x, a["x"].to_i.clamp(0, w - 1))
     e.instance_variable_set(:@y, a["y"].to_i.clamp(0, h - 1))
     evs[nid] = e
+    if (look = a["ev"]).is_a?(Hash)
+      g0 = iv(iv(e, :pages)[0], :graphic)
+      same = look["dir"].to_i == iv(g0, :direction) && look["c"].to_s == iv(g0, :character_name).to_s
+      relook.(e, look["dir"], look["c"]) unless same
+    end
     cmds = iv(e, :pages).flat_map { |pg| iv(pg, :list) }
     flags = []
     flags << "it's a door: still leads to the same place" if cmds.any? { |c| iv(c, :code) == 201 }
     flags << "it's a trainer: same battle and lines as the original" if iv(e, :name).to_s =~ /Trainer\(/ || cmds.any? { |c| [355, 655, 111, 108].include?(iv(c, :code)) && iv(c, :parameters).join(" ") =~ /TrainerBattle|pbTrainerBattle|Battle:/ }
     flags << "it uses story switches, so it changes when the original does" if iv(e, :pages).size > 1
     report << "  copied #{iv(e, :name)} from map #{from_map} to (#{a['x']},#{a['y']}) as event #{nid}" + (flags.empty? ? "" : " — CHECK: #{flags.join('; ')}")
+  end
+  (m["look"] || []).each do |eid, dir, cname|
+    e = evs[eid.to_i]
+    unless e
+      report << "  event #{eid}: not on this map any more, look not changed"
+      next
+    end
+    before = iv(iv(iv(e, :pages)[0], :graphic), :character_name).to_s
+    relook.(e, dir, cname)
+    facing = { 2 => "down", 4 => "left", 6 => "right", 8 => "up" }[dir.to_i]
+    report << "  #{iv(e, :name)}: faces #{facing}" + (cname.to_s.empty? || cname.to_s == before ? "" : ", now looks like #{cname}")
   end
   evs.each_value do |e|
     next if iv(e, :x) < w && iv(e, :y) < h

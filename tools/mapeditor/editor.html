@@ -107,6 +107,10 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
 .check-row { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 13px; }
 .warn { background: color-mix(in srgb, var(--warn) 18%, transparent); border: 1px solid var(--warn); border-radius: 8px; padding: 6px 8px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
 .btnrow { display: flex; gap: 6px; flex-wrap: wrap; }
+.look-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; overflow: auto; max-height: 60vh; margin-top: 8px; }
+.look-opt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; min-width: 0; }
+.look-pic { width: 48px; height: 64px; background-size: 400% 400%; background-position: 0 0; background-repeat: no-repeat; image-rendering: pixelated; }
+.look-name { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btnrow button { flex: 1; }
 .brushes { border-top: 1px solid var(--line); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; max-height: 30%; overflow: auto; }
 .brushes h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); display: flex; align-items: center; gap: 6px; }
@@ -228,6 +232,11 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
   <div class="list" id="hist-list"></div>
 </div></div>
 
+<div class="drawer" id="look-drawer" hidden><div class="drawer-card">
+  <h2><span>🎭 How they look</span><button type="button" data-close>Close</button></h2>
+  <input id="look-search" type="search" placeholder="Search: woman, fisher, zealot…" aria-label="Search pictures">
+  <div id="look-list" class="look-list"></div>
+</div></div>
 <div class="drawer" id="send-drawer" hidden><div class="drawer-card">
   <h2><span>📤 Send to Claude</span><button type="button" data-close>Close</button></h2>
   <div class="list" id="send-list"></div>
@@ -282,6 +291,8 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <h3 class="help-sec">People and doors</h3>
     <details class="help-item"><summary>Move someone</summary><p>Click 🧍 People (key 4) and drag them. What they say stays the same.</p></details>
     <details class="help-item"><summary>See what someone says</summary><p>In 🧍 People, click them. Their lines show on the right.</p></details>
+    <details class="help-item"><summary>Turn someone around</summary><p>In 🧍 People, click them, then press an arrow under Faces (↑ ← ↓ →).</p></details>
+    <details class="help-item"><summary>Change how someone looks</summary><p>Click them, press 🎭 Change how they look and pick a picture. “↩ Original look” undoes it. What they say stays the same.</p></details>
     <details class="help-item"><summary>Put someone back</summary><p>Click them and press “Put back where it was”.</p></details>
     <details class="help-item"><summary>Copy someone to another map</summary><p>Click them, press 📋 Copy, open the other map, press Paste and click a tile. Copied doors lead to the same place, and copied trainers fight the same battle.</p></details>
     <details class="help-item"><summary>Remove someone</summary><p>Click them, press 🗑 Remove and tap again. Bring them back from the People panel until you send.</p></details>
@@ -528,6 +539,7 @@ function applyPending(m) {
     if (p.full) { data = b64ToI16(p.full.d); w = p.full.w; h = p.full.h; }
     for (const [i, , nv] of p.cells || []) if (i < data.length) data[i] = nv;
     for (const [eid, , , x, y] of p.ev || []) { const e = evs.find((q) => q.id === eid); if (e) { e.x = x; e.y = y; } }
+    for (const [eid, dir, c] of p.look || []) { const e = evs.find((q) => q.id === eid); if (e) { e.dir = dir; if (c !== e.c) { e.c = c; e.pat = 0; if (c) e.tile = 0; } } }
     for (const id of p.del || []) { const k = evs.findIndex((q) => q.id === id); if (k >= 0) evs.splice(k, 1); }
     for (const a of p.add || []) evs.push({ ...(a.ev || {}), name: a.name, id: "w" + a.tmp, x: a.x, y: a.y, waiting: true });
   }
@@ -540,6 +552,7 @@ function applyDraft(m) {
   for (const [i, [, nv]] of Object.entries(d.cells || {})) if (+i < m.data.length) m.data[+i] = nv;
   for (const [eid, [, , x, y]] of Object.entries(d.ev || {})) { const e = m.events.find((q) => String(q.id) === eid); if (e) { e.x = x; e.y = y; } }
   for (const id of Object.keys(d.del || {})) m.events = m.events.filter((e) => String(e.id) !== id);
+  for (const [eid, lk] of Object.entries(d.look || {})) { const e = m.events.find((q) => String(q.id) === eid); if (e) { e.dir = lk.dir; if (lk.c !== e.c) { e.c = lk.c; e.pat = 0; if (lk.c) e.tile = 0; } } }
   for (const [tid, a] of Object.entries(d.add || {})) m.events.push({ ...a.ev, id: tid, x: a.x, y: a.y, copyOf: a.from });
 }
 function checkConflict() {
@@ -967,7 +980,7 @@ function recordDraft(o, reverse) {
   if (draftEmpty(d)) delete drafts[cur.id];
   saveDrafts();
 }
-const draftEmpty = (d) => !d.full && !d.isNew && !d.set && !Object.keys(d.cells || {}).length && !Object.keys(d.ev || {}).length && !Object.keys(d.add || {}).length && !Object.keys(d.del || {}).length;
+const draftEmpty = (d) => !d.full && !d.isNew && !d.set && !Object.keys(d.look || {}).length && !Object.keys(d.cells || {}).length && !Object.keys(d.ev || {}).length && !Object.keys(d.add || {}).length && !Object.keys(d.del || {}).length;
 function draftFor(id) { return drafts[id] ?? (drafts[id] = { v: cur.v, cells: {}, ev: {} }); }
 function saveDrafts() {
   if (!store.set("me.drafts", drafts)) toast("Couldn't save your edits on this computer. Send them soon.");
@@ -1135,6 +1148,7 @@ function showEventPanel(ev) {
   const issues = textIssues(ev);
   if (issues.length) { const w = el("div", "warn"); w.append(el("strong", null, "⚠ Text check")); for (const t of issues) w.append(el("p", null, t)); kids.push(w); }
   if (ev.waiting) { kids.push(el("p", "hint", "This copy is waiting for Claude.")); p.replaceChildren(...kids); return; }
+  if (!ev.dest) kids.push(...lookControls(ev));
   const row = el("div", "btnrow");
   const cp = el("button", null, "📋 Copy"); cp.type = "button"; cp.onclick = () => copyEvent(ev);
   const rm = el("button", null, typeof ev.id === "string" ? "🗑 Remove this copy" : "🗑 Remove"); rm.type = "button";
@@ -1150,6 +1164,74 @@ function showEventPanel(ev) {
   ask.onclick = (e) => openNewNote(ev.x, ev.y, e, `${ev.name}: `);
   kids.push(ask);
   p.replaceChildren(...kids);
+}
+// which way someone faces, and which picture they use
+const DIRS = [[8, "↑", "up"], [4, "←", "left"], [2, "↓", "down"], [6, "→", "right"]];
+function setLook(ev, dir, c) {
+  const d = draftFor(cur.id);
+  if (typeof ev.id === "string") {
+    const a = d.add?.[ev.id];
+    if (a) { a.ev = { ...a.ev, dir, c, tile: c ? 0 : a.ev.tile }; }
+  } else {
+    d.look = d.look || {};
+    const was = d.look[ev.id]?.o || { dir: ev.dir, c: ev.c, pat: ev.pat, tile: ev.tile };
+    if (dir === was.dir && c === was.c) delete d.look[ev.id];
+    else d.look[ev.id] = { dir, c, o: was };
+    if (d.look && !Object.keys(d.look).length) delete d.look;
+  }
+  ev.dir = dir;
+  if (c !== ev.c) { ev.c = c; ev.pat = 0; if (c) ev.tile = 0; }
+  if (draftEmpty(d)) delete drafts[cur.id];
+  saveDrafts();
+  showEventPanel(ev); draw();
+}
+function lookControls(ev) {
+  const out = [el("h3", null, "Faces")];
+  const row = el("div", "btnrow");
+  for (const [dir, arrow, word] of DIRS) {
+    const b = el("button", ev.dir === dir ? "on" : null, arrow);
+    b.type = "button"; b.title = `Face ${word}`; b.setAttribute("aria-label", `Face ${word}`);
+    b.onclick = () => setLook(ev, dir, ev.c);
+    row.append(b);
+  }
+  out.push(row);
+  const pick = el("button", null, "🎭 Change how they look");
+  pick.type = "button";
+  pick.onclick = () => openLookPicker(ev);
+  out.push(pick);
+  const lk = typeof ev.id === "string" ? null : drafts[cur.id]?.look?.[ev.id];
+  if (lk) {
+    const back = el("button", null, "↩ Original look");
+    back.type = "button";
+    back.onclick = () => { setLook(ev, lk.o.dir, lk.o.c); ev.pat = lk.o.pat; ev.tile = lk.o.tile; draw(); };
+    out.push(back);
+  }
+  if (ev.pages > 1) out.push(el("p", "hint", "Claude changes them in every part of the story where they look like this."));
+  return out;
+}
+function openLookPicker(ev) {
+  const list = $("look-list");
+  const q = $("look-search");
+  const names = Object.keys(INDEX.characters).sort((a, b) => a.localeCompare(b));
+  const render = () => {
+    const f = q.value.trim().toLowerCase();
+    list.replaceChildren(...names.filter((n) => !f || n.toLowerCase().includes(f)).map((n) => {
+      const b = el("button", "look-opt" + (n === ev.c ? " on" : ""));
+      b.type = "button"; b.title = n;
+      const pic = el("span", "look-pic");
+      pic.style.backgroundImage = `url("img/characters/${encodeURIComponent(INDEX.characters[n])}")`;
+      b.append(pic, el("span", "look-name", n.replace(/_/g, " ")));
+      b.onclick = async () => {
+        await loadImage("img/characters/" + encodeURIComponent(INDEX.characters[n])); await primeSync();
+        closeDrawers(); setLook(ev, ev.dir || 2, n);
+        toast(`${ev.name || "They"} will look like ${n.replace(/_/g, " ")}. It goes to Claude with your next send.`);
+      };
+      return b;
+    }));
+  };
+  q.value = ""; q.oninput = render; render();
+  openDrawer("look-drawer");
+  q.focus();
 }
 function rootOf(ev) {
   if (ev.copyOf) return ev.copyOf;
@@ -1414,6 +1496,8 @@ function describeDraft(id, d) {
   const add = Object.keys(d.add || {}).length, del = Object.keys(d.del || {}).length;
   if (add) bits.push(`${add} ${add === 1 ? "copy" : "copies"} added`);
   if (del) bits.push(`${del} removed`);
+  const look = Object.keys(d.look || {}).length;
+  if (look) bits.push(`${look} ${look === 1 ? "look or facing" : "looks or facings"} changed`);
   if (d.set) bits.push("settings changed");
   return bits.join(" · ") || "changes";
 }
@@ -1434,6 +1518,7 @@ $("send-go").onclick = async () => {
     if (d.isNew) out.isNew = d.isNew;
     if (d.add) out.add = Object.entries(d.add).map(([tmp, a]) => ({ tmp, from: a.from, x: a.x, y: a.y, name: a.ev.name, ev: { c: a.ev.c, dir: a.ev.dir, pat: a.ev.pat, tile: a.ev.tile } }));
     if (d.del) out.del = Object.keys(d.del).map(Number);
+    if (d.look) out.look = Object.entries(d.look).map(([eid, lk]) => [+eid, lk.dir, lk.c || ""]);
     if (d.set) out.set = d.set;
     return out;
   });
