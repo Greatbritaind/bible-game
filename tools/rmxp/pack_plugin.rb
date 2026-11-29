@@ -12,6 +12,6 @@ files = Dir.glob("**/*.rb", base: dir).sort.map { |f| [f, Zlib::Deflate.deflate(
 path = File.join(game, "Data/PluginScripts.rxdata")
 d = Marshal.load(File.binread(path))
 i = d.index { |n, _, _| n == name }
-i ? d[i] = [name, meta, files] : d << [name, meta, files]
+i ? d[i] = [name, d[i][1] || meta, files] : d << [name, meta, files]   # keep existing credits/links
 File.binwrite(path, Marshal.dump(d))
 puts "#{i ? 'replaced' : 'added'} #{name} (#{files.size} file)"

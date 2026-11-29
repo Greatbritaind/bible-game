@@ -24,6 +24,9 @@ module RTJQuests
 
   def self.var(id) = $game_variables[id].to_i
 
+  # Beat Ezer and Tova, or already made it to Cana (older saves)
+  def self.past_zealots? = self_switch?(84, 9) || visited?(86)
+
   CHORAZIN = 48
   CAPERNAUM = 42
   CANA = 86
@@ -107,9 +110,9 @@ module RTJQuests
 
     { id: :ZEALOTS, title: "The Zealots", type: :goal, built: true, switch: 72,
       giver: "Ezer and Tova", where: "Galilee",
-      appears: -> { $game_switches[72] || RTJQuests.self_switch?(ARBEL_FOREST, EZER) }, steps: [
+      appears: -> { $game_switches[72] || RTJQuests.past_zealots? }, steps: [
       { text: "Get past the Zealots at Arbel Forest's west gate.", short: "Get past them at Arbel",
-        done: -> { RTJQuests.self_switch?(ARBEL_FOREST, EZER) },
+        done: -> { RTJQuests.past_zealots? },
         note: ["The Zealots wanted", "Rome out of Israel.", "They were ready to fight."] },
       { text: "Find out what the Zealots are doing in the Nazareth Caves.", short: "Spy in the caves",
         done: -> { $game_switches[69] },
