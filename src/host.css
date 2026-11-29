@@ -77,3 +77,4 @@ button.go { background: var(--ok); border-color: var(--ok); color: #fff; font-we
 .gc-proj-board li span { flex: 1; }
 .gc-proj-board li:nth-child(1) { background: rgba(243,195,91,.18); border-radius: 12px; }
 .gc-proj-hint { opacity: .5; font-size: 2vh; text-align: center; margin: 0; }
+.gc-editor[hidden], .gc-tools [hidden] { display: none !important; }
