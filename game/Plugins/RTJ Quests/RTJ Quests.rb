@@ -105,6 +105,23 @@ module RTJQuests
         { text: "Earn seal #{i + 1} in #{town}.", short: "Seal #{i + 1} \u2014 #{town}", done: -> { $player.badges[i] } }
       } },
 
+    { id: :ZEALOTS, title: "The Zealots", type: :goal, built: true, switch: 72,
+      giver: "Ezer and Tova", where: "Galilee",
+      appears: -> { $game_switches[72] || RTJQuests.self_switch?(ARBEL_FOREST, EZER) }, steps: [
+      { text: "Get past the Zealots at Arbel Forest's west gate.", short: "Get past them at Arbel",
+        done: -> { RTJQuests.self_switch?(ARBEL_FOREST, EZER) },
+        note: ["The Zealots wanted", "Rome out of Israel.", "They were ready to fight."] },
+      { text: "Find out what the Zealots are doing in the Nazareth Caves.", short: "Spy in the caves",
+        done: -> { $game_switches[69] },
+        note: ["They said, \"No king", "but God!\"  Their fathers", "followed Judas the Galilean."] },
+      { text: "Find the Zealots' hideout in the Arbel Forest caves.", short: "Find their hideout",
+        done: -> { false },
+        note: ["Long ago, rebels hid", "in caves high in", "the cliffs of Arbel."] },
+      { text: "Face Barak, the Zealots' leader.", short: "Face their leader",
+        done: -> { false },
+        note: ["\"Love your enemies.\"", "", "Luke 6:27"] },
+    ] },
+
     # ---------------- Side quests ----------------
     { id: :LOST_SHEEP, title: "The Lost Sheep", type: :side, built: true, var: V_SHEEP, last: 3,
       giver: "A shepherd in Cana", where: "Route 3",
@@ -451,7 +468,9 @@ module RTJQuests
       end
       # verse
       pbSetSmallFont(bmp)
-      (q[:verse] || []).each_with_index { |line, i| text(bmp, line, cx, 311 + (i * 20), SOFT) }
+      nxt_i = q[:steps].each_index.find { |i| !RTJQuests.step_done?(q, i) }
+      foot = (nxt_i && q[:steps][nxt_i][:note]) || q[:verse] || []
+      foot.each_with_index { |line, i| text(bmp, line, cx, 311 + (i * 20), SOFT) }
       nxt = steps.each_index.find { |i| !RTJQuests.step_done?(q, i) }
       say = RTJQuests.done?(q) ? "#{q[:title]}. Complete." : "#{q[:title]}. #{steps[nxt || cur]}."
       ReadAloud.say(say) if defined?(ReadAloud) && say != @last_said
@@ -471,7 +490,9 @@ def pbQuestBanner(head, title) = RTJQuests.banner(head, title)
 
 def pbQuestStart(id)
   q = RTJQuests.get(id) or return
+  return if q[:switch] && $game_switches[q[:switch]]   # already started: no second banner
   $game_variables[q[:var]] = 1 if q[:var] && $game_variables[q[:var]].to_i < 1
+  $game_switches[q[:switch]] = true if q[:switch]
   $game_map.need_refresh = true
   RTJQuests.banner(_INTL("Quest started!"), q[:title])
 end

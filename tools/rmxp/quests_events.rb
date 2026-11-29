@@ -140,10 +140,13 @@ iv(rhoda, :pages).replace([page_like(rbase, chain([
   ["pbQuestVar(:LOST_COIN) == 2", [
     say("\\rRhoda: My coin! You found it!"),
     say("\\rI'll call my friends. We have to celebrate!"),
-    say("\\rHere. A reward for your sharp eyes."),
-    scr("$player.money += 500"),
+    say("\\rYou crossed the whole pond to help me!"),
+    say("\\rHere. This was my grandmother's. Take it."),
+    scr("pbReceiveItem(:LUCKYEGG)"),
+    say("\\rAnd this, for your sharp eyes."),
+    scr("$player.money += 2000"),
     scr("pbSEPlay(\"Mart buy item\")"),
-    say("You got $500!"),
+    say("You got $2,000!"),
     scr("pbQuestComplete(:LOST_COIN)")]],
   [nil, [
     say("\\rRhoda: I'm still smiling about that coin."),
