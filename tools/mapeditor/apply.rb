@@ -92,6 +92,33 @@ send["maps"].each do |m|
     e.instance_variable_set(:@y, y.to_i.clamp(0, h - 1))
     report << "  moved #{iv(e, :name)} (#{ox},#{oy}) -> (#{x},#{y})"
   end
+  # people and doors removed in the editor
+  (m["del"] || []).each do |eid|
+    e = evs.delete(eid.to_i)
+    report << (e ? "  removed #{iv(e, :name)} (#{iv(e, :x)},#{iv(e, :y)})" : "  event #{eid}: already gone")
+  end
+  # copies: the whole event (every page, what it says and does), with a new id
+  (m["add"] || []).each do |a|
+    from_map, from_id = a["from"]
+    src_map = from_map.to_i == id ? map : Marshal.load(File.binread(mapfile.(from_map.to_i)))
+    src = iv(src_map, :events)[from_id.to_i]
+    unless src
+      report << "  copy of event #{from_id} from map #{from_map}: not found, skipped"
+      next
+    end
+    e = Marshal.load(Marshal.dump(src))
+    nid = (evs.keys.max || 0) + 1
+    e.instance_variable_set(:@id, nid)
+    e.instance_variable_set(:@x, a["x"].to_i.clamp(0, w - 1))
+    e.instance_variable_set(:@y, a["y"].to_i.clamp(0, h - 1))
+    evs[nid] = e
+    cmds = iv(e, :pages).flat_map { |pg| iv(pg, :list) }
+    flags = []
+    flags << "it's a door: still leads to the same place" if cmds.any? { |c| iv(c, :code) == 201 }
+    flags << "it's a trainer: same battle and lines as the original" if iv(e, :name).to_s =~ /Trainer\(/ || cmds.any? { |c| [355, 655, 111, 108].include?(iv(c, :code)) && iv(c, :parameters).join(" ") =~ /TrainerBattle|pbTrainerBattle|Battle:/ }
+    flags << "it uses story switches, so it changes when the original does" if iv(e, :pages).size > 1
+    report << "  copied #{iv(e, :name)} from map #{from_map} to (#{a['x']},#{a['y']}) as event #{nid}" + (flags.empty? ? "" : " — CHECK: #{flags.join('; ')}")
+  end
   evs.each_value do |e|
     next if iv(e, :x) < w && iv(e, :y) < h
     report << "  #{iv(e, :name)} was outside the new size; moved to the edge"

@@ -99,6 +99,17 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
 .field { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 13px; }
 .row2 { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
 .mob-only { display: none; }
+.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); border: 1px solid var(--warn); border-radius: 8px; padding: 6px 8px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+.btnrow { display: flex; gap: 6px; flex-wrap: wrap; }
+.btnrow button { flex: 1; }
+.brushes { border-top: 1px solid var(--line); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; max-height: 30%; overflow: auto; }
+.brushes h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.brushes h3 span { flex: 1; }
+.brush-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.brush-list .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 4px 2px 10px; background: var(--bg); }
+.brush-list .chip button { border: 0; background: transparent; padding: 2px 6px; }
+.save-brush { display: flex; gap: 6px; }
+.save-brush input { flex: 1; min-width: 0; }
 @media (max-width: 900px) {
   .main { grid-template-columns: minmax(0, 1fr); }
   aside.left, aside.right { position: fixed; top: 0; bottom: 0; z-index: 15; width: min(300px, 86vw); box-shadow: 0 0 30px rgba(0,0,0,.35); }
@@ -183,6 +194,11 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
       <div class="side-head"><h2>Tiles</h2><span id="pal-ts" class="hint"></span></div>
       <div class="palette-wrap"><canvas id="palette" width="256" height="32"></canvas></div>
       <p class="pal-info" id="pal-info">Click a tile, or drag to pick a block of tiles. The top row is the moving tiles (water, flowers…).</p>
+      <div class="brushes" id="brushes">
+        <h3><span>★ Brushes</span></h3>
+        <div class="brush-list" id="brush-list"></div>
+        <div class="save-brush"><input id="brush-name" type="text" maxlength="40" placeholder="Name what you picked or copied" aria-label="Brush name"><button id="brush-save" type="button">★ Save</button></div>
+      </div>
       <div class="panel" id="ev-panel" hidden></div>
       <div class="panel" id="changes-panel" hidden></div>
     </aside>
@@ -282,7 +298,9 @@ let stamp = null;             // from copy: {w, h, layers: [Int16Array x3]}
 let selection = null;         // {x, y, w, h}
 let drafts = store.get("me.drafts", {});    // mapId -> {v, cells: {idx: [old, new]}, ev: {id: [ox, oy, x, y]}, full?: {w, h, d}, isNew?: {...}}
 let undoStack = [], redoStack = [];
-let db = null, notes = [], sends = [];
+let db = null, notes = [], sends = [], brushes = [];
+let evClip = store.get("me.evclip", null);   // a person or door copied to paste on another map
+let evPaste = false;
 let hover = null;
 const layerCv = [0, 1, 2].map(() => document.createElement("canvas"));
 const baseCv = [0, 1, 2].map(() => document.createElement("canvas"));
@@ -330,6 +348,10 @@ async function connectDb() {
     notes = s.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderNotes(); draw();
   }, () => clearTimeout(loadTimer));
+  db.collection("brushes").onSnapshot((s) => {
+    brushes = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    renderBrushes();
+  }, () => {});
   db.collection("sends").onSnapshot((s) => {
     sends = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created || 0) - (a.created || 0));
     renderHistory(); buildTree();
@@ -408,6 +430,7 @@ async function openMap(id) {
   store.set("me.lastMap", id);
   $("pal-ts").textContent = ts.name;
   buildPalette();
+  renderBrushes();
   rebuildAll();
   buildTree();
   checkConflict();
@@ -428,6 +451,8 @@ function applyPending(m) {
     if (p.full) { data = b64ToI16(p.full.d); w = p.full.w; h = p.full.h; }
     for (const [i, , nv] of p.cells || []) if (i < data.length) data[i] = nv;
     for (const [eid, , , x, y] of p.ev || []) { const e = evs.find((q) => q.id === eid); if (e) { e.x = x; e.y = y; } }
+    for (const id of p.del || []) { const k = evs.findIndex((q) => q.id === id); if (k >= 0) evs.splice(k, 1); }
+    for (const a of p.add || []) evs.push({ ...(a.ev || {}), name: a.name, id: "w" + a.tmp, x: a.x, y: a.y, waiting: true });
   }
   m.pendingBase = data; m.w = w; m.h = h; m.data = data.slice(); m.events = evs;
 }
@@ -437,6 +462,8 @@ function applyDraft(m) {
   if (d.full) { m.w = d.full.w; m.h = d.full.h; m.data = b64ToI16(d.full.d); }
   for (const [i, [, nv]] of Object.entries(d.cells || {})) if (+i < m.data.length) m.data[+i] = nv;
   for (const [eid, [, , x, y]] of Object.entries(d.ev || {})) { const e = m.events.find((q) => String(q.id) === eid); if (e) { e.x = x; e.y = y; } }
+  for (const id of Object.keys(d.del || {})) m.events = m.events.filter((e) => String(e.id) !== id);
+  for (const [tid, a] of Object.entries(d.add || {})) m.events.push({ ...a.ev, id: tid, x: a.x, y: a.y, copyOf: a.from });
 }
 function checkConflict() {
   const d = drafts[cur.id];
@@ -573,6 +600,8 @@ function drawEvents(list) {
       vctx.fillText(e.dest ? "🚪" : "◆", px + 16, py + 17);
     }
     if (layer === "ev") {
+      if (textIssues(e).length) { vctx.fillStyle = "#f0a647"; vctx.beginPath(); vctx.arc(px + 27, py + 5, 5, 0, 7); vctx.fill(); }
+      if (typeof e.id === "string") { vctx.fillStyle = e.waiting ? "#8a7a62" : "#2f7d3a"; vctx.fillRect(px + 1, py + T - 7, 12, 6); }
       vctx.strokeStyle = picked && picked.id === e.id ? "#5aa2ff" : "rgba(255,255,255,.55)";
       vctx.lineWidth = picked && picked.id === e.id ? 3 : 1;
       vctx.strokeRect(px + 1.5, py + 1.5, T - 3, T - 3);
@@ -718,6 +747,34 @@ function setPal(x0, y0, x1, y1) {
   $("pal-info").textContent = r.w * r.h > 1 ? `${r.w}×${r.h} tiles picked. Click the map to paint them.` : (brush.ids[0] === 0 ? "Empty tile: paints nothing (like the eraser)." : brush.ids[0] < 384 ? "A moving tile. It joins up with the same tile next to it." : `Tile ${brush.ids[0] - 384} picked.`);
 }
 
+// ---------------------------------------------------------------- brushes shelf (saved picks and stamps, shared across computers)
+function renderBrushes() {
+  if (!cur) return;
+  const mine = brushes.filter((b) => String(b.ts) === String(cur.ts));
+  $("brush-list").replaceChildren(...(mine.length ? mine.map((b) => {
+    const chip = el("span", "chip");
+    const use = el("button", null, `${b.name} (${b.w}×${b.h})`); use.type = "button";
+    use.onclick = () => {
+      if (b.kind === "stamp") { stamp = { w: b.w, h: b.h, ts: cur.ts, layers: b.layers.map((l) => Int16Array.from(l)) }; if (layer === "ev") setLayer(0); setTool("pencil"); toast(`Stamp "${b.name}": click the map to place it.`); }
+      else { brush = { w: b.w, h: b.h, ids: b.ids.slice() }; stamp = null; if (layer === "ev") setLayer(0); setTool("pencil"); toast(`Brush "${b.name}" picked.`); }
+      draw();
+    };
+    const del = el("button", null, "×"); del.type = "button"; del.title = "Delete this brush"; del.setAttribute("aria-label", `Delete ${b.name}`);
+    del.onclick = async () => { if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "delete?"; return; } await db?.doc("brushes/" + b.id).delete().catch(() => toast("Couldn't delete it.")); };
+    chip.append(use, del);
+    return chip;
+  }) : [el("p", "empty", db ? "Pick tiles (or copy an area), name it below, and save it here." : "Brushes need this page open in Claude.")]));
+}
+$("brush-save").onclick = async () => {
+  if (!db) { toast("Brushes need this page open in Claude."); return; }
+  const name = $("brush-name").value.trim();
+  if (!name) { toast("Give it a name first."); $("brush-name").focus(); return; }
+  const body = stamp ? { name, ts: cur.ts, kind: "stamp", w: stamp.w, h: stamp.h, layers: stamp.layers.map((l) => Array.from(l)), created: Date.now() }
+    : { name, ts: cur.ts, kind: "brush", w: brush.w, h: brush.h, ids: brush.ids.slice(), created: Date.now() };
+  try { await db.collection("brushes").add(body); $("brush-name").value = ""; toast(`Saved "${name}".`); }
+  catch (e) { toast(e?.code === "quota_exceeded" ? "Too many brushes. Delete a few first." : "Couldn't save it. Try again."); }
+};
+
 // ---------------------------------------------------------------- editing
 const rectOf = (x0, y0, x1, y1) => ({ x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0) + 1, h: Math.abs(y1 - y0) + 1 });
 const inMap = (x, y) => x >= 0 && y >= 0 && x < cur.w && y < cur.h;
@@ -826,12 +883,15 @@ function recordDraft(o, reverse) {
   }
   for (const [id, ox, oy, x, y] of o.ev) {
     const tx = reverse ? ox : x, ty = reverse ? oy : y;
+    if (typeof id === "string") { if (d.add?.[id]) { d.add[id].x = tx; d.add[id].y = ty; } continue; }
     const was = d.ev[id] ? [d.ev[id][0], d.ev[id][1]] : (reverse ? [x, y] : [ox, oy]);
     if (was[0] === tx && was[1] === ty) delete d.ev[id]; else d.ev[id] = [was[0], was[1], tx, ty];
   }
-  if (!d.full && !d.isNew && !Object.keys(d.cells).length && !Object.keys(d.ev).length) delete drafts[cur.id];
+  if (draftEmpty(d)) delete drafts[cur.id];
   saveDrafts();
 }
+const draftEmpty = (d) => !d.full && !d.isNew && !Object.keys(d.cells || {}).length && !Object.keys(d.ev || {}).length && !Object.keys(d.add || {}).length && !Object.keys(d.del || {}).length;
+function draftFor(id) { return drafts[id] ?? (drafts[id] = { v: cur.v, cells: {}, ev: {} }); }
 function saveDrafts() {
   if (!store.set("me.drafts", drafts)) toast("Couldn't save your edits on this computer. Send them soon.");
   updateSendCount(); buildTree();
@@ -872,6 +932,7 @@ view.addEventListener("pointerdown", (e) => {
   view.setPointerCapture(e.pointerId);
   if (tool === "note" && inMap(x, y)) { openNewNote(x, y, e); return; }
   if (tool === "play" && inMap(x, y)) { openPlayPop(x, y, e); return; }
+  if (layer === "ev" && evPaste) { placeEvent(x, y); return; }
   if (layer === "ev") {
     const ev = cur.events.find((q) => q.x === x && q.y === y);
     picked = ev || null;
@@ -951,13 +1012,32 @@ function pasteStamp() {
   toast("Click the map to stamp it. Pick a tile to stop.");
   draw();
 }
-$("copy").onclick = copySel;
-$("paste").onclick = pasteStamp;
+$("copy").onclick = () => (layer === "ev" ? (picked ? copyEvent(picked) : toast("Click someone first, then Copy.")) : copySel());
+$("paste").onclick = () => (layer === "ev" ? startEventPaste() : pasteStamp());
 
 // ---------------------------------------------------------------- people and doors
 function showEventPanel(ev) {
   const p = $("ev-panel");
-  if (!ev) { p.hidden = layer !== "ev"; if (layer === "ev") p.replaceChildren(el("h3", null, "People and doors"), el("p", "hint", "Drag someone to move them. Click to see what they say. To change what they say, add a 📌 note.")); return; }
+  if (!ev) {
+    p.hidden = layer !== "ev";
+    if (layer !== "ev") return;
+    const kids = [el("h3", null, "People and doors"), el("p", "hint", "Drag someone to move them. Click someone to see what they say, copy them or remove them. To change what they say, add a 📌 note.")];
+    if (evClip) {
+      const b = el("button", null, `📋 Paste ${evClip.ev.name || "copy"}`); b.type = "button"; b.onclick = startEventPaste;
+      kids.push(el("p", "hint", `Copied: ${evClip.ev.name || "someone"} from ${evClip.fromName}.`), b);
+    }
+    const gone = Object.entries(drafts[cur.id]?.del || {});
+    if (gone.length) {
+      kids.push(el("h3", null, "Removed here (not sent yet)"));
+      for (const [id, g] of gone) {
+        const b = el("button", null, `↩ Bring back ${g.name || "it"}`); b.type = "button";
+        b.onclick = () => { delete drafts[cur.id].del[id]; if (draftEmpty(drafts[cur.id])) delete drafts[cur.id]; saveDrafts(); openMap(cur.id).then(() => setLayer("ev")); };
+        kids.push(b);
+      }
+    }
+    p.replaceChildren(...kids);
+    return;
+  }
   p.hidden = false;
   const kids = [el("h3", null, ev.dest ? "Door" : "Person or thing"), el("p", "ev-title", ev.name || "(no name)"), el("p", "hint", `Tile ${ev.x}, ${ev.y}` + (ev.pages > 1 ? ` · changes ${ev.pages - 1} ${ev.pages === 2 ? "time" : "times"} as the story goes` : ""))];
   if (ev.dest) {
@@ -975,11 +1055,82 @@ function showEventPanel(ev) {
     back.onclick = () => { beginOp(); op.ev.push([ev.id, ev.x, ev.y, d[0], d[1]]); ev.x = d[0]; ev.y = d[1]; endOp(); showEventPanel(ev); draw(); };
     kids.push(back);
   }
+  const issues = textIssues(ev);
+  if (issues.length) { const w = el("div", "warn"); w.append(el("strong", null, "⚠ Text check")); for (const t of issues) w.append(el("p", null, t)); kids.push(w); }
+  if (ev.waiting) { kids.push(el("p", "hint", "This copy is waiting for Claude.")); p.replaceChildren(...kids); return; }
+  const row = el("div", "btnrow");
+  const cp = el("button", null, "📋 Copy"); cp.type = "button"; cp.onclick = () => copyEvent(ev);
+  const rm = el("button", null, typeof ev.id === "string" ? "🗑 Remove this copy" : "🗑 Remove"); rm.type = "button";
+  rm.onclick = () => {
+    if (rm.dataset.armed !== "1") { rm.dataset.armed = "1"; rm.textContent = "Tap again to remove"; return; }
+    removeEvent(ev);
+  };
+  row.append(cp, rm);
+  kids.push(row);
+  if (ev.copyOf) kids.push(el("p", "hint", `A copy of ${ev.name} from ${mapName(ev.copyOf[0])}. Claude brings over everything it says and does.`));
   const ask = el("button", null, "📌 Ask Claude to change this");
   ask.type = "button";
   ask.onclick = (e) => openNewNote(ev.x, ev.y, e, `${ev.name}: `);
   kids.push(ask);
   p.replaceChildren(...kids);
+}
+function rootOf(ev) {
+  if (ev.copyOf) return ev.copyOf;
+  if (cur.isNew) return [drafts[cur.id].isNew.copyOf, ev.id];
+  return [Number(cur.id), ev.id];
+}
+function copyEvent(ev) {
+  const snap = { name: ev.name, c: ev.c, dir: ev.dir, pat: ev.pat, tile: ev.tile, pages: ev.pages, trig: ev.trig, dest: ev.dest, text: ev.text };
+  evClip = { from: rootOf(ev), ev: snap, ts: cur.ts, fromName: mapName(cur.id) };
+  store.set("me.evclip", evClip);
+  toast(`Copied ${ev.name || "it"}. Go to a map, then press Paste and click a tile.`);
+  showEventPanel(null);
+}
+function startEventPaste() {
+  if (!evClip) { toast("Copy someone first: click them in 🧍 People, then 📋 Copy."); return; }
+  if (layer !== "ev") setLayer("ev");
+  evPaste = true;
+  toast(`Click a tile to place ${evClip.ev.name || "the copy"}.`);
+}
+async function placeEvent(x, y) {
+  evPaste = false;
+  if (!inMap(x, y)) return;
+  const file = evClip.ev.c && INDEX.characters[evClip.ev.c];
+  if (file) { await loadImage("img/characters/" + encodeURIComponent(file)); await primeSync(); }
+  if (!file && evClip.ev.tile >= 384 && evClip.ts !== cur.ts) toast("It's drawn with tiles from another map, so it may look different here.");
+  const tid = "c" + Date.now().toString(36);
+  const d = draftFor(cur.id);
+  d.add = d.add || {};
+  d.add[tid] = { from: evClip.from, x, y, ev: evClip.ev };
+  const ev = { ...evClip.ev, id: tid, x, y, copyOf: evClip.from };
+  cur.events.push(ev);
+  saveDrafts();
+  picked = ev; showEventPanel(ev); draw();
+  const other = cur.events.find((q) => q !== ev && q.x === x && q.y === y);
+  if (other) toast(`Careful: ${other.name} is on that tile too.`);
+  else if (evClip.ev.dest) toast("Placed. Note: a copied door still leads to the same place.");
+  else toast("Placed. It goes to Claude with your next send.");
+}
+function removeEvent(ev) {
+  const d = draftFor(cur.id);
+  if (typeof ev.id === "string") { delete d.add?.[ev.id]; }
+  else { d.del = d.del || {}; d.del[ev.id] = { name: ev.name, x: ev.x, y: ev.y }; delete d.ev?.[ev.id]; }
+  cur.events = cur.events.filter((q) => q !== ev);
+  if (draftEmpty(d)) delete drafts[cur.id];
+  saveDrafts();
+  picked = null; showEventPanel(null); draw();
+  toast("Removed. Bring it back from the People panel if you change your mind.");
+}
+// lines that break the game's text rules (two short lines per box, never name Jesus)
+function textIssues(ev) {
+  const out = [];
+  const clean = (t) => t.replace(/\\[a-zA-Z]+(\[[^\]]*\])?/g, "").replace(/\\[.|!<>^]/g, "").trim();
+  for (const t of ev.text || []) {
+    const c = clean(t);
+    if (/\bjesus\b/i.test(c)) out.push(`Names Jesus: "${c.slice(0, 50)}". Say "the teacher" instead.`);
+    else if (c.length > 58) out.push(`Long line (${c.length} letters): "${c.slice(0, 40)}…" may not fit in two short lines.`);
+  }
+  return out.slice(0, 6);
 }
 
 // ---------------------------------------------------------------- notes
@@ -1135,6 +1286,9 @@ function describeDraft(id, d) {
   else if (d.full) bits.push(`resized to ${d.full.w}×${d.full.h}`);
   if (cells) bits.push(`${cells} ${cells === 1 ? "tile" : "tiles"}`);
   if (ev) bits.push(`${ev} ${ev === 1 ? "person or door moved" : "people or doors moved"}`);
+  const add = Object.keys(d.add || {}).length, del = Object.keys(d.del || {}).length;
+  if (add) bits.push(`${add} ${add === 1 ? "copy" : "copies"} added`);
+  if (del) bits.push(`${del} removed`);
   return bits.join(" · ") || "changes";
 }
 $("send-btn").onclick = () => {
@@ -1152,6 +1306,8 @@ $("send-go").onclick = async () => {
     const out = { id, name: mapName(id), v: d.v, cells: Object.entries(d.cells || {}).map(([i, [o, n]]) => [+i, o, n]), ev: Object.entries(d.ev || {}).map(([eid, [ox, oy, x, y]]) => [+eid, ox, oy, x, y]) };
     if (d.full) out.full = d.full;
     if (d.isNew) out.isNew = d.isNew;
+    if (d.add) out.add = Object.entries(d.add).map(([tmp, a]) => ({ tmp, from: a.from, x: a.x, y: a.y, name: a.ev.name, ev: { c: a.ev.c, dir: a.ev.dir, pat: a.ev.pat, tile: a.ev.tile } }));
+    if (d.del) out.del = Object.keys(d.del).map(Number);
     return out;
   });
   const body = { created: Date.now(), status: "sent", message: $("send-msg").value.trim(), maps, summary: ids.map((id) => `${mapName(id)}: ${describeDraft(id, drafts[id])}`).join("\n") };
@@ -1273,10 +1429,10 @@ addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); undo(e.shiftKey); return; }
   if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); undo(true); return; }
-  if ((e.ctrlKey || e.metaKey) && k === "c") { e.preventDefault(); copySel(); return; }
-  if ((e.ctrlKey || e.metaKey) && k === "v") { e.preventDefault(); pasteStamp(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === "c") { e.preventDefault(); $("copy").click(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === "v") { e.preventDefault(); $("paste").click(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === "Escape") { hidePop(); closeDrawers(); stamp = null; selection = null; draw(); return; }
+  if (e.key === "Escape") { hidePop(); closeDrawers(); stamp = null; selection = null; evPaste = false; draw(); return; }
   const map = { b: "pencil", r: "rect", f: "fill", e: "eraser", i: "pick", s: "select", n: "note" };
   if (map[k]) { setTool(map[k]); return; }
   if (["1", "2", "3"].includes(k)) { setLayer(+k - 1); return; }
