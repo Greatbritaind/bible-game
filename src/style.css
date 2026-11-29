@@ -815,7 +815,7 @@ kbd {
 .gc-stat b { font-variant-numeric: tabular-nums; }
 .gc-body { flex: 1; min-height: 0; padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
 .gc-body[data-view="wait"], .gc-body[data-view="over"], .gc-body[data-view="shop"] { justify-content: center; }
-.gc-body button { font: inherit; cursor: pointer; }
+.gc-body button { font-family: inherit; cursor: pointer; }
 .gc-big { margin: 0; font-size: 34px; font-weight: 700; text-align: center; }
 .gc-note { margin: 0; font-size: 20px; text-align: center; opacity: .8; }
 .gc-qhead { display: flex; align-items: flex-start; gap: 12px; }
