@@ -1177,7 +1177,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], passwordChe
     });
   hudClick("hud-keys", () => keymap.toggle());
   hudClick("hud-pad", () => controller.toggle());
-  hudClick("hud-guide", () => guide.toggle());
+  // The "What to do" button is gone: quests now live in the game's own Quests menu.
   const classPlay = setupClass(shared, toast, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, /[?&]debug/.test(location.search) && /[?&]mptest/.test(location.search));
   hudClick("hud-class", () => classPlay.toggle());
   hudClick("hud-emote", () => classPlay.toggleEmotes());
