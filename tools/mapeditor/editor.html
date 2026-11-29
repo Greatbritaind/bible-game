@@ -69,7 +69,21 @@ aside.right { display: flex; flex-direction: column; }
 .panel h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .panel p { margin: 0; }
 .ev-title { font-weight: 700; font-size: 15px; }
-.ev-text { font-size: 13px; background: var(--bg); border-radius: 8px; padding: 6px 8px; white-space: pre-wrap; max-height: 140px; overflow: auto; }
+.ev-text { font-size: 14px; line-height: 1.45; background: var(--bg); border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; min-height: 90px; max-height: 45vh; overflow: auto; resize: vertical; flex: none; }
+.panel > * { flex: none; }
+.panel[hidden] { display: none !important; }
+aside.right.people .palette-wrap, aside.right.people .pal-info, aside.right.people .brushes { display: none; }
+aside.right.people .panel { max-height: none; flex: 1; border-top: 0; }
+.ev-name { display: flex; gap: 6px; } .ev-name input { flex: 1; min-width: 0; font-weight: 700; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: inherit; font-size: 15px; }
+.bgm-row { display: flex; gap: 6px; } .bgm-row select { flex: 1; min-width: 0; }
+.look-tabs { display: flex; gap: 6px; margin-top: 8px; } .look-tabs button { flex: 1; }
+.look-group { margin: 12px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.look-sub { margin: 8px 0 4px; font-weight: 700; font-size: 14px; }
+.look-scroll { overflow: auto; max-height: 62vh; margin-top: 6px; }
+.look-scroll .look-list { max-height: none; overflow: visible; margin-top: 0; }
+.look-tiles { position: relative; display: inline-block; cursor: pointer; background: var(--canvas); }
+.look-tiles img { display: block; image-rendering: pixelated; }
+.look-tiles .hl { position: absolute; width: 32px; height: 32px; outline: 3px solid var(--sel); pointer-events: none; }
 .hint { font-size: 12px; color: var(--muted); }
 .drawer { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: flex-end; background: rgba(0,0,0,.35); }
 .drawer[hidden] { display: none !important; }
@@ -204,7 +218,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     </div>
 
     <aside class="right closed" id="right">
-      <div class="side-head"><h2>Tiles</h2><span id="pal-ts" class="hint"></span></div>
+      <div class="side-head"><h2 id="right-title">Tiles</h2><span id="pal-ts" class="hint"></span></div>
       <div class="palette-wrap"><canvas id="palette" width="256" height="32"></canvas></div>
       <p class="pal-info" id="pal-info">Click a tile, or drag to pick a block of tiles. The top row is the moving tiles (water, flowers…).</p>
       <div class="brushes" id="brushes">
@@ -235,8 +249,15 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
 
 <div class="drawer" id="look-drawer" hidden><div class="drawer-card">
   <h2><span>🎭 How they look</span><button type="button" data-close>Close</button></h2>
-  <input id="look-search" type="search" placeholder="Search: woman, fisher, zealot…" aria-label="Search pictures">
-  <div id="look-list" class="look-list"></div>
+  <div class="look-tabs"><button type="button" id="look-tab-people" class="on">🧍 People and things</button><button type="button" id="look-tab-tiles">🧱 Tiles from this map</button></div>
+  <div id="look-people">
+    <input id="look-search" type="search" placeholder="Search: woman, fisher, zealot…" aria-label="Search pictures" style="margin-top:8px;width:100%">
+    <div class="look-scroll" id="look-list"></div>
+  </div>
+  <div id="look-tiles-wrap" hidden>
+    <p class="hint">Click a tile. The person or thing becomes that tile (like a pot, a sign or a rock).</p>
+    <div class="look-scroll"><div class="look-tiles" id="look-tiles"><img id="look-tiles-img" alt="Tiles from this map"><div class="hl" id="look-tiles-hl" hidden></div></div></div>
+  </div>
 </div></div>
 <div class="drawer" id="send-drawer" hidden><div class="drawer-card">
   <h2><span>📤 Send to Claude</span><button type="button" data-close>Close</button></h2>
@@ -293,7 +314,10 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <details class="help-item"><summary>Move someone</summary><p>Click 🧍 People (key 4) and drag them. What they say stays the same.</p></details>
     <details class="help-item"><summary>See what someone says</summary><p>In 🧍 People, click them. Their lines show on the right.</p></details>
     <details class="help-item"><summary>Turn someone around</summary><p>In 🧍 People, click them, then press an arrow under Faces (↑ ← ↓ →).</p></details>
-    <details class="help-item"><summary>Change how someone looks</summary><p>Click them, press 🎭 Change how they look and pick a picture. “↩ Original look” undoes it. What they say stays the same.</p></details>
+    <details class="help-item"><summary>Change how someone looks</summary><p>Click them, press 🎭 Change how they look and pick a picture. Pictures are grouped: ours first (men, women, children), then the ones that came with Essentials. “↩ Original look” undoes it. What they say stays the same.</p></details>
+    <details class="help-item"><summary>Rename someone (or a door)</summary><p>Click them in 🧍 People and type in the name box at the top, then press Enter. The name is only for you and Claude; players don&#x27;t see it.</p></details>
+    <details class="help-item"><summary>Make someone a pot, rock or sign</summary><p>Click them, press 🎭 Change how they look, then 🧱 Tiles from this map and click a tile.</p></details>
+    <details class="help-item"><summary>Hear a song before picking it</summary><p>⚙ Settings → pick a song under Music → ▶ Preview. It plays the first half minute.</p></details>
     <details class="help-item"><summary>Put someone back</summary><p>Click them and press “Put back where it was”.</p></details>
     <details class="help-item"><summary>Copy someone to another map</summary><p>Click them, press 📋 Copy, open the other map, press Paste and click a tile. Copied doors lead to the same place, and copied trainers fight the same battle.</p></details>
     <details class="help-item"><summary>Remove someone</summary><p>Click them, press 🗑 Remove and tap again. Bring them back from the People panel until you send.</p></details>
@@ -330,7 +354,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <label class="field">How often (%)<input id="st-chance" type="number" min="1" max="100"></label>
   </div>
   <p class="hint">Weather only shows on outdoor maps. No storms: they flash the screen.</p>
-  <label class="field">Music<select id="st-bgm"></select></label>
+  <label class="field">Music<span class="bgm-row"><select id="st-bgm"></select><button type="button" id="st-bgm-play" aria-label="Preview this music">▶ Preview</button></span></label>
   <button id="st-go" type="button" class="on">Save settings</button>
   <p class="hint">Settings go to Claude with your next send.</p>
 </div></div>
@@ -540,7 +564,8 @@ function applyPending(m) {
     if (p.full) { data = b64ToI16(p.full.d); w = p.full.w; h = p.full.h; }
     for (const [i, , nv] of p.cells || []) if (i < data.length) data[i] = nv;
     for (const [eid, , , x, y] of p.ev || []) { const e = evs.find((q) => q.id === eid); if (e) { e.x = x; e.y = y; } }
-    for (const [eid, dir, c] of p.look || []) { const e = evs.find((q) => q.id === eid); if (e) { e.dir = dir; if (c !== e.c) { e.c = c; e.pat = 0; if (c) e.tile = 0; } } }
+    for (const [eid, dir, c, tile] of p.look || []) { const e = evs.find((q) => q.id === eid); if (e) { e.dir = dir; if ((c || "") !== (e.c || "") || (tile ?? e.tile) !== e.tile) e.pat = 0; e.c = c; e.tile = tile ?? (c ? 0 : e.tile); } }
+    for (const [eid, nm] of p.names || []) { const e = evs.find((q) => q.id === eid); if (e) e.name = nm; }
     for (const id of p.del || []) { const k = evs.findIndex((q) => q.id === id); if (k >= 0) evs.splice(k, 1); }
     for (const a of p.add || []) evs.push({ ...(a.ev || {}), name: a.name, id: "w" + a.tmp, x: a.x, y: a.y, waiting: true });
   }
@@ -553,7 +578,8 @@ function applyDraft(m) {
   for (const [i, [, nv]] of Object.entries(d.cells || {})) if (+i < m.data.length) m.data[+i] = nv;
   for (const [eid, [, , x, y]] of Object.entries(d.ev || {})) { const e = m.events.find((q) => String(q.id) === eid); if (e) { e.x = x; e.y = y; } }
   for (const id of Object.keys(d.del || {})) m.events = m.events.filter((e) => String(e.id) !== id);
-  for (const [eid, lk] of Object.entries(d.look || {})) { const e = m.events.find((q) => String(q.id) === eid); if (e) { e.dir = lk.dir; if (lk.c !== e.c) { e.c = lk.c; e.pat = 0; if (lk.c) e.tile = 0; } } }
+  for (const [eid, lk] of Object.entries(d.look || {})) { const e = m.events.find((q) => String(q.id) === eid); if (e) { if ((lk.c || "") !== (e.c || "") || (lk.tile ?? e.tile) !== e.tile) e.pat = 0; e.dir = lk.dir; e.c = lk.c; e.tile = lk.tile ?? (lk.c ? 0 : e.tile); } }
+  for (const [eid, nm] of Object.entries(d.names || {})) { const e = m.events.find((q) => String(q.id) === eid); if (e) e.name = nm.name; }
   for (const [tid, a] of Object.entries(d.add || {})) m.events.push({ ...a.ev, id: tid, x: a.x, y: a.y, copyOf: a.from });
 }
 function checkConflict() {
@@ -993,7 +1019,7 @@ function recordDraft(o, reverse) {
   if (draftEmpty(d)) delete drafts[cur.id];
   saveDrafts();
 }
-const draftEmpty = (d) => !d.full && !d.isNew && !d.set && !Object.keys(d.look || {}).length && !Object.keys(d.cells || {}).length && !Object.keys(d.ev || {}).length && !Object.keys(d.add || {}).length && !Object.keys(d.del || {}).length;
+const draftEmpty = (d) => !d.full && !d.isNew && !d.set && !Object.keys(d.look || {}).length && !Object.keys(d.names || {}).length && !Object.keys(d.cells || {}).length && !Object.keys(d.ev || {}).length && !Object.keys(d.add || {}).length && !Object.keys(d.del || {}).length;
 function draftFor(id) { return drafts[id] ?? (drafts[id] = { v: cur.v, cells: {}, ev: {} }); }
 function saveDrafts() {
   if (!store.set("me.drafts", drafts)) toast("Couldn't save your edits on this computer. Send them soon.");
@@ -1152,7 +1178,20 @@ function showEventPanel(ev) {
     return;
   }
   p.hidden = false;
-  const kids = [el("h3", null, ev.dest ? "Door" : "Person or thing"), el("p", "ev-title", ev.name || "(no name)"), el("p", "hint", `Tile ${ev.x}, ${ev.y}` + (ev.pages > 1 ? ` · changes ${ev.pages - 1} ${ev.pages === 2 ? "time" : "times"} as the story goes` : ""))];
+  const kids = [el("h3", null, ev.dest ? "Door" : "Person or thing")];
+  if (ev.waiting) kids.push(el("p", "ev-title", ev.name || "(no name)"));
+  else {
+    const nr = el("div", "ev-name");
+    const ni = el("input"); ni.type = "text"; ni.maxLength = 40; ni.value = ev.name || ""; ni.placeholder = "Name (only you see it)"; ni.setAttribute("aria-label", "Event name");
+    const commit = () => { const v = ni.value.trim(); if (v !== (ev.name || "")) renameEvent(ev, v); };
+    ni.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ni.blur(); } });
+    ni.addEventListener("change", commit);
+    nr.append(ni);
+    kids.push(nr);
+    const rn = typeof ev.id === "string" ? null : drafts[cur.id]?.names?.[ev.id];
+    if (rn) { const b = el("button", null, `↩ Old name: ${rn.o || "(none)"}`); b.type = "button"; b.onclick = () => renameEvent(ev, rn.o || ""); kids.push(b); }
+  }
+  kids.push(el("p", "hint", `Tile ${ev.x}, ${ev.y}` + (ev.pages > 1 ? ` · changes ${ev.pages - 1} ${ev.pages === 2 ? "time" : "times"} as the story goes` : "")));
   if (ev.dest) {
     const b = el("button", null, `Go to ${mapName(ev.dest[0])} →`);
     b.type = "button";
@@ -1188,36 +1227,53 @@ function showEventPanel(ev) {
   kids.push(ask);
   p.replaceChildren(...kids);
 }
-// which way someone faces, and which picture they use
-const DIRS = [[8, "↑", "up"], [4, "←", "left"], [2, "↓", "down"], [6, "→", "right"]];
-function setLook(ev, dir, c) {
+function renameEvent(ev, name) {
+  const d = draftFor(cur.id);
+  if (typeof ev.id === "string") { const a = d.add?.[ev.id]; if (a) a.ev = { ...a.ev, name }; }
+  else {
+    d.names = d.names || {};
+    const was = d.names[ev.id] ? d.names[ev.id].o : (ev.name || "");
+    if (name === was) delete d.names[ev.id]; else d.names[ev.id] = { name, o: was };
+    if (!Object.keys(d.names).length) delete d.names;
+  }
+  ev.name = name;
+  if (draftEmpty(d)) delete drafts[cur.id];
+  saveDrafts(); showEventPanel(ev); draw();
+  toast(name ? `Renamed to "${name}". It goes to Claude with your next send.` : "Name cleared.");
+}
+// which way someone faces, and which picture they use (a character picture, or one tile from the map's tiles)
+function setLook(ev, dir, c, tile) {
+  if (tile === undefined) tile = c ? 0 : ev.tile;
   const d = draftFor(cur.id);
   if (typeof ev.id === "string") {
     const a = d.add?.[ev.id];
-    if (a) { a.ev = { ...a.ev, dir, c, tile: c ? 0 : a.ev.tile }; }
+    if (a) a.ev = { ...a.ev, dir, c, tile };
   } else {
     d.look = d.look || {};
     const was = d.look[ev.id]?.o || { dir: ev.dir, c: ev.c, pat: ev.pat, tile: ev.tile };
-    if (dir === was.dir && c === was.c) delete d.look[ev.id];
-    else d.look[ev.id] = { dir, c, o: was };
-    if (d.look && !Object.keys(d.look).length) delete d.look;
+    if (dir === was.dir && (c || "") === (was.c || "") && (tile || 0) === (was.tile || 0)) delete d.look[ev.id];
+    else d.look[ev.id] = { dir, c, tile, o: was };
+    if (!Object.keys(d.look).length) delete d.look;
   }
-  ev.dir = dir;
-  if (c !== ev.c) { ev.c = c; ev.pat = 0; if (c) ev.tile = 0; }
+  if ((c || "") !== (ev.c || "") || (tile || 0) !== (ev.tile || 0)) ev.pat = 0;
+  ev.dir = dir; ev.c = c; ev.tile = tile;
   if (draftEmpty(d)) delete drafts[cur.id];
   saveDrafts();
   showEventPanel(ev); draw();
 }
 function lookControls(ev) {
-  const out = [el("h3", null, "Faces")];
-  const row = el("div", "btnrow");
-  for (const [dir, arrow, word] of DIRS) {
-    const b = el("button", ev.dir === dir ? "on" : null, arrow);
-    b.type = "button"; b.title = `Face ${word}`; b.setAttribute("aria-label", `Face ${word}`);
-    b.onclick = () => setLook(ev, dir, ev.c);
-    row.append(b);
+  const out = [];
+  if (!(ev.tile >= 384 && !ev.c)) {
+    out.push(el("h3", null, "Faces"));
+    const row = el("div", "btnrow");
+    for (const [dir, arrow, word] of DIRS) {
+      const b = el("button", ev.dir === dir ? "on" : null, arrow);
+      b.type = "button"; b.title = `Face ${word}`; b.setAttribute("aria-label", `Face ${word}`);
+      b.onclick = () => setLook(ev, dir, ev.c, ev.tile);
+      row.append(b);
+    }
+    out.push(row);
   }
-  out.push(row);
   const pick = el("button", null, "🎭 Change how they look");
   pick.type = "button";
   pick.onclick = () => openLookPicker(ev);
@@ -1226,35 +1282,83 @@ function lookControls(ev) {
   if (lk) {
     const back = el("button", null, "↩ Original look");
     back.type = "button";
-    back.onclick = () => { setLook(ev, lk.o.dir, lk.o.c); ev.pat = lk.o.pat; ev.tile = lk.o.tile; draw(); };
+    back.onclick = () => { setLook(ev, lk.o.dir, lk.o.c, lk.o.tile); ev.pat = lk.o.pat; draw(); };
     out.push(back);
   }
   if (ev.pages > 1) out.push(el("p", "hint", "Claude changes them in every part of the story where they look like this."));
   return out;
 }
+const DIRS = [[8, "↑", "up"], [4, "←", "left"], [2, "↓", "down"], [6, "→", "right"]];
+let lookTab = "people";
+function setLookTab(t) {
+  lookTab = t;
+  $("look-tab-people").classList.toggle("on", t === "people"); $("look-tab-tiles").classList.toggle("on", t === "tiles");
+  $("look-people").hidden = t !== "people"; $("look-tiles-wrap").hidden = t !== "tiles";
+}
 function openLookPicker(ev) {
   const list = $("look-list");
   const q = $("look-search");
-  const names = Object.keys(INDEX.characters).sort((a, b) => a.localeCompare(b));
+  const groups = INDEX.charGroups || {};
+  const ORDER = ["Our game", "Came with Essentials"];
+  const SUBS = ["Men", "Women", "Children", "Things", "Other", "Famous trainers", "Pokémon", "Player (riding, surfing…)", "Berry trees"];
+  const names = Object.keys(INDEX.characters);
+  const opt = (n) => {
+    const b = el("button", "look-opt" + (n === ev.c ? " on" : ""));
+    b.type = "button"; b.title = n;
+    const pic = el("span", "look-pic");
+    pic.style.backgroundImage = `url("img/characters/${encodeURIComponent(INDEX.characters[n])}")`;
+    b.append(pic, el("span", "look-name", n.replace(/^a(?=[A-Z])/, "").replace(/^(trainer|Trainer)_/, "").replace(/_/g, " ")));
+    b.onclick = async () => {
+      await loadImage("img/characters/" + encodeURIComponent(INDEX.characters[n])); await primeSync();
+      closeDrawers(); setLook(ev, ev.dir || 2, n, 0);
+      toast(`${ev.name || "They"} will look like ${n.replace(/_/g, " ")}. It goes to Claude with your next send.`);
+    };
+    return b;
+  };
   const render = () => {
     const f = q.value.trim().toLowerCase();
-    list.replaceChildren(...names.filter((n) => !f || n.toLowerCase().includes(f)).map((n) => {
-      const b = el("button", "look-opt" + (n === ev.c ? " on" : ""));
-      b.type = "button"; b.title = n;
-      const pic = el("span", "look-pic");
-      pic.style.backgroundImage = `url("img/characters/${encodeURIComponent(INDEX.characters[n])}")`;
-      b.append(pic, el("span", "look-name", n.replace(/_/g, " ")));
-      b.onclick = async () => {
-        await loadImage("img/characters/" + encodeURIComponent(INDEX.characters[n])); await primeSync();
-        closeDrawers(); setLook(ev, ev.dir || 2, n);
-        toast(`${ev.name || "They"} will look like ${n.replace(/_/g, " ")}. It goes to Claude with your next send.`);
-      };
-      return b;
-    }));
+    const kids = [];
+    for (const top of ORDER) {
+      const inTop = names.filter((n) => (groups[n] || ["Came with Essentials", "Other"])[0] === top && (!f || n.toLowerCase().includes(f) || (groups[n] || []).join(" ").toLowerCase().includes(f)));
+      if (!inTop.length) continue;
+      kids.push(el("h3", "look-group", top));
+      for (const sub of SUBS) {
+        const these = inTop.filter((n) => (groups[n] || [])[1] === sub || (!groups[n] && sub === "Other")).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        if (!these.length) continue;
+        const det = el("details"); det.open = !!f || top === "Our game";
+        const sm = el("summary", "look-sub", `${sub} (${these.length})`);
+        const grid = el("div", "look-list");
+        det.append(sm, grid);
+        let filled = false;
+        const fill = () => { if (!filled) { filled = true; grid.append(...these.map(opt)); } };
+        if (det.open) fill(); else det.addEventListener("toggle", fill, { once: true });
+        kids.push(det);
+      }
+    }
+    list.replaceChildren(...(kids.length ? kids : [el("p", "empty", "Nothing matches.")]));
   };
   q.value = ""; q.oninput = render; render();
+  // tiles from this map's tileset
+  const ts = TS[cur.ts];
+  const img = $("look-tiles-img");
+  img.src = ts?.image ? "img/tilesets/" + encodeURIComponent(ts.image) : "";
+  const hl = $("look-tiles-hl");
+  const showHl = (id) => { if (id >= 384) { hl.hidden = false; hl.style.left = ((id - 384) % 8) * 32 + "px"; hl.style.top = Math.floor((id - 384) / 8) * 32 + "px"; } else hl.hidden = true; };
+  showHl(ev.c ? 0 : ev.tile);
+  $("look-tiles").onclick = async (e) => {
+    const r = img.getBoundingClientRect();
+    const tx = Math.floor((e.clientX - r.left) / (r.width / 8)), ty = Math.floor((e.clientY - r.top) / (r.width / 8));
+    if (tx < 0 || tx > 7 || ty < 0) return;
+    const id = 384 + ty * 8 + tx;
+    showHl(id);
+    closeDrawers(); setLook(ev, ev.dir || 2, "", id);
+    toast(`${ev.name || "It"} will look like that tile. It goes to Claude with your next send.`);
+  };
+  $("look-tab-people").onclick = () => setLookTab("people");
+  $("look-tab-tiles").onclick = () => setLookTab("tiles");
+  setLookTab(ev.tile >= 384 && !ev.c ? "tiles" : "people");
   openDrawer("look-drawer");
-  q.focus();
+  if (lookTab === "people") q.focus();
 }
 function rootOf(ev) {
   if (ev.copyOf) return ev.copyOf;
@@ -1472,9 +1576,24 @@ $("settings-btn").onclick = () => {
   $("st-weather").value = st.weather ? st.weather[0] : "";
   $("st-chance").value = st.weather ? st.weather[1] : 10;
   $("st-bgm").replaceChildren(new Option("(no music change)", ""), ...(INDEX.music || []).map((b) => new Option(b, b)));
-  $("st-bgm").value = st.bgm || "";
+  $("st-bgm").value = st.bgm || (cur && (INDEX.maps.find((x) => String(x.id) === cur.id)?.set?.bgm)) || "";
+  stopPreview();
   openDrawer("settings-drawer");
 };
+// music preview: the first half minute of each song (MIDI songs rendered with the game's own sound)
+const preview = new Audio();
+preview.onended = () => stopPreview();
+function stopPreview() { preview.pause(); $("st-bgm-play").textContent = "▶ Preview"; }
+$("st-bgm-play").onclick = () => {
+  if (!preview.paused) { stopPreview(); return; }
+  const b = $("st-bgm").value;
+  if (!b) { toast("Pick a song first."); return; }
+  const safe = b.replace(/[^A-Za-z0-9._-]/g, "_");
+  if (!(INDEX.musicPreview || []).includes(safe)) { toast("No preview for that one yet."); return; }
+  preview.src = "music/" + encodeURIComponent(safe) + ".mp3";
+  preview.play().then(() => { $("st-bgm-play").textContent = "■ Stop"; }).catch(() => toast("Couldn't play it here."));
+};
+$("st-bgm").addEventListener("change", () => { if (!preview.paused) { stopPreview(); $("st-bgm-play").click(); } });
 $("st-go").onclick = () => {
   const w = $("st-weather").value;
   const set = {
@@ -1521,6 +1640,8 @@ function describeDraft(id, d) {
   if (del) bits.push(`${del} removed`);
   const look = Object.keys(d.look || {}).length;
   if (look) bits.push(`${look} ${look === 1 ? "look or facing" : "looks or facings"} changed`);
+  const nms = Object.keys(d.names || {}).length;
+  if (nms) bits.push(`${nms} renamed`);
   if (d.set) bits.push("settings changed");
   return bits.join(" · ") || "changes";
 }
@@ -1539,9 +1660,10 @@ $("send-go").onclick = async () => {
     const out = { id, name: mapName(id), v: d.v, cells: Object.entries(d.cells || {}).map(([i, [o, n]]) => [+i, o, n]), ev: Object.entries(d.ev || {}).map(([eid, [ox, oy, x, y]]) => [+eid, ox, oy, x, y]) };
     if (d.full) out.full = d.full;
     if (d.isNew) out.isNew = d.isNew;
-    if (d.add) out.add = Object.entries(d.add).map(([tmp, a]) => ({ tmp, from: a.from, x: a.x, y: a.y, name: a.ev.name, ev: { c: a.ev.c, dir: a.ev.dir, pat: a.ev.pat, tile: a.ev.tile } }));
+    if (d.add) out.add = Object.entries(d.add).map(([tmp, a]) => ({ tmp, from: a.from, x: a.x, y: a.y, name: a.ev.name, ev: { c: a.ev.c, dir: a.ev.dir, pat: a.ev.pat, tile: a.ev.tile, name: a.ev.name } }));
     if (d.del) out.del = Object.keys(d.del).map(Number);
-    if (d.look) out.look = Object.entries(d.look).map(([eid, lk]) => [+eid, lk.dir, lk.c || ""]);
+    if (d.look) out.look = Object.entries(d.look).map(([eid, lk]) => [+eid, lk.dir, lk.c || "", lk.c ? 0 : (lk.tile || 0)]);
+    if (d.names) out.names = Object.entries(d.names).map(([eid, nm]) => [+eid, nm.name]);
     if (d.set) out.set = d.set;
     return out;
   });
@@ -1608,7 +1730,7 @@ function renderChangesPanel() {
 
 // ---------------------------------------------------------------- drawers
 function openDrawer(id) { closeDrawers(); $(id).hidden = false; $(id).querySelector("button, input, select, textarea")?.focus(); }
-function closeDrawers() { document.querySelectorAll(".drawer").forEach((d) => (d.hidden = true)); }
+function closeDrawers() { document.querySelectorAll(".drawer").forEach((d) => (d.hidden = true)); if (typeof stopPreview === "function") try { stopPreview(); } catch {} }
 document.querySelectorAll(".drawer").forEach((d) => {
   d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-close]")) closeDrawers(); });
 });
@@ -1625,6 +1747,9 @@ function setLayer(l) {
   if (layer === "ev" && !["play", "note", "move"].includes(tool)) setTool("move");
   if (layer !== "ev" && tool === "move") setTool("pencil");
   picked = null;
+  $("right").classList.toggle("people", layer === "ev");
+  $("right-title").textContent = layer === "ev" ? "People and doors" : "Tiles";
+  $("pal-ts").hidden = layer === "ev";
   showEventPanel(null);
   draw();
 }

@@ -104,12 +104,42 @@ used_ts.keys.sort.each do |tsid|
   }
 end
 
+# every picture in Characters (not just the ones on maps), sorted into groups for the "how they look" picker
+CUSTOM_MEN = ["DAWSON", "Groom NPC", "Man 2", "Man 6", "Market Vendor2", "NPC Apprentice", "NPC Gad", "NPC Jotham", "NPC Sadducee2", "NPC Stonecutter", "NPC Zealot",
+              "Trainer_BIG MAN", "Trainer_FISHERMAN", "Trainer_OLD FISHERMAN", "Trainer_SHEPHERD", "Trainer_TENTMAKER", "aBaruch", "aFarmer 2", "aFisherman2", "aJudean Trainer 1",
+              "aMarket Vendor1", "aNPC Pharisee2", "aNPC Pharisee3", "aNPC Pharisee4", "aNPC Sadducee (1)", "aOld Man 1", "aOld Scribe", "aRoman Soldier1",
+              "trainer_BAKER", "trainer_PHARISEE", "trainer_ROMANSOLDIER", "trainer_SADDUCEE", "trainer_SPICETRADER", "boat_FISHERMAN"]
+CUSTOM_WOMEN = ["Bride NPC", "NPC Hannah", "NPC Miriam", "NPC Stonecutter Woman", "NPC Tirzah", "NPC Zealot Woman", "Women 4", "aPlayer's Mom", "aWoman 1", "aWoman 2",
+                "trainer_ELDER_F", "trainer_VENDOR_F", "trainer_WEAVER"]
+CUSTOM_KIDS = ["trainer_LITTLEGIRL1", "trainer_LITTLEGIRL2"]
+CUSTOM_THINGS = ["Jars Sprite Sheet"]
+STOCK_WOMEN = %w[03 11 14 16 22 23 26 28].map { |n| "NPC #{n}" } +
+              %w[AROMALADY BEAUTY CHANNELER COOLTRAINER_F CRUSHGIRL LADY LASS PAINTER PICNICKER POKEMONRANGER_F PSYCHIC_F SWIMMER_F SWIMMER2_F TEAMROCKET_F].map { |n| "trainer_#{n}" }
+STOCK_KIDS = %w[02 05 08 25 29].map { |n| "NPC #{n}" } + %w[BUGCATCHER TUBER_F TUBER_M TUBER2_F TUBER2_M TWINS YOUNGSTER].map { |n| "trainer_#{n}" }
+def char_group(c)
+  return ["Our game", "Men"] if CUSTOM_MEN.include?(c)
+  return ["Our game", "Women"] if CUSTOM_WOMEN.include?(c)
+  return ["Our game", "Children"] if CUSTOM_KIDS.include?(c)
+  return ["Our game", "Things"] if CUSTOM_THINGS.include?(c)
+  return ["Came with Essentials", "Pokémon"] if c =~ /\APokemon /
+  return ["Came with Essentials", "Player (riding, surfing…)"] if c =~ /\A(boy_|girl_|base_|fly_)/
+  return ["Came with Essentials", "Famous trainers"] if c =~ /\Atrainer_(LEADER|ELITEFOUR|POKEMONTRAINER|RIVAL|CHAMPION|PROFESSOR|ROCKETBOSS)/
+  return ["Came with Essentials", "Women"] if STOCK_WOMEN.include?(c)
+  return ["Came with Essentials", "Children"] if STOCK_KIDS.include?(c)
+  return ["Came with Essentials", "Berry trees"] if c =~ /\Aberrytree/
+  return ["Came with Essentials", "Things"] if c =~ /\A(Object |doors|phone|e4wall|elevatorwall|Healing balls)/
+  return ["Our game", "Other"] unless c =~ /\A(NPC \d|trainer_)/
+  ["Came with Essentials", "Men"]
+end
+Dir.glob(File.join(gfx, "Characters", "*.png")).each { |f| chars[File.basename(f, ".*")] = true }
 char_out = {}
+char_groups = {}
 chars.keys.sort.each do |c|
   s = find_png(File.join(gfx, "Characters"), c)
   next unless s
   FileUtils.cp(s, File.join(out, "img/characters", safe(File.basename(s))))
   char_out[c] = safe(File.basename(s))
+  char_groups[c] = char_group(c)
 end
 
 # What the editor should know beyond the maps: sends already in the game, Claude's changes (the last
@@ -129,7 +159,8 @@ if (last = changes.last) && last["before"]
   end
 end
 sha = `git -C #{repo} rev-parse --short HEAD 2>/dev/null`.strip
-index = { version: "#{sha}-#{Time.now.utc.strftime('%Y%m%d%H%M')}", built: Time.now.utc.iso8601, maps: list, tilesets: ts_out, characters: char_out,
+index = { version: "#{sha}-#{Time.now.utc.strftime('%Y%m%d%H%M')}", built: Time.now.utc.iso8601, maps: list, tilesets: ts_out, characters: char_out, charGroups: char_groups,
+          musicPreview: Dir.glob(File.join(out, "music", "*.mp3")).map { |f| File.basename(f, ".mp3") },
           music: Dir.glob(File.join(gfx, "../Audio/BGM/*")).map { |f| File.basename(f, ".*") }.uniq.sort,
           applied: state["applied"] || [], changes: changes.map { |c| c.slice("at", "note", "maps") }, pcSaved: state["pcSaved"] }
 File.write(File.join(out, "data/index.json"), JSON.generate(index))
