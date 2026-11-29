@@ -82,20 +82,21 @@ class Rect
   end
 
   def set(*args)
+    o_x, o_y, o_width, o_height = @x, @y, @width, @height
     if args.length == 1
       r = args[0]
       @x, @y, @width, @height = r.x, r.y, r.width, r.height
     else
       @x, @y, @width, @height = args[0].to_i, args[1].to_i, args[2].to_i, args[3].to_i
     end
-    @__owner&.__mark
+    @__owner&.__mark unless o_x == @x && o_y == @y && o_width == @width && o_height == @height
     self
   end
 
-  def x=(v); @x = v.to_i; @__owner&.__mark; end
-  def y=(v); @y = v.to_i; @__owner&.__mark; end
-  def width=(v); @width = v.to_i; @__owner&.__mark; end
-  def height=(v); @height = v.to_i; @__owner&.__mark; end
+  def x=(v); v = v.to_i; return if v == @x; @x = v; @__owner&.__mark; end
+  def y=(v); v = v.to_i; return if v == @y; @y = v; @__owner&.__mark; end
+  def width=(v); v = v.to_i; return if v == @width; @width = v; @__owner&.__mark; end
+  def height=(v); v = v.to_i; return if v == @height; @height = v; @__owner&.__mark; end
 
   def empty
     set(0, 0, 0, 0)
@@ -135,6 +136,7 @@ class Color
   end
 
   def set(*args)
+    o_red, o_green, o_blue, o_alpha = @red, @green, @blue, @alpha
     if args.length == 1
       c = args[0]
       @red, @green, @blue, @alpha = c.red, c.green, c.blue, c.alpha
@@ -144,14 +146,14 @@ class Color
       @blue = clamp(args[2])
       @alpha = clamp(args.length > 3 ? args[3] : 255)
     end
-    @__owner&.__mark
+    @__owner&.__mark unless o_red == @red && o_green == @green && o_blue == @blue && o_alpha == @alpha
     self
   end
 
-  def red=(v); @red = clamp(v); @__owner&.__mark; end
-  def green=(v); @green = clamp(v); @__owner&.__mark; end
-  def blue=(v); @blue = clamp(v); @__owner&.__mark; end
-  def alpha=(v); @alpha = clamp(v); @__owner&.__mark; end
+  def red=(v); v = clamp(v); return if v == @red; @red = v; @__owner&.__mark; end
+  def green=(v); v = clamp(v); return if v == @green; @green = v; @__owner&.__mark; end
+  def blue=(v); v = clamp(v); return if v == @blue; @blue = v; @__owner&.__mark; end
+  def alpha=(v); v = clamp(v); return if v == @alpha; @alpha = v; @__owner&.__mark; end
 
   def ==(other)
     other.is_a?(Color) && @red == other.red && @green == other.green && @blue == other.blue && @alpha == other.alpha
@@ -197,6 +199,7 @@ class Tone
   end
 
   def set(*args)
+    o_red, o_green, o_blue, o_gray = @red, @green, @blue, @gray
     if args.length == 1
       t = args[0]
       @red, @green, @blue, @gray = t.red, t.green, t.blue, t.gray
@@ -206,14 +209,14 @@ class Tone
       @blue = clamp(args[2])
       @gray = args.length > 3 ? args[3].to_f.clamp(0.0, 255.0) : 0.0
     end
-    @__owner&.__mark
+    @__owner&.__mark unless o_red == @red && o_green == @green && o_blue == @blue && o_gray == @gray
     self
   end
 
-  def red=(v); @red = clamp(v); @__owner&.__mark; end
-  def green=(v); @green = clamp(v); @__owner&.__mark; end
-  def blue=(v); @blue = clamp(v); @__owner&.__mark; end
-  def gray=(v); @gray = v.to_f.clamp(0.0, 255.0); @__owner&.__mark; end
+  def red=(v); v = clamp(v); return if v == @red; @red = v; @__owner&.__mark; end
+  def green=(v); v = clamp(v); return if v == @green; @green = v; @__owner&.__mark; end
+  def blue=(v); v = clamp(v); return if v == @blue; @blue = v; @__owner&.__mark; end
+  def gray=(v); v = v.to_f.clamp(0.0, 255.0); return if v == @gray; @gray = v; @__owner&.__mark; end
 
   def ==(other)
     other.is_a?(Tone) && @red == other.red && @green == other.green && @blue == other.blue && @gray == other.gray
@@ -597,12 +600,12 @@ class Viewport
   end
 
   def rect=(r); @rect = r.dup; @rect.__owner = self; __mark; end
-  def visible=(v); @visible = v; __mark; end
-  def z=(v); @z = v.to_i; __mark; end
-  def ox=(v); @ox = v.to_i; __mark; end
-  def oy=(v); @oy = v.to_i; __mark; end
-  def color=(c); @color = c.dup; @color.__owner = self; __mark; end
-  def tone=(t); @tone = t.dup; @tone.__owner = self; __mark; end
+  def visible=(v); return if v == @visible; @visible = v; __mark; end
+  def z=(v); v = v.to_i; return if v == @z; @z = v; __mark; end
+  def ox=(v); v = v.to_i; return if v == @ox; @ox = v; __mark; end
+  def oy=(v); v = v.to_i; return if v == @oy; @oy = v; __mark; end
+  def color=(c); return if c == @color; @color = c.dup; @color.__owner = self; __mark; end
+  def tone=(t); return if t == @tone; @tone = t.dup; @tone.__owner = self; __mark; end
 
   def flash(color, duration)
     @flash_color = color ? color.dup : nil
@@ -688,23 +691,23 @@ class Sprite
   end
 
   def src_rect=(r); @src_rect.set(r.x, r.y, r.width, r.height); end
-  def viewport=(v); @viewport = v; __mark; end
-  def visible=(v); @visible = v; __mark; end
-  def x=(v); @x = v; __mark; end
-  def y=(v); @y = v; __mark; end
-  def z=(v); @z = v.to_i; __mark; end
-  def ox=(v); @ox = v; __mark; end
-  def oy=(v); @oy = v; __mark; end
-  def zoom_x=(v); @zoom_x = v.to_f; __mark; end
-  def zoom_y=(v); @zoom_y = v.to_f; __mark; end
-  def angle=(v); @angle = v; __mark; end
-  def mirror=(v); @mirror = v; __mark; end
-  def bush_depth=(v); @bush_depth = v.to_i; __mark; end
-  def bush_opacity=(v); @bush_opacity = v.to_i.clamp(0, 255); __mark; end
-  def opacity=(v); @opacity = v.to_i.clamp(0, 255); __mark; end
-  def blend_type=(v); @blend_type = v.to_i; __mark; end
-  def color=(c); @color = c.dup; @color.__owner = self; __mark; end
-  def tone=(t); @tone = t.dup; @tone.__owner = self; __mark; end
+  def viewport=(v); return if v == @viewport; @viewport = v; __mark; end
+  def visible=(v); return if v == @visible; @visible = v; __mark; end
+  def x=(v); return if v == @x; @x = v; __mark; end
+  def y=(v); return if v == @y; @y = v; __mark; end
+  def z=(v); v = v.to_i; return if v == @z; @z = v; __mark; end
+  def ox=(v); return if v == @ox; @ox = v; __mark; end
+  def oy=(v); return if v == @oy; @oy = v; __mark; end
+  def zoom_x=(v); v = v.to_f; return if v == @zoom_x; @zoom_x = v; __mark; end
+  def zoom_y=(v); v = v.to_f; return if v == @zoom_y; @zoom_y = v; __mark; end
+  def angle=(v); return if v == @angle; @angle = v; __mark; end
+  def mirror=(v); return if v == @mirror; @mirror = v; __mark; end
+  def bush_depth=(v); v = v.to_i; return if v == @bush_depth; @bush_depth = v; __mark; end
+  def bush_opacity=(v); v = v.to_i.clamp(0, 255); return if v == @bush_opacity; @bush_opacity = v; __mark; end
+  def opacity=(v); v = v.to_i.clamp(0, 255); return if v == @opacity; @opacity = v; __mark; end
+  def blend_type=(v); v = v.to_i; return if v == @blend_type; @blend_type = v; __mark; end
+  def color=(c); return if c == @color; @color = c.dup; @color.__owner = self; __mark; end
+  def tone=(t); return if t == @tone; @tone = t.dup; @tone.__owner = self; __mark; end
   def wave_amp=(v); @wave_amp = v; end
   def wave_length=(v); @wave_length = v; end
   def wave_speed=(v); @wave_speed = v; end
@@ -787,17 +790,17 @@ class Plane
   end
 
   def bitmap=(b); @bitmap = b; __mark; end
-  def viewport=(v); @viewport = v; __mark; end
-  def visible=(v); @visible = v; __mark; end
-  def z=(v); @z = v.to_i; __mark; end
-  def ox=(v); @ox = v; __mark; end
-  def oy=(v); @oy = v; __mark; end
-  def zoom_x=(v); @zoom_x = v.to_f; __mark; end
-  def zoom_y=(v); @zoom_y = v.to_f; __mark; end
-  def opacity=(v); @opacity = v.to_i.clamp(0, 255); __mark; end
-  def blend_type=(v); @blend_type = v.to_i; __mark; end
-  def color=(c); @color = c.dup; @color.__owner = self; __mark; end
-  def tone=(t); @tone = t.dup; @tone.__owner = self; __mark; end
+  def viewport=(v); return if v == @viewport; @viewport = v; __mark; end
+  def visible=(v); return if v == @visible; @visible = v; __mark; end
+  def z=(v); v = v.to_i; return if v == @z; @z = v; __mark; end
+  def ox=(v); return if v == @ox; @ox = v; __mark; end
+  def oy=(v); return if v == @oy; @oy = v; __mark; end
+  def zoom_x=(v); v = v.to_f; return if v == @zoom_x; @zoom_x = v; __mark; end
+  def zoom_y=(v); v = v.to_f; return if v == @zoom_y; @zoom_y = v; __mark; end
+  def opacity=(v); v = v.to_i.clamp(0, 255); return if v == @opacity; @opacity = v; __mark; end
+  def blend_type=(v); v = v.to_i; return if v == @blend_type; @blend_type = v; __mark; end
+  def color=(c); return if c == @color; @color = c.dup; @color.__owner = self; __mark; end
+  def tone=(t); return if t == @tone; @tone = t.dup; @tone.__owner = self; __mark; end
 
   def dispose
     return if @disposed
@@ -856,7 +859,7 @@ module Graphics
       RGSSRuntime.call(:progress) if pos && @__progress_pos && pos != @__progress_pos
       @__progress_pos = pos
       RTJAutoSave.tick(@__in_transition) if defined?(RTJAutoSave)
-      RTJGuide.tick if defined?(RTJGuide)
+      # (RTJGuide.tick fed the web "What to do" panel, which was removed)
     rescue StandardError => e
       puts "[progress] #{e.class}: #{e.message}" if $__debug
       nil

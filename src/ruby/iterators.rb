@@ -234,3 +234,40 @@ class Range
     end
   end
 end
+
+class Hash
+  def find(ifnone = nil)
+    return to_enum(:find, ifnone) unless block_given?
+    each { |pair| return pair if yield(pair) }
+    ifnone&.call
+  end
+  alias detect find
+end
+
+class Array
+  def each_with_object(memo)
+    return to_enum(:each_with_object, memo) unless block_given?
+    each { |x| yield x, memo }
+    memo
+  end
+end
+
+# Essentials checks that an image exists with `File.open(f) { |f| return f.read(1) }`. Returning
+# out of C's File.open block leaked ~24 KB each time, and the game looks up images constantly (the
+# menu frame alone was looked up for every window, every frame: about 85 MB a minute). Opening the
+# file in C but running the block from Ruby keeps the early return inside the Ruby VM.
+class File
+  class << self
+    alias rgss_c_open open
+
+    def open(*args, **kw)
+      f = rgss_c_open(*args, **kw)
+      return f unless block_given?
+      begin
+        yield f
+      ensure
+        f.close unless f.closed?
+      end
+    end
+  end
+end

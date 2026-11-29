@@ -21,12 +21,14 @@ module MessageConfig
   RTJ_SPEECH = "Graphics/Windowskins/rtj_speech"
   RTJ_MENU   = "Graphics/Windowskins/rtj_menu"
 
+  # Looked up once and remembered: every open window asks for its frame every frame, and
+  # searching the disk each time was slow (and leaked memory in the web version).
   def self.pbGetSpeechFrame
-    return pbResolveBitmap(RTJ_SPEECH) || pbDefaultSpeechFrame || ""
+    @rtj_speech_frame ||= pbResolveBitmap(RTJ_SPEECH) || pbDefaultSpeechFrame || ""
   end
 
   def self.pbGetSystemFrame
-    return pbResolveBitmap(RTJ_MENU) || pbDefaultSystemFrame || ""
+    @rtj_system_frame ||= pbResolveBitmap(RTJ_MENU) || pbDefaultSystemFrame || ""
   end
 end
 
