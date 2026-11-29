@@ -31,6 +31,7 @@ infos = Marshal.load(File.binread(File.join(data, "MapInfos.rxdata")))
 report = []
 changed_any = false
 new_ids = {}
+settings = []
 
 send["maps"].each do |m|
   label = m["name"] || m["id"]
@@ -125,6 +126,17 @@ send["maps"].each do |m|
     e.instance_variable_set(:@x, iv(e, :x).clamp(0, w - 1))
     e.instance_variable_set(:@y, iv(e, :y).clamp(0, h - 1))
   end
+  if (st = m["set"])
+    settings << [id, st]
+    unless st["bgm"].to_s.empty?
+      bgm = iv(map, :bgm) || RPG::AudioFile.allocate
+      bgm.instance_variable_set(:@name, st["bgm"].to_s)
+      bgm.instance_variable_set(:@volume, iv(bgm, :volume) || 100)
+      bgm.instance_variable_set(:@pitch, iv(bgm, :pitch) || 100)
+      map.instance_variable_set(:@bgm, bgm)
+      map.instance_variable_set(:@autoplay_bgm, true)
+    end
+  end
   File.binwrite(mapfile.(id), Marshal.dump(map))
   changed_any = true
 end
@@ -142,6 +154,46 @@ unless new_ids.empty?
     md[new_ids[m["id"]]] = e
   end
   File.binwrite(dat, Marshal.dump(md))
+end
+
+# map settings: list name, name shown on arrival, outdoors, weather (map_metadata.dat and PBS/map_metadata.txt)
+unless settings.empty?
+  dat = File.join(data, "map_metadata.dat")
+  md = Marshal.load(File.binread(dat))
+  pbs = File.join(game, "PBS/map_metadata.txt")
+  raw = File.binread(pbs).force_encoding("UTF-8")
+  nl = raw.include?("\r\n") ? "\r\n" : "\n"
+  settings.each do |id, st|
+    infos[id].instance_variable_set(:@name, st["name"].to_s) unless st["name"].to_s.empty?
+    e = md[id]
+    unless e
+      e = GameData::MapMetadata.allocate
+      md.values.first.instance_variables.each { |v| e.instance_variable_set(v, nil) }
+      e.instance_variable_set(:@id, id)
+      e.instance_variable_set(:@flags, [])
+      e.instance_variable_set(:@pbs_file_suffix, "")
+      md[id] = e
+    end
+    shown = st["shown"].to_s
+    weather = st["weather"] ? [st["weather"][0].to_sym, st["weather"][1].to_i] : nil
+    e.instance_variable_set(:@real_name, shown.empty? ? nil : shown)
+    e.instance_variable_set(:@outdoor_map, st["outdoor"] ? true : nil)
+    e.instance_variable_set(:@weather, weather)
+    key = format("%03d", id)
+    re = /^\[#{key}\][^\n]*\n(?:(?!\[|#-).*\n)*/
+    block = raw[re] || "[#{key}]   # #{st['name']}#{nl}"
+    body = block.lines.drop(1).reject { |l| l =~ /^(Name|Outdoor|Weather) = / }
+    head = ["[#{key}]   # #{st['name']}#{nl}"]
+    head << "Name = #{shown}#{nl}" unless shown.empty?
+    head << "Outdoor = true#{nl}" if st["outdoor"]
+    head << "Weather = #{weather[0]},#{weather[1]}#{nl}" if weather
+    nb = (head + body).join
+    raw = raw[re] ? raw.sub(re) { nb } : raw.rstrip + "#{nl}#-------------------------------#{nl}" + nb
+    report << "#{st['name']} (map #{id}) settings: shown \"#{shown}\", #{st['outdoor'] ? 'outdoors' : 'indoors'}, weather #{weather ? weather.join(' ') : 'none'}#{st['bgm'].to_s.empty? ? '' : ", music #{st['bgm']}"}"
+  end
+  File.binwrite(dat, Marshal.dump(md))
+  File.binwrite(pbs, raw)
+  File.binwrite(File.join(data, "MapInfos.rxdata"), Marshal.dump(infos))
 end
 
 if changed_any

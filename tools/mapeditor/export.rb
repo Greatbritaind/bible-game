@@ -32,6 +32,8 @@ def find_png(dir, name)
 end
 
 infos = Marshal.load(File.binread(File.join(data, "MapInfos.rxdata")))
+module GameData; class MapMetadata; end; end
+mdata = Marshal.load(File.binread(File.join(data, "map_metadata.dat")))
 tilesets = Marshal.load(File.binread(File.join(data, "Tilesets.rxdata")))
 maps = {}
 list = []
@@ -71,7 +73,15 @@ infos.keys.sort.each do |id|
   v = Digest::SHA1.hexdigest(raw)[0, 12]
   info = infos[id]
   maps[id] = { w: w, h: h, ts: tsid, v: v, d: Base64.strict_encode64(cells), ev: evs }
-  list << { id: id, name: iv(info, :name).to_s.force_encoding("UTF-8").scrub("?"), parent: iv(info, :parent_id), order: iv(info, :order), w: w, h: h, ts: tsid, v: v }
+  md = mdata[id]
+  bgm = iv(m, :bgm)
+  settings = {
+    shown: md ? iv(md, :real_name).to_s.force_encoding("UTF-8").scrub("?") : "",
+    outdoor: md ? !!iv(md, :outdoor_map) : false,
+    weather: md && iv(md, :weather) ? [iv(md, :weather)[0].to_s, iv(md, :weather)[1].to_i] : nil,
+    bgm: iv(m, :autoplay_bgm) && bgm ? iv(bgm, :name).to_s : "",
+  }
+  list << { id: id, name: iv(info, :name).to_s.force_encoding("UTF-8").scrub("?"), parent: iv(info, :parent_id), order: iv(info, :order), w: w, h: h, ts: tsid, v: v, set: settings }
 end
 
 ts_out = {}
@@ -119,6 +129,7 @@ if (last = changes.last) && last["before"]
 end
 sha = `git -C #{repo} rev-parse --short HEAD 2>/dev/null`.strip
 index = { version: "#{sha}-#{Time.now.utc.strftime('%Y%m%d%H%M')}", built: Time.now.utc.iso8601, maps: list, tilesets: ts_out, characters: char_out,
+          music: Dir.glob(File.join(gfx, "../Audio/BGM/*")).map { |f| File.basename(f, ".*") }.uniq.sort,
           applied: state["applied"] || [], changes: changes.map { |c| c.slice("at", "note", "maps") }, pcSaved: state["pcSaved"] }
 File.write(File.join(out, "data/index.json"), JSON.generate(index))
 File.write(File.join(out, "data/maps.json"), JSON.generate(maps))

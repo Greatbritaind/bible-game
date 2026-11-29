@@ -99,6 +99,12 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
 .field { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 13px; }
 .row2 { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
 .mob-only { display: none; }
+.help-list { display: flex; flex-direction: column; gap: 4px; }
+.help-sec { margin: 10px 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.help-item { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.help-item summary { cursor: pointer; padding: 7px 10px; font-weight: 700; }
+.help-item p { margin: 0; padding: 0 10px 9px; line-height: 1.45; }
+.check-row { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 13px; }
 .warn { background: color-mix(in srgb, var(--warn) 18%, transparent); border: 1px solid var(--warn); border-radius: 8px; padding: 6px 8px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
 .btnrow { display: flex; gap: 6px; flex-wrap: wrap; }
 .btnrow button { flex: 1; }
@@ -124,6 +130,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
   <header>
     <h1>Map Editor</h1>
     <span id="sync" class="sync">Loading maps…</span>
+    <button id="help-btn" type="button">❓ How do I…</button>
     <button id="notes-btn" type="button">📌 Notes <span id="notes-count"></span></button>
     <button id="hist-btn" type="button">🕘 History</button>
     <button id="send-btn" type="button">📤 Send to Claude <span class="count" id="send-count">0</span></button>
@@ -170,6 +177,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     </div>
     <span class="sep"></span>
     <div class="group">
+      <button id="settings-btn" type="button">⚙ Settings</button>
       <button id="resize-btn" type="button">↔ Resize</button>
       <button id="newmap-btn" type="button">➕ New map</button>
       <button id="revert-btn" type="button" title="Throw away my unsent changes on this map">Undo all here</button>
@@ -245,6 +253,74 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
   <label class="field">Name<input id="nm-name" type="text" maxlength="60" placeholder="Capernaum House 7"></label>
   <label class="field">Belongs under<select id="nm-parent"></select></label>
   <button id="nm-go" type="button" class="on">Make the map</button>
+</div></div>
+
+<div class="drawer" id="help-drawer" hidden><div class="drawer-card">
+  <h2><span>❓ How do I…</span><button type="button" data-close>Close</button></h2>
+  <input id="help-search" type="search" placeholder="Search: copy, door, weather…" aria-label="Search help">
+  <div id="help-list" class="help-list">
+    <h3 class="help-sec">Getting around</h3>
+    <details class="help-item"><summary>Open a map</summary><p>Click its name in the list on the left. Your game&#x27;s maps are under Road to Jerusalem. Use “Find a map…” to search.</p></details>
+    <details class="help-item"><summary>Zoom in and out</summary><p>Use − and + in the toolbar, or hold Ctrl (⌘ on a Mac) and scroll.</p></details>
+    <details class="help-item"><summary>Move around a big map</summary><p>Scroll, or hold the Space bar and drag the map. Dragging with the middle mouse button works too.</p></details>
+    <details class="help-item"><summary>Follow a door to the next map</summary><p>Click 🧍 People, click the door, then press “Go to …”. Hovering a door also shows where it goes in the bar at the bottom.</p></details>
+    <details class="help-item"><summary>Find a tile&#x27;s number</summary><p>Hover over it. The bar at the bottom shows the map, the tile (x, y) and who stands there.</p></details>
+    <h3 class="help-sec">Painting</h3>
+    <details class="help-item"><summary>Pick a tile</summary><p>Click it in Tiles on the right. Drag across several tiles to pick a block. The top row holds the moving tiles (water, flowers…); they join up with their neighbors on their own.</p></details>
+    <details class="help-item"><summary>Choose a layer</summary><p>1 is the ground, 2 sits on top of it, 3 is on top of everything (roofs, treetops). Keys 1, 2, 3.</p></details>
+    <details class="help-item"><summary>Paint</summary><p>✏️ Pencil (key B): click or drag on the map.</p></details>
+    <details class="help-item"><summary>Fill a box</summary><p>▭ Rectangle (key R): drag a box on the map.</p></details>
+    <details class="help-item"><summary>Fill an area</summary><p>🪣 Fill (key F): click inside an area of the same tile to change all of it.</p></details>
+    <details class="help-item"><summary>Erase</summary><p>🧽 Eraser (key E): clears the tile on the layer you&#x27;re on.</p></details>
+    <details class="help-item"><summary>Copy a tile from the map</summary><p>💧 Eyedropper (key I): click a tile on the map to pick it.</p></details>
+    <details class="help-item"><summary>Undo or redo</summary><p>↶ and ↷, or Ctrl+Z and Ctrl+Y (⌘ on a Mac).</p></details>
+    <details class="help-item"><summary>Undo everything on this map</summary><p>“Undo all here” (tap twice) throws away all your unsent changes on the map.</p></details>
+    <h3 class="help-sec">Copying and brushes</h3>
+    <details class="help-item"><summary>Copy an area (a house, a fence)</summary><p>⬚ Select (key S): drag over the area, press Copy (Ctrl+C), then Paste (Ctrl+V) and click where it goes. It copies all 3 layers. Pick a tile to stop stamping.</p></details>
+    <details class="help-item"><summary>Save a brush to reuse</summary><p>Pick tiles or copy an area, type a name under ★ Brushes, and press ★ Save. Click its name later to use it. Brushes follow you to any computer.</p></details>
+    <details class="help-item"><summary>Copy between maps</summary><p>Copied areas work on any map that uses the same tiles (outside maps with outside maps, houses with houses).</p></details>
+    <h3 class="help-sec">People and doors</h3>
+    <details class="help-item"><summary>Move someone</summary><p>Click 🧍 People (key 4) and drag them. What they say stays the same.</p></details>
+    <details class="help-item"><summary>See what someone says</summary><p>In 🧍 People, click them. Their lines show on the right.</p></details>
+    <details class="help-item"><summary>Put someone back</summary><p>Click them and press “Put back where it was”.</p></details>
+    <details class="help-item"><summary>Copy someone to another map</summary><p>Click them, press 📋 Copy, open the other map, press Paste and click a tile. Copied doors lead to the same place, and copied trainers fight the same battle.</p></details>
+    <details class="help-item"><summary>Remove someone</summary><p>Click them, press 🗑 Remove and tap again. Bring them back from the People panel until you send.</p></details>
+    <details class="help-item"><summary>Change what someone says, or add someone new</summary><p>Add a 📌 note there. Claude writes the lines and builds the event.</p></details>
+    <details class="help-item"><summary>What the orange dot means</summary><p>Text check: one of their lines names Jesus or looks too long for two short lines. Click them to see which.</p></details>
+    <h3 class="help-sec">Maps</h3>
+    <details class="help-item"><summary>Make a new map</summary><p>➕ New map: pick a map to copy (like a house inside), name it and choose where it belongs. Claude adds the door.</p></details>
+    <details class="help-item"><summary>Make a map bigger or smaller</summary><p>↔ Resize. It grows or shrinks on the right and bottom edges.</p></details>
+    <details class="help-item"><summary>Change the name, weather or music</summary><p>⚙ Settings: the name in the list, the name shown when you arrive, indoors or outdoors, weather and music.</p></details>
+    <details class="help-item"><summary>See where you can walk</summary><p>🚶 in Show (key W). Red can&#x27;t be walked on; orange lines block one side.</p></details>
+    <details class="help-item"><summary>Compare before and after</summary><p>⇆ Before/After, then slide. Left is before your edits, right is after. From History you can see Claude&#x27;s changes the same way.</p></details>
+    <details class="help-item"><summary>Fade the other layers</summary><p>◐ in Show fades the layers above the one you&#x27;re painting.</p></details>
+    <h3 class="help-sec">Claude and the game</h3>
+    <details class="help-item"><summary>Send my changes</summary><p>📤 Send to Claude, add a message if you like, press Send. Then tell Claude in the chat.</p></details>
+    <details class="help-item"><summary>Check on a send</summary><p>🕘 History shows each send: sent → Claude has it → built → in the game.</p></details>
+    <details class="help-item"><summary>Leave a note</summary><p>📌 Note (key N), click the map, write it, save. Claude&#x27;s notes to you are blue; reply or mark them ✔ Done.</p></details>
+    <details class="help-item"><summary>Test a spot in the game</summary><p>▶ Play (or right-click a tile) → Play here. Load your save and you&#x27;ll be standing there. Unsent changes aren&#x27;t in the game yet.</p></details>
+    <details class="help-item"><summary>The yellow banner</summary><p>That map changed after you started editing it (on your PC or by Claude). Keep your edits or drop them; Claude merges tile by tile either way.</p></details>
+    <details class="help-item"><summary>Edit on the Mac and the PC</summary><p>Fine, but edit any one map in only one place between Claude&#x27;s “save”s. Unsent edits stay on the computer you made them on.</p></details>
+  </div>
+  <p class="hint" id="help-none" hidden>Nothing matches. Try another word, or leave Claude a 📌 note.</p>
+</div></div>
+
+<div class="drawer" id="settings-drawer" hidden><div class="drawer-card">
+  <h2><span>⚙ Map settings</span><button type="button" data-close>Close</button></h2>
+  <label class="field">Name in the map list<input id="st-name" type="text" maxlength="60"></label>
+  <label class="field">Name shown when you arrive<input id="st-shown" type="text" maxlength="40" placeholder="Capernaum"></label>
+  <label class="check-row"><input id="st-outdoor" type="checkbox"> Outdoors (day and night, and weather)</label>
+  <div class="row2">
+    <label class="field">Weather<select id="st-weather">
+      <option value="">None</option><option value="Rain">Rain</option><option value="HeavyRain">Heavy rain</option><option value="Snow">Snow</option>
+      <option value="Blizzard">Blizzard</option><option value="Sandstorm">Sandstorm</option><option value="Sun">Bright sun</option><option value="Fog">Fog</option>
+    </select></label>
+    <label class="field">How often (%)<input id="st-chance" type="number" min="1" max="100"></label>
+  </div>
+  <p class="hint">Weather only shows on outdoor maps. No storms: they flash the screen.</p>
+  <label class="field">Music<select id="st-bgm"></select></label>
+  <button id="st-go" type="button" class="on">Save settings</button>
+  <p class="hint">Settings go to Claude with your next send.</p>
 </div></div>
 
 <div class="toast" id="toast" role="status"></div>
@@ -361,6 +437,7 @@ async function connectDb() {
 
 // ---------------------------------------------------------------- map list
 function mapName(id) {
+  if (drafts[id]?.set?.name) return drafts[id].set.name;
   const m = INDEX.maps.find((x) => String(x.id) === String(id));
   if (m) return m.name;
   return drafts[id]?.isNew?.name ?? `Map ${id}`;
@@ -371,7 +448,7 @@ function buildTree() {
   const q = $("map-search").value.trim().toLowerCase();
   // the game's maps live under INTRO (79); Essentials' sample maps get folded into one group
   const GAME_ROOT = "79";
-  const all = [...INDEX.maps.map((m) => ({ id: String(m.id), name: String(m.id) === GAME_ROOT ? "Road to Jerusalem" : m.name, parent: String(m.parent) === "0" && String(m.id) !== GAME_ROOT ? "samples" : String(m.parent), order: String(m.id) === GAME_ROOT ? -1 : m.order }))];
+  const all = [...INDEX.maps.map((m) => ({ id: String(m.id), name: String(m.id) === GAME_ROOT ? "Road to Jerusalem" : (drafts[m.id]?.set?.name || m.name), parent: String(m.parent) === "0" && String(m.id) !== GAME_ROOT ? "samples" : String(m.parent), order: String(m.id) === GAME_ROOT ? -1 : m.order }))];
   all.push({ id: "samples", name: "Essentials sample maps (not in the game)", parent: "0", order: 1e9, virtual: true });
   for (const [id, d] of Object.entries(drafts)) if (d.isNew) all.push({ id, name: d.isNew.name, parent: String(d.isNew.parent), order: 1e9, isNew: true });
   const kids = new Map();
@@ -890,7 +967,7 @@ function recordDraft(o, reverse) {
   if (draftEmpty(d)) delete drafts[cur.id];
   saveDrafts();
 }
-const draftEmpty = (d) => !d.full && !d.isNew && !Object.keys(d.cells || {}).length && !Object.keys(d.ev || {}).length && !Object.keys(d.add || {}).length && !Object.keys(d.del || {}).length;
+const draftEmpty = (d) => !d.full && !d.isNew && !d.set && !Object.keys(d.cells || {}).length && !Object.keys(d.ev || {}).length && !Object.keys(d.add || {}).length && !Object.keys(d.del || {}).length;
 function draftFor(id) { return drafts[id] ?? (drafts[id] = { v: cur.v, cells: {}, ev: {} }); }
 function saveDrafts() {
   if (!store.set("me.drafts", drafts)) toast("Couldn't save your edits on this computer. Send them soon.");
@@ -1273,6 +1350,54 @@ $("revert-btn").onclick = () => {
   if (wasNew) openMap(String(INDEX.maps[0].id)); else openMap(cur.id);
 };
 
+// ---------------------------------------------------------------- map settings (name, shown name, outdoors, weather, music)
+function settingsOf(id) {
+  const d = drafts[id];
+  if (d?.set) return d.set;
+  const m = INDEX.maps.find((x) => String(x.id) === String(id));
+  if (m) return { name: m.name, ...(m.set || {}) };
+  if (d?.isNew) { const src = INDEX.maps.find((x) => String(x.id) === String(d.isNew.copyOf)); return { ...(src?.set || {}), name: d.isNew.name, shown: src?.set?.shown || "" }; }
+  return { name: "", shown: "", outdoor: false, weather: null, bgm: "" };
+}
+$("settings-btn").onclick = () => {
+  const st = settingsOf(cur.id);
+  $("st-name").value = st.name || "";
+  $("st-shown").value = st.shown || "";
+  $("st-outdoor").checked = !!st.outdoor;
+  $("st-weather").value = st.weather ? st.weather[0] : "";
+  $("st-chance").value = st.weather ? st.weather[1] : 10;
+  $("st-bgm").replaceChildren(new Option("(no music change)", ""), ...(INDEX.music || []).map((b) => new Option(b, b)));
+  $("st-bgm").value = st.bgm || "";
+  openDrawer("settings-drawer");
+};
+$("st-go").onclick = () => {
+  const w = $("st-weather").value;
+  const set = {
+    name: $("st-name").value.trim() || mapName(cur.id),
+    shown: $("st-shown").value.trim(),
+    outdoor: $("st-outdoor").checked,
+    weather: w ? [w, Math.max(1, Math.min(100, +$("st-chance").value | 0 || 10))] : null,
+    bgm: $("st-bgm").value,
+  };
+  const d = draftFor(cur.id);
+  const orig = INDEX.maps.find((x) => String(x.id) === cur.id);
+  const same = orig && JSON.stringify({ name: orig.name, ...(orig.set || {}) }) === JSON.stringify(set);
+  if (same) delete d.set; else d.set = set;
+  if (d.isNew) d.isNew.name = set.name;
+  if (draftEmpty(d)) delete drafts[cur.id];
+  saveDrafts(); closeDrawers();
+  $("status").textContent = `${mapName(cur.id)} · ${cur.w}×${cur.h}`;
+  toast(same ? "Settings are back to how they were." : "Settings saved. They go to Claude with your next send.");
+};
+$("help-btn").onclick = () => { openDrawer("help-drawer"); $("help-search").focus(); };
+$("help-search").addEventListener("input", () => {
+  const q = $("help-search").value.trim().toLowerCase();
+  let any = false;
+  document.querySelectorAll(".help-item").forEach((d) => { const hit = !q || d.textContent.toLowerCase().includes(q); d.hidden = !hit; if (hit) any = true; if (q && hit) d.open = true; });
+  document.querySelectorAll(".help-sec").forEach((h) => { let n = h.nextElementSibling, vis = false; while (n && n.classList.contains("help-item")) { if (!n.hidden) vis = true; n = n.nextElementSibling; } h.hidden = !vis; });
+  $("help-none").hidden = any;
+});
+
 // ---------------------------------------------------------------- sending to Claude
 function updateSendCount() {
   const n = Object.keys(drafts).length;
@@ -1289,6 +1414,7 @@ function describeDraft(id, d) {
   const add = Object.keys(d.add || {}).length, del = Object.keys(d.del || {}).length;
   if (add) bits.push(`${add} ${add === 1 ? "copy" : "copies"} added`);
   if (del) bits.push(`${del} removed`);
+  if (d.set) bits.push("settings changed");
   return bits.join(" · ") || "changes";
 }
 $("send-btn").onclick = () => {
@@ -1308,6 +1434,7 @@ $("send-go").onclick = async () => {
     if (d.isNew) out.isNew = d.isNew;
     if (d.add) out.add = Object.entries(d.add).map(([tmp, a]) => ({ tmp, from: a.from, x: a.x, y: a.y, name: a.ev.name, ev: { c: a.ev.c, dir: a.ev.dir, pat: a.ev.pat, tile: a.ev.tile } }));
     if (d.del) out.del = Object.keys(d.del).map(Number);
+    if (d.set) out.set = d.set;
     return out;
   });
   const body = { created: Date.now(), status: "sent", message: $("send-msg").value.trim(), maps, summary: ids.map((id) => `${mapName(id)}: ${describeDraft(id, drafts[id])}`).join("\n") };
