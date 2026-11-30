@@ -59,14 +59,61 @@ module LeviToll
   end
 end
 
-# The tiles across the south road: charge travelers heading out of town (walking south).
+# The booth stands in the middle of Capernaum's south road. The four gap tiles beside it (two on each
+# side) call this. Leaving (walking south) or coming in (walking north), the player is walked to the
+# booth window, Levi charges the toll, then the player is sent on: south out of town, or back up
+# through the same gap into town. Never blocked for good.
+module LeviToll
+  BOOTH_X = 28      # the booth window (Levi) is at (28,35); the player stands below it at (28,36)
+  FRONT_Y = 36
+
+  def self.wait_walk
+    loop do
+      Graphics.update
+      Input.update
+      pbUpdateSceneMap
+      break unless $game_player.moving?
+    end
+  end
+
+  def self.walk(dir, n = 1)
+    n.times do
+      $game_player.through = true
+      case dir
+      when 2 then $game_player.move_down
+      when 4 then $game_player.move_left
+      when 6 then $game_player.move_right
+      when 8 then $game_player.move_up
+      end
+      wait_walk
+      $game_player.through = false
+    end
+  end
+
+  def self.busy? = (@busy_until || 0) > Graphics.frame_count
+end
+
 def pbLeviToll
   return if $game_switches[LeviToll::S_CALLED]
-  return unless $game_player.direction == 2
+  return if LeviToll.busy?
   return unless LeviToll.carrying_goods?
+  leaving = $game_player.direction == 2
+  gap_x = $game_player.x
+  LeviToll.instance_variable_set(:@busy_until, Graphics.frame_count + 100_000)
+  # down off the gap, then along the road to the window
+  LeviToll.walk(2)
+  dx = LeviToll::BOOTH_X - gap_x
+  LeviToll.walk(dx > 0 ? 6 : 4, dx.abs)
+  $game_player.turn_up
   LeviToll.say_toll
   LeviToll.charge
-  # The player keeps walking: never blocked.
+  if leaving
+    LeviToll.walk(2)                       # on your way south
+  else
+    LeviToll.walk(dx > 0 ? 4 : 6, dx.abs)  # back to the gap you came through...
+    LeviToll.walk(8, 2)                    # ...and up into town
+  end
+  LeviToll.instance_variable_set(:@busy_until, Graphics.frame_count + 20)
 end
 
 # Talking to Levi at the booth: the same lines, nothing charged.

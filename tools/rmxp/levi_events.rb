@@ -50,19 +50,20 @@ clear = ->(map) { iv(map, :events).delete_if { |_, e| iv(e, :name).to_s.end_with
 # ---------------------------------------------------------------- Capernaum
 clear.(cap)
 blank = -> { make_page.(switch: S_CALLED, through: true) }
-# the toll: invisible tiles across the south road (x 26-30, y 36); charges people walking south with goods
-(26..30).each do |x|
-  add_event.(cap, "Toll tile", x, 36, [make_page.(trigger: 1, through: true, list: script.("pbLeviToll")), blank.()])
+# the toll: the booth stands in the middle of the south road; the two gaps on each side (y 35) pull
+# travelers with goods to the window, either way
+[25, 26, 30, 31].each do |x|
+  add_event.(cap, "Toll tile", x, 35, [make_page.(trigger: 1, through: true, list: script.("pbLeviToll")), blank.()])
 end
 # Levi in the booth window (the booth art shows him; this is who you talk to). Drag onto the booth window tile.
-BX, BY = 25, 33
+BX, BY = 28, 35          # the booth window (Matthew's tile 4503); the top tile is just above
 add_event.(cap, "Levi (booth window)", BX, BY, [make_page.(list: script.("pbLeviTalk")), blank.()])
 # the empty booth: covers the booth tiles once Levi has gone (tiles 4494 top / 4502 window, coins + open ledger)
 add_event.(cap, "Empty booth (top)", BX, BY - 1, [make_page.(through: true), make_page.(tile: 4494, switch: S_CALLED, through: true)])
 add_event.(cap, "Empty booth", BX, BY, [make_page.(through: true), make_page.(tile: 4502, switch: S_CALLED, list: script.("pbLeviLedger"))])
-add_event.(cap, "Fisherman (Levi)", BX + 6, BY, [make_page.(through: true),
+add_event.(cap, "Fisherman (Levi)", 31, 37, [make_page.(through: true),
   make_page.(gfx: "aFisherman2", switch: S_CALLED, list: say.("\\bFisherman: You missed it! The teacher walked by\nand said, \"Follow me.\"", "\\bAnd Levi just got up and went.\nLeft the money right there!"))])
-add_event.(cap, "Servant (Levi)", BX + 7, BY - 1, [make_page.(through: true),
+add_event.(cap, "Servant (Levi)", 25, 37, [make_page.(through: true),
   make_page.(gfx: "Man 6", switch: S_CALLED, list: script.("pbLeviServant"))])
 add_event.(cap, "Woman (Levi talk)", 14, 30, [
   make_page.(gfx: "aWoman 1", list: say.("\\rWoman: Levi charges whatever he wants.\nHerod backs him up.")),
