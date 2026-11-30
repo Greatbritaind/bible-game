@@ -224,9 +224,8 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
       <div class="side-head"><h2 id="right-title">Tiles</h2><span id="pal-ts" class="hint"></span></div>
       <div class="ts-modes" role="group" aria-label="What clicking a tile does">
         <button type="button" data-tsmode="paint" class="on" title="Pick tiles to paint">🖌 Paint</button>
-        <button type="button" data-tsmode="prio" title="Set which tiles draw over people">⬆ On top</button>
-        <button type="button" data-tsmode="pass" title="Set which tiles you can walk on">🚶 Walk</button>
-        <button type="button" data-tsmode="counter" title="Set counters you can talk across">💬 Counter</button>
+        <button type="button" data-tsmode="prio" title="Set tile priority (what draws over people)">⬆ Priority</button>
+        <button type="button" data-tsmode="pass" title="Set which tiles block walking">🚧 Collision</button>
       </div>
       <p class="ts-legend" id="ts-legend" hidden></p>
       <div class="palette-wrap"><canvas id="palette" width="256" height="32"></canvas></div>
@@ -328,9 +327,8 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <details class="help-item"><summary>Rename someone (or a door)</summary><p>Click them in 🧍 People and type in the name box at the top, then press Enter. The name is only for you and Claude; players don&#x27;t see it.</p></details>
     <details class="help-item"><summary>Make someone a pot, rock or sign</summary><p>Click them, press 🎭 Change how they look, then 🧱 Tiles from this map and click a tile.</p></details>
     <details class="help-item"><summary>Hear a song before picking it</summary><p>⚙ Map Settings → pick a song under Music → ▶ Preview. It plays the first half minute.</p></details>
-    <details class="help-item"><summary>Make a tile draw over people (counter top, roof)</summary><p>Above the tiles, press ⬆ On top, then click the tiles. ⬆ tiles cover people standing under them. For a counter: ⬆ on the top part, not on the front, so the player can stand in front of it. This changes every map that uses those tiles.</p></details>
-    <details class="help-item"><summary>Make a tile walkable or blocked</summary><p>Above the tiles, press 🚶 Walk, then click tiles to switch between ○ (walk) and ✕ (blocked). Press 🖌 Paint to go back to painting.</p></details>
-    <details class="help-item"><summary>Talk to someone across a counter</summary><p>Press 💬 Counter above the tiles and click the counter tiles. The player can then talk to the person behind it.</p></details>
+    <details class="help-item"><summary>Tile priority (draw over people: counter top, roof)</summary><p>Above the tiles, press ⬆ Priority, then click a tile: each click goes 1, 2 … 5, then back to none. Drag to give other tiles the same number. 1 and up cover people standing under them. For a counter: priority on the top part, not the front. This changes every map that uses those tiles. Press 🖌 Paint to go back to painting.</p></details>
+    <details class="help-item"><summary>Collision (make a tile walkable or blocked)</summary><p>Above the tiles, press 🚧 Collision, then click tiles to switch between ○ (walk) and ✕ (blocked). Press 🖌 Paint to go back to painting.</p></details>
     <details class="help-item"><summary>Put someone back</summary><p>Click them and press “Put back where it was”.</p></details>
     <details class="help-item"><summary>Copy someone to another map</summary><p>Click them, press 📋 Copy, open the other map, press Paste and click a tile. Copied doors lead to the same place, and copied trainers fight the same battle.</p></details>
     <details class="help-item"><summary>Remove someone</summary><p>Click them, press 🗑 Remove and tap again. Bring them back from the People panel until you send.</p></details>
@@ -890,7 +888,7 @@ function drawTileMarks(t, img) {
     const id = palId(x, y);
     const px = x * T, py = y * T;
     let mark = null, col = null;
-    if (tsMode === "prio") { const p = t.prio[id] || 0; if (p > 0) { mark = p > 1 ? "⬆" + p : "⬆"; col = "#5aa2ff"; } }
+    if (tsMode === "prio") { const p = t.prio[id] || 0; if (p > 0) { mark = String(p); col = "#5aa2ff"; } }
     else if (tsMode === "pass") { const b = (t.pass[id] || 0) & 0x0f; if (b === 0x0f) { mark = "✕"; col = "#e04040"; } else if (b) { mark = "◐"; col = "#f0a040"; } else { mark = "○"; col = "#3fae5a"; } }
     else if (tsMode === "counter") { if ((t.pass[id] || 0) & 0x80) { mark = "💬"; col = "#f2c230"; } }
     const changed = tsDrafts[cur.ts]?.[tsMode === "prio" ? "prio" : "pass"]?.[id];
@@ -902,9 +900,8 @@ function drawTileMarks(t, img) {
   }
 }
 const TS_LEGEND = {
-  prio: "Click tiles to switch ⬆ on or off. ⬆ tiles draw over people (like the top of a counter or a roof). Every map with these tiles changes.",
+  prio: "Click a tile to raise its priority: 1, 2 … 5, then back to none. 1 and up draw over people (like a counter top or a roof). Every map with these tiles changes.",
   pass: "Click tiles to switch between ○ walk on it and ✕ blocked. ◐ means blocked on some sides only (clicking makes it fully open or fully blocked).",
-  counter: "Click tiles to switch 💬 on or off. 💬 counters let the player talk to someone standing on the other side.",
 };
 function setTsMode(m) {
   tsMode = m;
@@ -928,7 +925,7 @@ function setTileProp(id, kind, value) {
 }
 function tileToggleValue(id) {
   const t = TS[cur.ts];
-  if (tsMode === "prio") return (t.prio[id] || 0) > 0 ? 0 : 1;
+  if (tsMode === "prio") return ((t.prio[id] || 0) + 1) % 6;
   const p = t.pass[id] || 0;
   if (tsMode === "pass") return (p & 0x0f) === 0x0f ? p & ~0x0f : p | 0x0f;
   return p ^ 0x80;
@@ -1792,8 +1789,8 @@ function describeDraft(id, d) {
 function describeTs(tsid) {
   const td = tsDrafts[tsid]; const bits = [];
   const p = Object.keys(td.prio || {}).length, w = Object.keys(td.pass || {}).length;
-  if (p) bits.push(`${p} ${p === 1 ? "tile" : "tiles"} on top or not`);
-  if (w) bits.push(`${w} ${w === 1 ? "tile" : "tiles"} walk or counter`);
+  if (p) bits.push(`${p} ${p === 1 ? "tile" : "tiles"} priority`);
+  if (w) bits.push(`${w} ${w === 1 ? "tile" : "tiles"} collision`);
   return bits.join(" · ");
 }
 $("send-btn").onclick = () => {
