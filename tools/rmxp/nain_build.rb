@@ -123,8 +123,9 @@ old_man = make_event(old_m, "Old man", 9, 7, [
        [scr("pbMoveRoute(get_self, [PBMoveRoute::UP, PBMoveRoute::UP, PBMoveRoute::LEFT, PBMoveRoute::TURN_LEFT])"), move_wait, ss_on],
        char: SPRITE[:old], dir: :up, trig: 3),
   page(boxes("b", "Old man", "Come, sit by the fire.", "Warm your hands."), char: SPRITE[:old], dir: :left, ss: "A"),
+  page(boxes("b", "Old man", "Go on! Go and see what's happening!"), char: SPRITE[:old], dir: :down, sw: SW_MIRACLE),
   page(boxes("b", "Old man", "\"No prophets anymore,\" I said.", "What a foolish old man I am.", "A great prophet has come to us!"),
-       char: SPRITE[:old], dir: :down, sw: SW_MIRACLE),
+       char: SPRITE[:old], dir: :down, sw: SW_ARRIVED),
 ])
 OLD_ID = iv(old_man, :id)
 # The seat by the fire: stepping next to the oven sits you down, and he starts talking.
@@ -133,14 +134,17 @@ story = [cmd(111, 0, [12, "$game_self_switches[[#{OLD_HOUSE}, #{OLD_ID}, \"A\"]]
   [scr(sit, 1), cmd(210, 1, []),
    scr("e = $game_map.events[#{OLD_ID}]; e.moveto(8, 5); e.turn_left", 1), cmd(106, 1, [20])] +
   ["You sit down by the warm fire."].map { |l| say(l, 1) } +
-  boxes("b", "Old man", "I'm too old to walk with them now.").map { |c| set(c, indent: 1) } +
+  boxes("b", "Old man", "That crowd out there is a funeral.", "The widow's only son died this morning.").map { |c| set(c, indent: 1) } +
+  boxes("b", "Old man", "Her husband died last year.", "Now her boy is gone too.").map { |c| set(c, indent: 1) } +
+  boxes("b", "Old man", "They're carrying him out to the tombs.", "The flutes and mourners walk with her.").map { |c| set(c, indent: 1) } +
+  boxes("b", "Old man", "The whole town goes, so she isn't alone.", "I'm too old to walk with them now.").map { |c| set(c, indent: 1) } +
   boxes("b", "Old man", "Long ago, a mother at Shunem lost her son.", "That's just over that hill.").map { |c| set(c, indent: 1) } +
   boxes("b", "Old man", "The prophet Elisha prayed,", "and God gave the boy his life back.").map { |c| set(c, indent: 1) } +
   boxes("b", "Old man", "But there are no prophets like that anymore.", "Not for a long, long time.").map { |c| set(c, indent: 1) } +
   [cmd(106, 1, [30]), scr("pbSEPlay(\"Exclaim\")", 1), scr("$game_screen.start_shake(4, 6, 30)", 1), cmd(106, 1, [20]),
    scr("pbMoveRoute($game_map.events[#{OLD_ID}], [PBMoveRoute::TURN_DOWN])", 1), cmd(106, 1, [10])] +
   boxes("b", "Old man", "What's all that shouting?", "Go! Go and see what's happening!").map { |c| set(c, indent: 1) } +
-  [sw_on(SW_MIRACLE, 1), set(transfer(NAIN, 9, 31, 4), indent: 1), cmd(0, 1, []), cmd(412, 0, [])]
+  [sw_on(SW_MIRACLE, 1), cmd(0, 1, []), cmd(412, 0, [])]
 [5, 6, 7].each { |x| make_event(old_m, "Fire seat", x, 5, [page(story, trig: 1), hidden(sw: SW_MIRACLE)]) }
 
 # --- the widow's house
@@ -317,21 +321,27 @@ make_event(m, "Gate: mother", 2, 24, p2(page(narr("She won't let go of her son."
  ["Gate: crowd", 1, 23, "Trainer_SHEPHERD", :right], ["Gate: crowd", 2, 25, "NPC Tirzah", :up]].each do |nm, x, y, s, d|
   make_event(m, nm, x, y, p2(page(narr("Everyone is talking at once."), char: s, dir: d)))
 end
-make_event(m, "Gate scene", 29, 38, [
-  hidden,
-  page([wait(10), scr("pbMoveRoute($game_player, [PBMoveRoute::LEFT] * 4 + [PBMoveRoute::UP] * 4 + [PBMoveRoute::TURN_LEFT])"), move_wait,
-        scr("pbExclaim($game_player)"), wait(16),
-        scr("$game_map.events.each_value { |e| e.turn_toward_player if e.name.start_with?(\"Gate:\") }"), wait(8)] +
-       boxes("b", "Man", "He was dead! We were carrying\nhim out to bury him!") +
-       boxes("r", "Woman", "The teacher told her, \"Don't cry.\"", "Then he touched the stretcher,\nand we all stopped.") +
-       boxes("b", "Old man", "He said, \"Young man, get up!\"\nAnd he did!") +
-       boxes("r", "Woman", "A great prophet has come to us!") +
-       boxes("b", "Man", "God has come to help his people!") +
-       [wait(10), scr("pbFadeOutIn { $game_switches[#{SW_ARRIVED}] = true; $game_map.refresh }"),
-        scr("pbQuestBanner(\"Quest complete!\", \"The Quiet Town\") if defined?(pbQuestBanner)")],
-       trig: 3, sw: SW_MIRACLE),
-  hidden(sw: SW_ARRIVED),
-])
+# The gate scene starts when you walk toward the gate (anywhere along column 6). The screen goes black,
+# the crowd changes places while it's dark, then it comes back.
+gate_scene = [wait(4), scr("pbExclaim($game_player)"), wait(16),
+              scr("$game_map.events.each_value { |e| e.turn_toward_player if e.name.start_with?(\"Gate:\") }"), wait(8)] +
+  boxes("b", "Man", "He was dead! We were carrying\nhim out to bury him!") +
+  boxes("r", "Woman", "The teacher told her, \"Don't cry.\"", "Then he touched the stretcher,\nand we all stopped.") +
+  boxes("b", "Old man", "He said, \"Young man, get up!\"\nAnd he did!") +
+  boxes("r", "Woman", "A great prophet has come to us!") +
+  boxes("b", "Man", "God has come to help his people!") +
+  [wait(10), scr("$game_screen.start_tone_change(Tone.new(-255, -255, -255, 0), 20)"), wait(24),
+   sw_on(SW_ARRIVED), scr("$game_map.refresh"), wait(30),
+   scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 20)"), wait(22),
+   scr("pbQuestBanner(\"Quest complete!\", \"The Quiet Town\") if defined?(pbQuestBanner)")]
+pass_tbl = Marshal.load(File.binread(File.join(D, "Tilesets.rxdata")))[iv(m, :tileset_id)]
+tp = iv(iv(pass_tbl, :passages), :d)[20..].unpack("s<*"); tr = iv(iv(pass_tbl, :priorities), :d)[20..].unpack("s<*")
+md_ = iv(iv(m, :data), :d)[20..].unpack("s<*"); mw, mh = iv(m, :width), iv(m, :height)
+open_tile = ->(x, y) { (0..2).reverse_each { |z| v = md_[z * mw * mh + y * mw + x]; next if v == 0; return false if tp[v] & 0x0f == 0x0f; return true if tr[v] == 0 }; true }
+(10...mh).each do |y|
+  next unless open_tile.(6, y)
+  make_event(m, "Gate scene", 6, y, [hidden, page(gate_scene, trig: 1, sw: SW_MIRACLE), hidden(sw: SW_ARRIVED)])
+end
 
 # ---- phase 3: after
 make_event(m, "Messenger 1", 4, 22, p3(page(boxes("b", "Messenger", "John the Baptist sent us. He's in prison.", "He wants to ask the teacher, \"Are you the one?\""),
