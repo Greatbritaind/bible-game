@@ -85,8 +85,11 @@ module RTJQuests
     ] },
     { id: :NAIN, title: "The Quiet Town", type: :main, built: true, giver: "", where: "Nain",
       verse: ["\"Young man, I say", "to you, get up!\"", "Luke 7:14"], steps: [
-      { text: "Take Route 4 east to Nain. The road is through Eli's house.", short: "Take Route 4 to Nain", done: -> { visited?(NAIN) } },
-      { text: "Walk through Nain and see what is happening.", short: "See what's happening", done: -> { $game_switches[71] } },
+      { text: "Take Route 4 east to Nain.", short: "Take Route 4 to Nain", done: -> { visited?(NAIN) } },
+      { text: "Walk through Nain and find out what is happening.", short: "See what's happening", done: -> { var(38) >= 1 } },
+      { text: "Clear the stones out of the widow's tomb, up the stairs by the well.", short: "Get the tomb ready", done: -> { var(38) >= 2 } },
+      { text: "Tell the old man the tomb is ready.", short: "Tell the old man", done: -> { $game_switches[75] } },
+      { text: "Go and see what the shouting is about.", short: "Go see the shouting", done: -> { $game_switches[71] } },
     ] },
     { id: :BACK_CAPERNAUM, title: "Back to Capernaum", type: :main, built: true, giver: "", where: "Capernaum", steps: [
       { text: "Take the Tabor road north, back to Capernaum.", short: "Go back to Capernaum", done: -> { false } },

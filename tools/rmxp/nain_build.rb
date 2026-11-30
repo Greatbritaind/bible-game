@@ -11,6 +11,7 @@ G = ARGV[0] or abort "usage: nain_build.rb GAME_DIR"
 D = File.join(G, "Data"); P = File.join(G, "PBS")
 NAIN = 126; ROUTE4 = 125
 SW_ARRIVED = 71   # "Nain arrival seen": on at the end of the gate scene
+V_TOMB = 38       # "Nain tomb": 1 the old man asked you to ready the tomb, 2 it's ready, 3 you told him
 SW_MIRACLE = 75   # "Nain miracle happened": on when the old man sends you out (72 is the Zealots quest)
 CASKET = { tile: 5300 }          # placeholder until Britain's casket graphic
 SPRITE = { old: "aOld Man 1", mother: "aWoman 2", son: "Man 2" }
@@ -40,7 +41,7 @@ def narr(*lines) = lines.map { |l| say(l) }
 # ---------------------------------------------------------------- event pages
 $tmpl_event = iv(load_map(NAIN), :events)[1] || iv(load_map(ROUTE4), :events).values.first
 DIRS = { down: 2, left: 4, right: 6, up: 8 }
-def page(list = [], char: "", dir: :down, tile: 0, trig: 0, sw: nil, sw2: nil, ss: nil, move: 0, through: nil,
+def page(list = [], char: "", dir: :down, tile: 0, trig: 0, sw: nil, sw2: nil, ss: nil, var: nil, move: 0, through: nil,
          step: false, fix: false, speed: 3, freq: 3, route: nil)
   pg = Marshal.load(Marshal.dump(iv($tmpl_event, :pages)[0]))
   c = iv(pg, :condition)
@@ -48,6 +49,7 @@ def page(list = [], char: "", dir: :down, tile: 0, trig: 0, sw: nil, sw2: nil, s
   set(c, switch1_id: sw) if sw
   set(c, switch2_id: sw2) if sw2
   set(c, self_switch_ch: ss) if ss
+  set(c, variable_valid: true, variable_id: var[0], variable_value: var[1]) if var
   set(iv(pg, :graphic), character_name: char, character_hue: 0, direction: DIRS[dir] || dir, pattern: 0, tile_id: tile,
                         opacity: 255, blend_type: 0)
   through = (char.empty? && tile == 0) if through.nil?
@@ -104,18 +106,29 @@ SYN_UP, synup_m = new_map(infos, "Nain Synagogue (Up)", 97, nil)
 TOMBS, tombs_m = new_map(infos, "Nain Tombs", 120)
 set(infos[SYN_UP], parent_id: SYN_DOWN)
 
-# --- the old man's house: he goes in first, sits you by the fire, tells the Elisha story, then the shouting starts.
-# The fire is the oven on the back wall at (7,4). You sit at (6,5); he sits at (8,5). He won't let you leave in the rain.
+# --- the old man's house: he goes in first, sits you by the fire, tells about the funeral and Elisha,
+# then asks you to get the tomb ready. When you come back and tell him it's ready, the shouting starts.
+# The fire is the oven on the back wall at (7,4). You sit at (6,5); he sits at (8,5).
+# He won't let you leave in the rain until he's given you the job.
 keep_events(old_m, "Exit", "EV003", "EV004")
 exit_ev = ev_named(old_m, "Exit")
 repoint(exit_ev, NAIN, 9, 31, 2)
 out_page = iv(exit_ev, :pages)[0]
-set(iv(out_page, :condition), switch1_valid: true, switch1_id: SW_MIRACLE)
+out_page2 = Marshal.load(Marshal.dump(out_page))
+set(iv(out_page, :condition), variable_valid: true, variable_id: V_TOMB, variable_value: 1)
+set(iv(out_page2, :condition), switch1_valid: true, switch1_id: SW_MIRACLE)
 set(exit_ev, pages: [
   page(boxes("b", "Old man", "Stay, child! It's pouring out there.", "Come, sit by the fire.") +
        [scr("pbMoveRoute($game_player, [PBMoveRoute::UP])"), move_wait], trig: 1),
-  out_page,
+  out_page, out_page2,
 ])
+ind = ->(cmds) { cmds.map { |c| set(c, indent: c.instance_variable_get(:@indent) + 1) } }
+report = boxes("b", "Old man", "You cleared the tomb? Thank you, child.", "Now she can lay him to rest.") +
+  [wait(30), scr("pbSEPlay(\"Exclaim\")"), scr("$game_screen.start_shake(4, 6, 30)"), wait(20),
+   scr("pbMoveRoute(get_self, [PBMoveRoute::TURN_DOWN])"), wait(10)] +
+  boxes("b", "Old man", "What's all that shouting?", "Go! Go and see what's happening!") +
+  [cmd(122, 0, [V_TOMB, V_TOMB, 0, 0, 3]), sw_on(SW_MIRACLE),
+   scr("pbQuestBanner(\"Quest updated\", \"The Quiet Town\") if defined?(pbQuestBanner)")]
 old_man = make_event(old_m, "Old man", 9, 7, [
   page([scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 0)"), wait(10),
         scr("pbMoveRoute(get_self, [PBMoveRoute::TURN_DOWN])"), wait(6)] +
@@ -123,6 +136,9 @@ old_man = make_event(old_m, "Old man", 9, 7, [
        [scr("pbMoveRoute(get_self, [PBMoveRoute::UP, PBMoveRoute::UP, PBMoveRoute::LEFT, PBMoveRoute::TURN_LEFT])"), move_wait, ss_on],
        char: SPRITE[:old], dir: :up, trig: 3),
   page(boxes("b", "Old man", "Come, sit by the fire.", "Warm your hands."), char: SPRITE[:old], dir: :left, ss: "A"),
+  page(boxes("b", "Old man", "The tombs are up the stairs by the well.", "Please hurry, before they get there."),
+       char: SPRITE[:old], dir: :down, var: [V_TOMB, 1]),
+  page(report, char: SPRITE[:old], dir: :down, var: [V_TOMB, 2]),
   page(boxes("b", "Old man", "Go on! Go and see what's happening!"), char: SPRITE[:old], dir: :down, sw: SW_MIRACLE),
   page(boxes("b", "Old man", "\"No prophets anymore,\" I said.", "What a foolish old man I am.", "A great prophet has come to us!"),
        char: SPRITE[:old], dir: :down, sw: SW_ARRIVED),
@@ -131,21 +147,22 @@ OLD_ID = iv(old_man, :id)
 # The seat by the fire: stepping next to the oven sits you down, and he starts talking.
 sit = "pbMoveRoute($game_player, ($game_player.x < 6 ? [PBMoveRoute::RIGHT] : $game_player.x > 6 ? [PBMoveRoute::LEFT] : []) + [PBMoveRoute::TURN_RIGHT])"
 story = [cmd(111, 0, [12, "$game_self_switches[[#{OLD_HOUSE}, #{OLD_ID}, \"A\"]]"])] +
-  [scr(sit, 1), cmd(210, 1, []),
-   scr("e = $game_map.events[#{OLD_ID}]; e.moveto(8, 5); e.turn_left", 1), cmd(106, 1, [20])] +
-  ["You sit down by the warm fire."].map { |l| say(l, 1) } +
-  boxes("b", "Old man", "That crowd out there is a funeral.", "The widow's only son died this morning.").map { |c| set(c, indent: 1) } +
-  boxes("b", "Old man", "Her husband died last year.", "Now her boy is gone too.").map { |c| set(c, indent: 1) } +
-  boxes("b", "Old man", "They're carrying him out to the tombs.", "The flutes and mourners walk with her.").map { |c| set(c, indent: 1) } +
-  boxes("b", "Old man", "The whole town goes, so she isn't alone.", "I'm too old to walk with them now.").map { |c| set(c, indent: 1) } +
-  boxes("b", "Old man", "Long ago, a mother at Shunem lost her son.", "That's just over that hill.").map { |c| set(c, indent: 1) } +
-  boxes("b", "Old man", "The prophet Elisha prayed,", "and God gave the boy his life back.").map { |c| set(c, indent: 1) } +
-  boxes("b", "Old man", "But there are no prophets like that anymore.", "Not for a long, long time.").map { |c| set(c, indent: 1) } +
-  [cmd(106, 1, [30]), scr("pbSEPlay(\"Exclaim\")", 1), scr("$game_screen.start_shake(4, 6, 30)", 1), cmd(106, 1, [20]),
-   scr("pbMoveRoute($game_map.events[#{OLD_ID}], [PBMoveRoute::TURN_DOWN])", 1), cmd(106, 1, [10])] +
-  boxes("b", "Old man", "What's all that shouting?", "Go! Go and see what's happening!").map { |c| set(c, indent: 1) } +
-  [sw_on(SW_MIRACLE, 1), cmd(0, 1, []), cmd(412, 0, [])]
-[5, 6, 7].each { |x| make_event(old_m, "Fire seat", x, 5, [page(story, trig: 1), hidden(sw: SW_MIRACLE)]) }
+  ind.([scr(sit), move_wait, scr("e = $game_map.events[#{OLD_ID}]; e.moveto(8, 5); e.turn_left"), wait(20)] +
+       narr("You sit down by the warm fire.") +
+       boxes("b", "Old man", "That crowd out there is a funeral.", "The widow's only son died this morning.") +
+       boxes("b", "Old man", "Her husband died last year.", "Now her boy is gone too.") +
+       boxes("b", "Old man", "They're carrying him out to the tombs.", "The flutes and mourners walk with her.") +
+       boxes("b", "Old man", "The whole town goes, so she isn't alone.", "I'm too old to walk with them now.") +
+       boxes("b", "Old man", "Long ago, a mother at Shunem lost her son.", "That's just over that hill.") +
+       boxes("b", "Old man", "The prophet Elisha prayed,", "and God gave the boy his life back.") +
+       boxes("b", "Old man", "But there are no prophets like that anymore.", "Not for a long, long time.") +
+       [wait(20)] +
+       boxes("b", "Old man", "They had no time to ready the tomb.", "We bury our dead the same day.") +
+       boxes("b", "Old man", "Rain washed stones into it last night.", "Will you go up and clear it for her?") +
+       [cmd(122, 0, [V_TOMB, V_TOMB, 0, 0, 1]),
+        scr("pbQuestBanner(\"Quest updated\", \"The Quiet Town\") if defined?(pbQuestBanner)")]) +
+  [cmd(0, 1, []), cmd(412, 0, [])]
+[5, 6, 7].each { |x| make_event(old_m, "Fire seat", x, 5, [page(story, trig: 1), hidden(var: [V_TOMB, 1])]) }
 
 # --- the widow's house
 keep_events(widow_m, "Exit", "EV003", "EV004")
@@ -199,7 +216,42 @@ set(tombs_m, width: cw, height: ch, autoplay_bgm: true)
 iv(tombs_m, :events).clear
 make_event(tombs_m, "Exit", 9, 2, [page([transfer(NAIN, 23, 18, 2)], trig: 1)])
 make_event(tombs_m, "Darkness", 0, 0, [page([wait(12), scr("$game_screen.start_tone_change(Tone.new(-70, -70, -50, 40), 0)"), erase], trig: 4)])
-make_event(tombs_m, "Empty tomb", 6, 2, [page(narr("This tomb was cut for the widow's son.", "It was never used."))])
+# The widow's son's tomb: three short jobs once the old man has asked you (V_TOMB 1).
+# 1) two fallen boulders block the passage down; push one with Strength,
+# 2) a Gastly sits in front of the stone shelf (a wild battle; you can catch it),
+# 3) two piles of rubble to clear. Then the shelf says it's ready (V_TOMB 2).
+boulder = iv(load_map(120), :events).values.find { |e| iv(e, :name) == "StrengthBoulder" }
+[[7, 8], [8, 8]].each do |x, y|
+  b = Marshal.load(Marshal.dump(boulder)); evs_t = iv(tombs_m, :events); id = evs_t.keys.max + 1
+  set(b, id: id, x: x, y: y); evs_t[id] = b
+end
+gastly = make_event(tombs_m, "Tomb Gastly", 14, 9, [
+  hidden,
+  page([scr("pbExclaim(get_self)"), wait(10), scr("GameData::Species.play_cry(:GASTLY)")] + narr("A Gastly is sitting in the tomb!") +
+       [cmd(111, 0, [12, "[1, 4].include?(WildBattle.start(:GASTLY, 18))"]), ss_on(1), cmd(0, 1, []), cmd(412, 0, [])],
+       char: "Followers/GASTLY", var: [V_TOMB, 1], step: true),
+  hidden(ss: "A"),
+])
+rubble = [[11, 9], [17, 10]].map do |x, y|
+  make_event(tombs_m, "Rubble", x, y, [
+    page(narr("Stones and dirt from the rain."), char: "Object rock", through: false),
+    page([scr("pbSEPlay(\"Rock Smash\")")] + narr("You clear away the stones.") + [ss_on], char: "Object rock", var: [V_TOMB, 1], through: false),
+    hidden(ss: "A"),
+    hidden(sw: SW_MIRACLE),
+  ])
+end
+done = "$game_self_switches[[#{TOMBS}, #{iv(gastly, :id)}, \"A\"]] && " +
+       rubble.map { |r| "$game_self_switches[[#{TOMBS}, #{iv(r, :id)}, \"A\"]]" }.join(" && ")
+make_event(tombs_m, "Stone shelf", 14, 8, [
+  page(narr("A stone shelf, cut into the rock.")),
+  page([cmd(111, 0, [12, done])] + ind.(narr("A stone shelf, cut for him.", "It's ready.") +
+       [cmd(122, 0, [V_TOMB, V_TOMB, 0, 0, 2]), scr("pbQuestBanner(\"Quest updated\", \"The Quiet Town\") if defined?(pbQuestBanner)")]) +
+       [cmd(0, 1, []), cmd(411, 0, [])] + ind.(narr("Stones and dirt still cover the floor.", "It isn't ready yet.")) + [cmd(0, 1, []), cmd(412, 0, [])],
+       var: [V_TOMB, 1]),
+  page(narr("A stone shelf, cut for him.", "It's ready."), var: [V_TOMB, 2]),
+  page(narr("This tomb was cut for the widow's son.", "It was never used."), sw: SW_ARRIVED),
+])
+
 make_event(tombs_m, "HiddenItem", 17, 12, [
   page([cmd(111, 0, [12, "pbItemBall(:SPELLTAG)"]), ss_on(1), cmd(0, 1, []), cmd(412, 0, [])]),
   hidden(ss: "A"),
@@ -263,11 +315,13 @@ zone.each do |x, y|
           scr(walk_b), move_wait, scr("pbSEPlay(\"Door enter\")"),
           scr("$game_screen.start_tone_change(Tone.new(-255, -255, -255, 0), 6)"), wait(8), transfer(OLD_HOUSE, 9, 9, 8, 1),
           scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 0)")], trig: 1),
+    hidden(var: [V_TOMB, 1]),
     hidden(sw: SW_MIRACLE),
   ])
 end
 # The old man stands in his doorway; after the miracle this is just his door.
-make_event(m, "Old man door", 9, 30, [page(old_line, char: SPRITE[:old]), door_page(OLD_HOUSE, 9, 9, 8, sw: SW_MIRACLE)])
+make_event(m, "Old man door", 9, 30, [page(old_line, char: SPRITE[:old]), door_page(OLD_HOUSE, 9, 9, 8, var: [V_TOMB, 1]),
+                                       door_page(OLD_HOUSE, 9, 9, 8, sw: SW_MIRACLE)])
 
 # The funeral procession marches slowly around the bottom houses, past the old man's door:
 # west along the main road, down the west side, east along the bottom, and back up by the widow's door.
@@ -400,6 +454,9 @@ sws = iv(s, :switches)
   raise "switch #{i} is #{sws[i]}" unless sws[i].to_s.empty? || sws[i] == n
   sws[i] = n
 end
+vars = iv(s, :variables)
+raise "variable #{V_TOMB} is #{vars[V_TOMB]}" unless vars[V_TOMB].to_s.empty? || vars[V_TOMB] == "Nain tomb"
+vars[V_TOMB] = "Nain tomb"
 set(s, magic_number: iv(s, :magic_number) + 1)
 File.binwrite(File.join(D, "System.rxdata"), Marshal.dump(s))
 
