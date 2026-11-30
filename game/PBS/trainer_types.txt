@@ -499,3 +499,33 @@ Gender = Male
 BaseMoney = 100
 BattleBGM = Battle Gym Leader
 VictoryBGM = Battle victory leader
+#-------------------------------
+[GOATHERD]
+Name = Goatherd
+Gender = Male
+BaseMoney = 36
+#-------------------------------
+[HARVESTER]
+Name = Harvester
+Gender = Female
+BaseMoney = 36
+#-------------------------------
+[PLOWMAN]
+Name = Plowman
+Gender = Male
+BaseMoney = 40
+#-------------------------------
+[PILGRIM]
+Name = Pilgrim
+Gender = Female
+BaseMoney = 44
+#-------------------------------
+[BEEKEEPER]
+Name = Beekeeper
+Gender = Female
+BaseMoney = 44
+#-------------------------------
+[THRESHER]
+Name = Thresher
+Gender = Male
+BaseMoney = 40

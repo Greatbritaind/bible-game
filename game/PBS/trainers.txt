@@ -328,3 +328,54 @@ Pokemon = SANDSHREW,18
 LoseText = You're strong! You're ready for Nazareth.
 Pokemon = PARAS,18
 Pokemon = BUTTERFREE,18
+#-------------------------------
+[SHEPHERD,Elon]
+LoseText = Even my flock ran off.
+Pokemon = WOOLOO,17
+Pokemon = MAREEP,18
+#-------------------------------
+[GOATHERD,Seth]
+LoseText = Baa. That's goat for "ouch."
+Pokemon = SKIDDO,19
+#-------------------------------
+[HARVESTER,Judith]
+LoseText = I dropped my whole bundle!
+Pokemon = ODDISH,18
+Pokemon = BELLSPROUT,19
+#-------------------------------
+[SPICETRADER,Keziah]
+LoseText = That cost me more than cinnamon.
+Pokemon = PETILIL,19
+Pokemon = NIDORANfE,20
+#-------------------------------
+[PLOWMAN,Jesse]
+LoseText = I looked back and lost my row.
+Pokemon = TAUROS,20
+#-------------------------------
+[PILGRIM,Tamar]
+LoseText = My feet hurt, and now this.
+Pokemon = PIDOVE,19
+Pokemon = LILLIPUP,19
+Pokemon = MUDBRAY,20
+#-------------------------------
+[BEEKEEPER,Deborah]
+LoseText = Buzz off... I mean, well done.
+Pokemon = COMBEE,19
+Pokemon = COMBEE,20
+Pokemon = COMBEE,21
+#-------------------------------
+[TENTMAKER,Shimei]
+LoseText = You tore right through me.
+Pokemon = SPEAROW,20
+Pokemon = RATTATA,20
+Pokemon = NIDORANmA,21
+#-------------------------------
+[THRESHER,Micah]
+LoseText = Blown away like chaff.
+Pokemon = SANDSHREW,20
+Pokemon = PIDGEOTTO,21
+#-------------------------------
+[ELDER,Elkanah]
+LoseText = My old bones are tired now.
+Pokemon = NIDORINO,21
+Pokemon = PONYTA,22
