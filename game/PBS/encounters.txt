@@ -396,3 +396,10 @@ Land,21
     8,DEERLING,18,21
     4,MUDBRAY,19,21
     2,TAUROS,20,21
+#-------------------------------
+[132] # Nain Tombs
+Cave,10
+    50,GASTLY,18,22
+    25,ZUBAT,18,22
+    15,RATTATA,18,22
+    10,HAUNTER,18,22

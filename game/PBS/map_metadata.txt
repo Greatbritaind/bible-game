@@ -558,3 +558,10 @@ MapPosition = 2,13,5
 [125]   # Route 4
 Name = Route 4
 Outdoor = true
+#-------------------------------
+[126]   # Nain
+Name = Nain
+Outdoor = true
+#-------------------------------
+[132]   # Nain Tombs
+Name = Nain Tombs

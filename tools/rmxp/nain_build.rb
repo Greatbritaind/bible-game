@@ -1,0 +1,352 @@
+# Nain, the Quiet Town (Luke 7:11-17): the funeral, the old man's house, the miracle at the gate, and the town after.
+# From Britain's Nain build sheet (Nov 30). Builds on Britain's Nain map (126) and makes its insides:
+#   old man's house, widow's house, feast house (copies of Cana houses), synagogue down/up (copy of Cana's),
+#   and the tombs (a piece of the Nazareth Caves).
+# Phases: 1 the funeral (75 off, 71 off), 2 the miracle (75 on, 71 off), 3 after (71 on).
+# Safe to run again: the inside maps are rebuilt from their sources and Nain's built events are replaced.
+# Usage: ruby tools/rmxp/nain_build.rb game
+require_relative "stubs.rb"
+module GameData; class MapMetadata; end; class Encounter; end; end
+G = ARGV[0] or abort "usage: nain_build.rb GAME_DIR"
+D = File.join(G, "Data"); P = File.join(G, "PBS")
+NAIN = 126; ROUTE4 = 125
+SW_ARRIVED = 71   # "Nain arrival seen": on at the end of the gate scene
+SW_MIRACLE = 75   # "Nain miracle happened": on when the old man sends you out (72 is the Zealots quest)
+CASKET = { tile: 5300 }          # placeholder until Britain's casket graphic
+SPRITE = { old: "aOld Man 1", mother: "aWoman 2", son: "Man 2" }
+
+def mapfile(id) = File.join(D, format("Map%03d.rxdata", id))
+def load_map(id) = Marshal.load(File.binread(mapfile(id)))
+def save_map(id, m) = File.binwrite(mapfile(id), Marshal.dump(m))
+def set(o, h) = h.each { |k, v| o.instance_variable_set(:"@#{k}", v) } && o
+
+# ---------------------------------------------------------------- event commands
+$cmd0 = iv(iv(iv(load_map(ROUTE4), :events).values.first, :pages)[0], :list)[0]
+def cmd(code, ind, prm) = set(Marshal.load(Marshal.dump($cmd0)), code: code, indent: ind, parameters: prm)
+def say(t, i = 0) = cmd(101, i, [t])
+def scr(s, i = 0) = cmd(355, i, [s])
+def wait(f, i = 0) = cmd(106, i, [f])
+def ss_on(i = 0) = cmd(123, i, ["A", 0])
+def sw_on(id, i = 0) = cmd(121, i, [id, id, 0])
+def erase = cmd(214, 0, [])
+def move_wait = cmd(210, 0, [])
+def transfer(map, x, y, dir, fade = 0) = cmd(201, 0, [0, map, x, y, dir, fade])
+# Boxes: the first gets the name, the rest just the color. "*text" = narrator box (no name, no color).
+def boxes(col, name, *lines)
+  lines.each_with_index.map { |l, i| say(i == 0 && name ? "\\#{col}#{name}: #{l}" : "\\#{col}#{l}") }
+end
+def narr(*lines) = lines.map { |l| say(l) }
+
+# ---------------------------------------------------------------- event pages
+$tmpl_event = iv(load_map(NAIN), :events)[1] || iv(load_map(ROUTE4), :events).values.first
+DIRS = { down: 2, left: 4, right: 6, up: 8 }
+def page(list = [], char: "", dir: :down, tile: 0, trig: 0, sw: nil, sw2: nil, ss: nil, move: 0, through: nil,
+         step: false, fix: false, speed: 3, freq: 3)
+  pg = Marshal.load(Marshal.dump(iv($tmpl_event, :pages)[0]))
+  c = iv(pg, :condition)
+  set(c, switch1_valid: !!sw, switch2_valid: !!sw2, variable_valid: false, self_switch_valid: !!ss)
+  set(c, switch1_id: sw) if sw
+  set(c, switch2_id: sw2) if sw2
+  set(c, self_switch_ch: ss) if ss
+  set(iv(pg, :graphic), character_name: char, character_hue: 0, direction: DIRS[dir] || dir, pattern: 0, tile_id: tile,
+                        opacity: 255, blend_type: 0)
+  through = (char.empty? && tile == 0) if through.nil?
+  route = iv(pg, :move_route); set(route, repeat: true, skippable: false, list: [iv(route, :list).last])
+  set(pg, move_type: move, move_speed: speed, move_frequency: freq, walk_anime: true, step_anime: step,
+          direction_fix: fix, through: through, always_on_top: false, trigger: trig, list: list + [cmd(0, 0, [])])
+end
+def hidden(**k) = page([], **k)
+def make_event(m, name, x, y, pages)
+  evs = iv(m, :events); id = (evs.keys.max || 0) + 1
+  e = Marshal.load(Marshal.dump($tmpl_event))
+  set(e, id: id, name: name, x: x, y: y, pages: pages)
+  evs[id] = e
+end
+# Shown only in phase 1 / phase 2 / phase 3
+def p1(*pages) = pages + [hidden(sw: SW_MIRACLE)]
+def p2(pg) = [hidden, set(pg, condition: set(iv(pg, :condition), switch1_valid: true, switch1_id: SW_MIRACLE)), hidden(sw: SW_ARRIVED)]
+def p3(*pages) = [hidden] + pages
+
+# A door (sound, short fade, transfer), the same steps as Britain's doors but without a door picture.
+$door_list = iv(iv(iv(load_map(86), :events)[11], :pages)[0], :list)
+def door_page(map, x, y, dir, **k)
+  list = Marshal.load(Marshal.dump($door_list))[0...-1]
+  list.each { |c| set(c, parameters: [0, map, x, y, dir, 1]) if iv(c, :code) == 201 }
+  page(list, trig: 1, **k)
+end
+
+# ---------------------------------------------------------------- inside maps
+infos = Marshal.load(File.binread(File.join(D, "MapInfos.rxdata")))
+def find_map(infos, name) = infos.find { |_, i| iv(i, :name) == name }&.first
+def new_map(infos, name, src, parent = NAIN)
+  id = find_map(infos, name) || begin
+    n = infos.keys.max + 1; n += 1 while File.exist?(mapfile(n)); n
+  end
+  info = Marshal.load(Marshal.dump(infos[src]))
+  set(info, name: name, parent_id: parent, order: infos[id] ? iv(infos[id], :order) : infos.values.map { |v| iv(v, :order) }.max + 1)
+  infos[id] = info
+  [id, load_map(src)]
+end
+def keep_events(m, *names) = iv(m, :events).delete_if { |_, e| !names.include?(iv(e, :name)) }
+def ev_named(m, name) = iv(m, :events).values.find { |e| iv(e, :name) == name }
+def repoint(e, map, x, y, dir)
+  iv(e, :pages).each { |pg| iv(pg, :list).each { |c| (p = iv(c, :parameters))[1..4] = [map, x, y, dir] if iv(c, :code) == 201 } }
+end
+
+OLD_HOUSE, old_m = new_map(infos, "Nain Old Man's House", 98)
+WIDOW_HOUSE, widow_m = new_map(infos, "Nain Widow's House", 102)
+FEAST_HOUSE, feast_m = new_map(infos, "Nain Feast House", 101)
+SYN_DOWN, syn_m = new_map(infos, "Nain Synagogue (Down)", 96)
+SYN_UP, synup_m = new_map(infos, "Nain Synagogue (Up)", 97, nil)
+TOMBS, tombs_m = new_map(infos, "Nain Tombs", 120)
+set(infos[SYN_UP], parent_id: SYN_DOWN)
+
+# --- the old man's house: he tells the Elisha story, then the shouting starts
+keep_events(old_m, "Exit", "EV003", "EV004")
+repoint(ev_named(old_m, "Exit"), NAIN, 9, 31, 2)
+make_event(old_m, "Old man", 11, 6, [
+  page([scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 0)"), wait(4)] +
+       boxes("b", "Old man", "Sit, sit. Dry off by the fire.", "I'm too old to walk with them now.") +
+       boxes("b", "Old man", "Long ago, a mother at Shunem lost her son.", "That's just over that hill.") +
+       boxes("b", "Old man", "The prophet Elisha prayed,", "and God gave the boy his life back.") +
+       boxes("b", "Old man", "But there are no prophets like that anymore.", "Not for a long, long time.") +
+       [wait(30), scr("pbSEPlay(\"Exclaim\")"), scr("$game_screen.start_shake(4, 6, 30)"), wait(20),
+        scr("pbMoveRoute(get_self, [PBMoveRoute::TURN_DOWN])"), wait(10)] +
+       boxes("b", "Old man", "What's all that shouting?", "Go! Go and see what's happening!") +
+       [sw_on(SW_MIRACLE), transfer(NAIN, 9, 31, 4)],
+       char: SPRITE[:old], dir: :left, trig: 3),
+  page(boxes("b", "Old man", "\"No prophets anymore,\" I said.", "What a foolish old man I am.", "A great prophet has come to us!"),
+       char: SPRITE[:old], dir: :down, sw: SW_MIRACLE),
+])
+
+# --- the widow's house
+keep_events(widow_m, "Exit", "EV003", "EV004")
+repoint(ev_named(widow_m, "Exit"), NAIN, 17, 25, 2)
+make_event(widow_m, "Widow", 11, 6, [
+  page(boxes("r", "Widow", "My husband died. Then my only son.", "I had no one left. And now... look at him.") +
+       boxes("r", "Widow", "Please, take this.", "It helps a Pokémon grow, even resting.") +
+       [scr("pbReceiveItem(:EXPSHARE)")] +
+       boxes("r", "Widow", "Do you have a mother at home?", "Go see her when you can. Don't wait.") + [ss_on],
+       char: SPRITE[:mother], sw: SW_ARRIVED),
+  page(boxes("r", "Widow", "He's out walking. He keeps touching everything.", "Like he's seeing it all for the first time."),
+       char: SPRITE[:mother], sw: SW_ARRIVED, ss: "A"),
+])
+
+# --- the feast family's house
+keep_events(feast_m, "Exit", "EV003", "EV004")
+repoint(ev_named(feast_m, "Exit"), NAIN, 16, 31, 2)
+make_event(feast_m, "Feast woman", 5, 5, [
+  page(boxes("r", "Woman", "The funeral food is still here.", "So now it's a feast! Take some.") +
+       [scr("pbReceiveItem(:POTION, 2)"), ss_on], char: "aWoman 1", sw: SW_ARRIVED),
+  page(boxes("r", "Woman", "Eat up! Today is a feast day."), char: "aWoman 1", sw: SW_ARRIVED, ss: "A"),
+])
+make_event(feast_m, "Feast man", 7, 6, [
+  page(boxes("b", "Man", "We cooked all this for the mourners.", "Now it's a party!"), char: "trainer_BAKER", sw: SW_ARRIVED),
+])
+
+# --- the synagogue (the Rabbi heals; the cabinet and healing spot come with it)
+keep_events(syn_m, "Exit", "EV011", "EV010", "Rabbi")
+iv(syn_m, :events).each_value do |e|
+  next unless iv(e, :name) == "Exit"
+  iv(e, :y) > 20 ? repoint(e, NAIN, 10, 18, 2) : repoint(e, SYN_UP, 9, 10, 8)
+end
+keep_events(synup_m, "Exit", "Trader", "Wall sign left", "Wall sign right")
+repoint(ev_named(synup_m, "Exit"), SYN_DOWN, 11, 14, 2)
+{ "Wall sign left" => ["\"A father to the fatherless,", "a defender of widows, is God.\"", "Psalm 68:5"],
+  "Wall sign right" => ["\"You turned my mourning", "into dancing.\"", "Psalm 30:11"] }.each do |nm, (a, b, ref)|
+  e = ev_named(synup_m, nm)
+  set(e, name: nm == "Wall sign left" ? "Verse left" : "Verse right")
+  set(iv(e, :pages)[0], list: [say("#{a}\n#{b}"), say(ref), cmd(0, 0, [])])
+end
+
+# --- the tombs: a dark cave cut from the Nazareth Caves (its northeast room)
+CROP = [4, 3, 20, 15]    # x, y, width, height in the Nazareth Caves (its northwest rooms)
+cx, cy, cw, ch = CROP
+src = iv(tombs_m, :data); sw, sh = iv(tombs_m, :width), iv(tombs_m, :height)
+cells = iv(src, :d)[20..].unpack("s<*")
+out = []
+3.times { |z| ch.times { |y| cw.times { |x| out << cells[z * sw * sh + (cy + y) * sw + (cx + x)] } } }
+set(src, d: [3, cw, ch, 3, cw * ch * 3].pack("l<5") + out.pack("s<*"))
+set(tombs_m, width: cw, height: ch, autoplay_bgm: true)
+iv(tombs_m, :events).clear
+make_event(tombs_m, "Exit", 9, 2, [page([transfer(NAIN, 23, 18, 2)], trig: 1)])
+make_event(tombs_m, "Darkness", 0, 0, [page([wait(12), scr("$game_screen.start_tone_change(Tone.new(-70, -70, -50, 40), 0)"), erase], trig: 4)])
+make_event(tombs_m, "Empty tomb", 6, 2, [page(narr("This tomb was cut for the widow's son.", "It was never used."))])
+make_event(tombs_m, "HiddenItem", 17, 12, [
+  page([cmd(111, 0, [12, "pbItemBall(:SPELLTAG)"]), ss_on(1), cmd(0, 1, []), cmd(412, 0, [])]),
+  hidden(ss: "A"),
+])
+
+[[OLD_HOUSE, old_m], [WIDOW_HOUSE, widow_m], [FEAST_HOUSE, feast_m], [SYN_DOWN, syn_m], [SYN_UP, synup_m], [TOMBS, tombs_m]].each { |id, m| save_map(id, m) }
+File.binwrite(File.join(D, "MapInfos.rxdata"), Marshal.dump(infos))
+
+# ---------------------------------------------------------------- Nain
+m = load_map(NAIN)
+evs = iv(m, :events)
+BUILT = /\A(Nain weather|Gate scene|Old man trigger|Old man door|Procession: .*|Stall closed|Seller|Synagogue door|Gate: .*|Messenger \d|Carrier|Water woman|Mourner|Flute player|Son|Tomb boy|Tomb entrance|House door: .*)\z/
+evs.delete_if { |_, e| iv(e, :name).to_s =~ BUILT }
+
+# Weather: rain and a gray sky until the miracle, then the quiet town.
+make_event(m, "Nain weather", 29, 39, [page([
+  wait(12),
+  scr("if $game_switches[#{SW_MIRACLE}]\n  $game_screen.weather(:None, 0, 0)\n  $game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 0)\n" \
+      "  pbBGMPlay(\"Lappet Town\") if $game_system.playing_bgm.nil? || $game_system.playing_bgm.name != \"Lappet Town\"\n" \
+      "else\n  $game_screen.weather(:Rain, 5, 0)\n  $game_screen.start_tone_change(Tone.new(-20, -20, -20, 60), 0)\n  pbBGMFade(1.0)\nend"),
+  erase], trig: 4)])
+
+# ---- phase 1: the funeral
+old_line = boxes("b", "Old man", "Child! Come in out of the rain.", "My legs won't carry me to the funeral.", "Sit with an old man for a while.")
+walk_in = "pbMoveRoute($game_player, [PBMoveRoute::RIGHT] * 2 + [PBMoveRoute::DOWN] * (31 - $game_player.y) + [PBMoveRoute::RIGHT] * 4 + [PBMoveRoute::TURN_UP])"
+[23, 24, 25].each do |y|
+  make_event(m, "Old man trigger", 3, y, [
+    page([scr("pbExclaim($game_map.events.values.find { |e| e.name == \"Old man door\" })"), wait(20)] + old_line +
+         [scr(walk_in), move_wait, scr("pbSEPlay(\"Door enter\")"), wait(6), transfer(OLD_HOUSE, 9, 9, 8),
+          scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 0)")], trig: 1),
+    hidden(sw: SW_MIRACLE),
+  ])
+end
+# The old man stands in his doorway; after the miracle this is just his door.
+make_event(m, "Old man door", 9, 30, [page(old_line, char: SPRITE[:old]), door_page(OLD_HOUSE, 9, 9, 8, sw: SW_MIRACLE)])
+
+# The procession outside the widow's door: the mother in front, then the casket with three carriers on each side.
+make_event(m, "Procession: mother", 14, 26, p1(page(narr("*She is crying too hard to speak.*".delete("*")), char: SPRITE[:mother], dir: :left)))
+make_event(m, "Procession: casket", 16, 26, p1(page(narr("A young man lies still, wrapped in cloth."), tile: CASKET[:tile], through: false)))
+carrier = boxes("b", "Carrier", "We'll carry him out to the tombs.", "It's the last thing we can do for him.")
+[[15, 25, "Man 6"], [16, 25, "NPC Gad"], [17, 25, "aFarmer 2"], [15, 27, "NPC Stonecutter"], [16, 27, "Trainer_SHEPHERD"], [17, 27, "aFisherman2"]].each do |x, y, s|
+  make_event(m, "Procession: carrier", x, y, p1(page(carrier, char: s, dir: :left)))
+end
+make_event(m, "Procession: mourner", 13, 25, p1(page(boxes("r", "Mourner", "Oh, the poor boy!", "Oh, his poor mother!"), char: "NPC Tirzah", dir: :left)))
+flute = narr("A slow, sad song plays on the flute.")
+make_event(m, "Procession: flute", 13, 27, p1(page(flute, char: "aJudean Trainer 1", dir: :left)))
+make_event(m, "Procession: flute", 19, 25, p1(page(flute, char: "NPC Apprentice", dir: :left)))
+man_l = boxes("b", "Man", "She buried her husband last year.", "Now her only son.")
+woman_l = boxes("r", "Woman", "Who will take care of her now?")
+make_event(m, "Procession: man", 18, 25, p1(page(man_l, char: "aOld Man 1", dir: :left)))
+make_event(m, "Procession: woman", 18, 27, p1(page(woman_l, char: "Women 4", dir: :left)))
+make_event(m, "Procession: crowd", 18, 26, p1(page(man_l, char: "Trainer_TENTMAKER", dir: :left)))
+make_event(m, "Procession: crowd", 19, 26, p1(page(woman_l, char: "NPC Stonecutter Woman", dir: :left)))
+make_event(m, "Procession: crowd", 19, 27, p1(page(man_l, char: "trainer_BAKER", dir: :left)))
+
+# The market stall: closed for the funeral, open after (Britain's vendor keeps her spot and look).
+vendor = evs.values.find { |e| iv(e, :name) == "Vendor" }
+vx, vy, vlook = vendor ? [iv(vendor, :x), iv(vendor, :y), iv(iv(iv(vendor, :pages)[0], :graphic), :character_name)] : [22, 30, "aMarket Vendor1"]
+evs.delete(iv(vendor, :id)) if vendor
+make_event(m, "Seller", vx, vy, [
+  page(narr("Closed. Everyone has gone to the funeral."), through: false),
+  page(boxes("r", "Seller", "I couldn't sell a thing this morning.", "Now everyone wants to celebrate!") +
+       [scr("pbPokemonMart([:POTION, :SUPERPOTION, :POKEBALL, :GREATBALL, :ANTIDOTE, :ESCAPEROPE, :REPEL],\n\"Come, celebrate with us!\", false, nil, \"r\")")],
+       char: vlook, sw: SW_ARRIVED),
+])
+
+# Doors
+make_event(m, "Synagogue door", 10, 17, [page(narr("The doors are shut. Everyone is at the funeral."), trig: 1, through: false),
+                                         door_page(SYN_DOWN, 11, 24, 8, sw: SW_MIRACLE)])
+make_event(m, "House door: widow", 17, 24, [door_page(WIDOW_HOUSE, 9, 9, 8)])
+make_event(m, "House door: feast", 16, 30, [door_page(FEAST_HOUSE, 9, 9, 8)])
+make_event(m, "Tomb entrance", 23, 17, [page([transfer(TOMBS, 9, 3, 2)], trig: 1)])
+
+# ---- phase 2: the miracle at the gate
+make_event(m, "Gate: stretcher", 1, 24, p2(page(narr("The stretcher is empty now."), tile: CASKET[:tile], through: false)))
+make_event(m, "Gate: son", 1, 24, p2(page(boxes("b", "Son", "Mother... why is everyone crying?"), char: SPRITE[:son], dir: :right, through: true)))
+make_event(m, "Gate: mother", 2, 24, p2(page(narr("She won't let go of her son."), char: SPRITE[:mother], dir: :left)))
+[["Gate: man", 3, 22, "Man 6", :left], ["Gate: woman", 3, 26, "Women 4", :left], ["Gate: old man", 4, 23, "aOld Man 1", :left],
+ ["Gate: woman 2", 4, 25, "NPC Miriam", :left], ["Gate: man 2", 0, 23, "NPC Gad", :right], ["Gate: crowd", 0, 25, "aFarmer 2", :right],
+ ["Gate: crowd", 1, 23, "Trainer_SHEPHERD", :right], ["Gate: crowd", 2, 25, "NPC Tirzah", :up]].each do |nm, x, y, s, d|
+  make_event(m, nm, x, y, p2(page(narr("Everyone is talking at once."), char: s, dir: d)))
+end
+make_event(m, "Gate scene", 29, 38, [
+  hidden,
+  page([wait(10), scr("pbMoveRoute($game_player, [PBMoveRoute::LEFT] * 4 + [PBMoveRoute::UP] * 4 + [PBMoveRoute::TURN_LEFT])"), move_wait,
+        scr("pbExclaim($game_player)"), wait(16),
+        scr("$game_map.events.each_value { |e| e.turn_toward_player if e.name.start_with?(\"Gate:\") }"), wait(8)] +
+       boxes("b", "Man", "He was dead! We were carrying\nhim out to bury him!") +
+       boxes("r", "Woman", "The teacher told her, \"Don't cry.\"", "Then he touched the stretcher,\nand we all stopped.") +
+       boxes("b", "Old man", "He said, \"Young man, get up!\"\nAnd he did!") +
+       boxes("r", "Woman", "A great prophet has come to us!") +
+       boxes("b", "Man", "God has come to help his people!") +
+       [wait(10), scr("pbFadeOutIn { $game_switches[#{SW_ARRIVED}] = true; $game_map.refresh }"),
+        scr("pbQuestBanner(\"Quest complete!\", \"The Quiet Town\") if defined?(pbQuestBanner)")],
+       trig: 3, sw: SW_MIRACLE),
+  hidden(sw: SW_ARRIVED),
+])
+
+# ---- phase 3: after
+make_event(m, "Messenger 1", 4, 22, p3(page(boxes("b", "Messenger", "John the Baptist sent us. He's in prison.", "He wants to ask the teacher, \"Are you the one?\""),
+                                            char: "Trainer_TENTMAKER", dir: :down, sw: SW_ARRIVED)))
+make_event(m, "Messenger 2", 5, 22, p3(page(boxes("b", "Messenger", "We heard he was here.", "Did we miss him again?"), char: "NPC Stonecutter", dir: :down, sw: SW_ARRIVED)))
+make_event(m, "Carrier", 6, 26, p3(page(boxes("b", "Carrier", "I was carrying him. My arms were tired.", "Then the teacher touched the stretcher,", "and we just... stopped."),
+                                        char: "aFarmer 2", dir: :left, sw: SW_ARRIVED)))
+make_event(m, "Water woman", 21, 26, p3(page(boxes("r", "Woman", "We were all crying an hour ago.", "Now the whole town is laughing.", "I can't stop shaking."),
+                                             char: "NPC Miriam", dir: :right, sw: SW_ARRIVED)))
+make_event(m, "Mourner", 25, 27, p3(page(boxes("r", "Mourner", "I was paid to cry at the funeral.", "Now there's no funeral.", "Should I give the money back?"),
+                                         char: "NPC Tirzah", sw: SW_ARRIVED, move: 1, freq: 2)))
+make_event(m, "Flute player", 12, 26, p3(page(boxes("b", "Flute player", "We came to play a funeral song.", "Now we're playing for dancing!"),
+                                              char: "aJudean Trainer 1", sw: SW_ARRIVED, step: true)))
+make_event(m, "Son", 19, 20, p3(
+  page(boxes("b", "Son", "I was wrapped in this an hour ago.", "I don't need it anymore. Take it.") + [scr("pbAddWitness(:BURIALCLOTH)"), ss_on],
+       char: SPRITE[:son], sw: SW_ARRIVED, move: 1, freq: 3),
+  page(boxes("b", "Son", "The sun feels so warm today.", "Have you ever noticed that?"), char: SPRITE[:son], sw: SW_ARRIVED, ss: "A", move: 1, freq: 3)))
+make_event(m, "Tomb boy", 22, 21, p3(page(boxes("b", "Boy", "Don't go up to the tombs!", "Something spooky lives there.", "Normal moves go right through it. I tried!"),
+                                          char: "NPC Apprentice", sw: SW_ARRIVED)))
+set(m, autoplay_bgm: false)
+save_map(NAIN, m)
+
+# ---------------------------------------------------------------- Route 4: the man walking to Nain, Elkanah's new line, the way into Nain
+r4 = load_map(ROUTE4); r4e = iv(r4, :events)
+r4e.delete_if { |_, e| iv(e, :name).to_s =~ /\(until Nain\)|\AWalking man\z/ }
+make_event(r4, "Walking man", 46, 14, [
+  page(boxes("b", "Man", "Are you going to Nain too?", "The widow's son died. Her only son."), char: "aJudean Trainer 1", dir: :right, step: true, fix: true, speed: 2),
+  hidden(sw: SW_ARRIVED),
+])
+elk = r4e.values.find { |e| iv(e, :name).to_s.end_with?("Elkanah") }
+set(iv(elk, :pages)[1], list: boxes("b", "Elkanah", "Listen. Do you hear Nain?", "They're all crying.") + [cmd(0, 0, [])]) if elk
+save_map(ROUTE4, r4)
+
+# ---------------------------------------------------------------- System: switch names
+s = Marshal.load(File.binread(File.join(D, "System.rxdata")))
+sws = iv(s, :switches)
+{ SW_ARRIVED => "Nain arrival seen", SW_MIRACLE => "Nain miracle happened" }.each do |i, n|
+  raise "switch #{i} is #{sws[i]}" unless sws[i].to_s.empty? || sws[i] == n
+  sws[i] = n
+end
+set(s, magic_number: iv(s, :magic_number) + 1)
+File.binwrite(File.join(D, "System.rxdata"), Marshal.dump(s))
+
+# ---------------------------------------------------------------- PBS + dat: metadata, connection, tomb encounters
+def pbs_put(file, key, block)
+  raw = File.binread(file); bom = raw.start_with?("\xEF\xBB\xBF".b); s = raw.force_encoding("UTF-8").sub(/\A﻿/, "")
+  nl = s.include?("\r\n") ? "\r\n" : "\n"
+  re = /^\[#{Regexp.escape(key)}\][^\n]*\n(?:(?!\[|#-).*\n?)*/
+  body = block.gsub("\n", nl)
+  s = s =~ re ? s.sub(re) { body } : s.rstrip + "#{nl}#-------------------------------#{nl}" + body
+  File.binwrite(file, (bom ? "\xEF\xBB\xBF".b : "".b) + s.b)
+end
+md = Marshal.load(File.binread(File.join(D, "map_metadata.dat")))
+{ NAIN => ["Nain", true], TOMBS => ["Nain Tombs", false] }.each do |id, (name, outdoor)|
+  e = Marshal.load(Marshal.dump(md[ROUTE4]))
+  set(e, id: id, real_name: name, outdoor_map: outdoor, weather: nil)
+  md[id] = e
+  pbs_put(File.join(P, "map_metadata.txt"), format("%03d", id), format("[%03d]   # %s\nName = %s\n", id, name, name) + (outdoor ? "Outdoor = true\n" : ""))
+end
+File.binwrite(File.join(D, "map_metadata.dat"), Marshal.dump(md))
+
+mc = Marshal.load(File.binread(File.join(D, "map_connections.dat")))
+mc.reject! { |c| (c[0] == ROUTE4 && c[3] == NAIN) || (c[0] == NAIN && c[3] == ROUTE4) }
+mc << [ROUTE4, "E", 14, NAIN, "W", 24]
+File.binwrite(File.join(D, "map_connections.dat"), Marshal.dump(mc))
+f = File.join(P, "map_connections.txt"); t = File.binread(f).force_encoding("UTF-8"); nl = t.include?("\r\n") ? "\r\n" : "\n"
+unless t.include?("#{ROUTE4},East,14,#{NAIN},West,24")
+  t = t.rstrip + "#{nl}#-------------------------------#{nl}# Route 4 (125) - Nain (126)#{nl}#{ROUTE4},East,14,#{NAIN},West,24#{nl}"
+  File.binwrite(f, t)
+end
+
+en = Marshal.load(File.binread(File.join(D, "encounters.dat")))
+cave = [[50, :GASTLY, 18, 22], [25, :ZUBAT, 18, 22], [15, :RATTATA, 18, 22], [10, :HAUNTER, 18, 22]]
+e = Marshal.load(Marshal.dump(en[:"120_0"]))
+set(e, id: :"#{TOMBS}_0", map: TOMBS, version: 0, step_chances: { Cave: 10 }, types: { Cave: cave })
+en[:"#{TOMBS}_0"] = e
+File.binwrite(File.join(D, "encounters.dat"), Marshal.dump(en))
+pbs_put(File.join(P, "encounters.txt"), format("%03d", TOMBS), format("[%03d] # Nain Tombs\nCave,10\n", TOMBS) + cave.map { |w, sp, a, b| "    #{w},#{sp},#{a},#{b}\n" }.join)
+
+puts "Nain #{NAIN}: #{iv(m, :events).size} events. Inside maps: old man #{OLD_HOUSE}, widow #{WIDOW_HOUSE}, feast #{FEAST_HOUSE}, " \
+     "synagogue #{SYN_DOWN}/#{SYN_UP}, tombs #{TOMBS}"
