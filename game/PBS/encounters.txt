@@ -383,4 +383,13 @@ Land,21
 Secret,21
     50,TAUROS,15,17
     50,BOUFFALANT,15,17
-
+#-------------------------------
+[125] # Route 4
+Land,21
+    25,BELLSPROUT,15,17
+    20,LILLIPUP,15,17
+    15,SANDSHREW,15,18
+    15,SKIDDO,15,18
+    10,PETILIL,16,18
+    10,MACHOP,16,18
+    5,GROWLITHE,17,18
