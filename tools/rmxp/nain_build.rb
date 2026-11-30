@@ -101,23 +101,44 @@ SYN_UP, synup_m = new_map(infos, "Nain Synagogue (Up)", 97, nil)
 TOMBS, tombs_m = new_map(infos, "Nain Tombs", 120)
 set(infos[SYN_UP], parent_id: SYN_DOWN)
 
-# --- the old man's house: he tells the Elisha story, then the shouting starts
+# --- the old man's house: he goes in first, sits you by the fire, tells the Elisha story, then the shouting starts.
+# The fire is the oven on the back wall at (7,4). You sit at (6,5); he sits at (8,5). He won't let you leave in the rain.
 keep_events(old_m, "Exit", "EV003", "EV004")
-repoint(ev_named(old_m, "Exit"), NAIN, 9, 31, 2)
-make_event(old_m, "Old man", 11, 6, [
-  page([scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 0)"), wait(4)] +
-       boxes("b", "Old man", "Sit, sit. Dry off by the fire.", "I'm too old to walk with them now.") +
-       boxes("b", "Old man", "Long ago, a mother at Shunem lost her son.", "That's just over that hill.") +
-       boxes("b", "Old man", "The prophet Elisha prayed,", "and God gave the boy his life back.") +
-       boxes("b", "Old man", "But there are no prophets like that anymore.", "Not for a long, long time.") +
-       [wait(30), scr("pbSEPlay(\"Exclaim\")"), scr("$game_screen.start_shake(4, 6, 30)"), wait(20),
-        scr("pbMoveRoute(get_self, [PBMoveRoute::TURN_DOWN])"), wait(10)] +
-       boxes("b", "Old man", "What's all that shouting?", "Go! Go and see what's happening!") +
-       [sw_on(SW_MIRACLE), transfer(NAIN, 9, 31, 4)],
-       char: SPRITE[:old], dir: :left, trig: 3),
+exit_ev = ev_named(old_m, "Exit")
+repoint(exit_ev, NAIN, 9, 31, 2)
+out_page = iv(exit_ev, :pages)[0]
+set(iv(out_page, :condition), switch1_valid: true, switch1_id: SW_MIRACLE)
+set(exit_ev, pages: [
+  page(boxes("b", "Old man", "Stay, child! It's pouring out there.", "Come, sit by the fire.") +
+       [scr("pbMoveRoute($game_player, [PBMoveRoute::UP])"), move_wait], trig: 1),
+  out_page,
+])
+old_man = make_event(old_m, "Old man", 9, 7, [
+  page([scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 0)"), wait(10),
+        scr("pbMoveRoute(get_self, [PBMoveRoute::TURN_DOWN])"), wait(6)] +
+       boxes("b", "Old man", "Sit, sit. Dry off by the fire.") +
+       [scr("pbMoveRoute(get_self, [PBMoveRoute::UP, PBMoveRoute::UP, PBMoveRoute::LEFT, PBMoveRoute::TURN_LEFT])"), move_wait, ss_on],
+       char: SPRITE[:old], dir: :up, trig: 3),
+  page(boxes("b", "Old man", "Come, sit by the fire.", "Warm your hands."), char: SPRITE[:old], dir: :left, ss: "A"),
   page(boxes("b", "Old man", "\"No prophets anymore,\" I said.", "What a foolish old man I am.", "A great prophet has come to us!"),
        char: SPRITE[:old], dir: :down, sw: SW_MIRACLE),
 ])
+OLD_ID = iv(old_man, :id)
+# The seat by the fire: stepping next to the oven sits you down, and he starts talking.
+sit = "pbMoveRoute($game_player, ($game_player.x < 6 ? [PBMoveRoute::RIGHT] : $game_player.x > 6 ? [PBMoveRoute::LEFT] : []) + [PBMoveRoute::TURN_RIGHT])"
+story = [cmd(111, 0, [12, "$game_self_switches[[#{OLD_HOUSE}, #{OLD_ID}, \"A\"]]"])] +
+  [scr(sit, 1), cmd(210, 1, []),
+   scr("e = $game_map.events[#{OLD_ID}]; e.moveto(8, 5); e.turn_left", 1), cmd(106, 1, [20])] +
+  ["You sit down by the warm fire."].map { |l| say(l, 1) } +
+  boxes("b", "Old man", "I'm too old to walk with them now.").map { |c| set(c, indent: 1) } +
+  boxes("b", "Old man", "Long ago, a mother at Shunem lost her son.", "That's just over that hill.").map { |c| set(c, indent: 1) } +
+  boxes("b", "Old man", "The prophet Elisha prayed,", "and God gave the boy his life back.").map { |c| set(c, indent: 1) } +
+  boxes("b", "Old man", "But there are no prophets like that anymore.", "Not for a long, long time.").map { |c| set(c, indent: 1) } +
+  [cmd(106, 1, [30]), scr("pbSEPlay(\"Exclaim\")", 1), scr("$game_screen.start_shake(4, 6, 30)", 1), cmd(106, 1, [20]),
+   scr("pbMoveRoute($game_map.events[#{OLD_ID}], [PBMoveRoute::TURN_DOWN])", 1), cmd(106, 1, [10])] +
+  boxes("b", "Old man", "What's all that shouting?", "Go! Go and see what's happening!").map { |c| set(c, indent: 1) } +
+  [sw_on(SW_MIRACLE, 1), set(transfer(NAIN, 9, 31, 4), indent: 1), cmd(0, 1, []), cmd(412, 0, [])]
+[5, 6, 7].each { |x| make_event(old_m, "Fire seat", x, 5, [page(story, trig: 1), hidden(sw: SW_MIRACLE)]) }
 
 # --- the widow's house
 keep_events(widow_m, "Exit", "EV003", "EV004")
@@ -196,11 +217,20 @@ make_event(m, "Nain weather", 29, 39, [page([
 
 # ---- phase 1: the funeral
 old_line = boxes("b", "Old man", "Child! Come in out of the rain.", "My legs won't carry me to the funeral.", "Sit with an old man for a while.")
-walk_in = "pbMoveRoute($game_player, [PBMoveRoute::RIGHT] * 2 + [PBMoveRoute::DOWN] * (31 - $game_player.y) + [PBMoveRoute::RIGHT] * 4 + [PBMoveRoute::TURN_UP])"
+find_old = "$game_map.events.values.find { |e| e.name == \"Old man door\" }"
+walk_a = "pbMoveRoute($game_player, [PBMoveRoute::RIGHT] * 2 + [PBMoveRoute::DOWN] * (31 - $game_player.y) + [PBMoveRoute::RIGHT] * 2)"
+walk_b = "pbMoveRoute($game_player, [PBMoveRoute::RIGHT] * 2 + [PBMoveRoute::TURN_UP])"
+go_in = "pbMoveRoute(#{find_old}, [PBMoveRoute::TURN_UP, PBMoveRoute::WAIT, 6, PBMoveRoute::UP, PBMoveRoute::OPACITY, 0])"
 [23, 24, 25].each do |y|
   make_event(m, "Old man trigger", 3, y, [
-    page([scr("pbExclaim($game_map.events.values.find { |e| e.name == \"Old man door\" })"), wait(20)] + old_line +
-         [scr(walk_in), move_wait, scr("pbSEPlay(\"Door enter\")"), wait(6), transfer(OLD_HOUSE, 9, 9, 8),
+    page([wait(6),
+          # look down the road: the funeral outside the widow's door, and the old man in his doorway
+          scr("pbScrollMapTo(13, 27, 3)"), wait(40),
+          scr("pbExclaim(#{find_old})"), wait(20)] + old_line +
+         [scr("pbScrollMapToPlayer(3)"),
+          scr(walk_a), move_wait,
+          scr(go_in), wait(24), scr("pbSEPlay(\"Door enter\")"),
+          scr(walk_b), move_wait, wait(6), transfer(OLD_HOUSE, 9, 9, 8),
           scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 0)")], trig: 1),
     hidden(sw: SW_MIRACLE),
   ])
