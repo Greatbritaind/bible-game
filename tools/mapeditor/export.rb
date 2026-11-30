@@ -105,11 +105,13 @@ used_ts.keys.sort.each do |tsid|
 end
 
 # every picture in Characters (not just the ones on maps), sorted into groups for the "how they look" picker
-CUSTOM_MEN = ["DAWSON", "Groom NPC", "Man 2", "Man 6", "Market Vendor2", "NPC Apprentice", "NPC Gad", "NPC Jotham", "NPC Sadducee2", "NPC Stonecutter", "NPC Zealot",
-              "Trainer_BIG MAN", "Trainer_FISHERMAN", "Trainer_OLD FISHERMAN", "Trainer_SHEPHERD", "Trainer_TENTMAKER", "aBaruch", "aFarmer 2", "aFisherman2", "aJudean Trainer 1",
-              "aMarket Vendor1", "aNPC Pharisee2", "aNPC Pharisee3", "aNPC Pharisee4", "aNPC Sadducee (1)", "aOld Man 1", "aOld Scribe", "aRoman Soldier1",
-              "trainer_BAKER", "trainer_PHARISEE", "trainer_ROMANSOLDIER", "trainer_SADDUCEE", "trainer_SPICETRADER", "boat_FISHERMAN"]
-CUSTOM_WOMEN = ["Bride NPC", "NPC Hannah", "NPC Miriam", "NPC Stonecutter Woman", "NPC Tirzah", "NPC Zealot Woman", "Women 4", "aPlayer's Mom", "aWoman 1", "aWoman 2",
+# story characters: there is only ONE of each in the game, so they get their own group (don't reuse them for extras)
+STORY = ["DAWSON", "aBaruch", "aOld Scribe", "aPlayer's Mom", "NPC Hannah", "NPC Jotham", "Bride NPC", "Groom NPC", "Trainer_BIG MAN", "trainer_RIVAL1", "trainer_RIVAL2"]
+CUSTOM_MEN = ["Man 2", "Man 6", "NPC Apprentice", "NPC Gad", "NPC Sadducee2", "NPC Stonecutter", "NPC Zealot",
+              "Trainer_FISHERMAN", "Trainer_OLD FISHERMAN", "Trainer_SHEPHERD", "Trainer_TENTMAKER", "aFarmer 2", "aFisherman2", "aJudean Trainer 1",
+              "aNPC Pharisee2", "aNPC Pharisee3", "aNPC Pharisee4", "aNPC Sadducee (1)", "aOld Man 1", "aRoman Soldier1",
+              "trainer_BAKER", "trainer_PHARISEE", "trainer_ROMANSOLDIER", "trainer_SADDUCEE", "boat_FISHERMAN"]
+CUSTOM_WOMEN = ["Market Vendor2", "aMarket Vendor1", "trainer_SPICETRADER", "NPC Miriam", "NPC Stonecutter Woman", "NPC Tirzah", "NPC Zealot Woman", "Women 4", "aWoman 1", "aWoman 2",
                 "trainer_ELDER_F", "trainer_VENDOR_F", "trainer_WEAVER"]
 CUSTOM_KIDS = ["trainer_LITTLEGIRL1", "trainer_LITTLEGIRL2"]
 CUSTOM_THINGS = ["Jars Sprite Sheet"]
@@ -117,6 +119,7 @@ STOCK_WOMEN = %w[03 11 14 16 22 23 26 28].map { |n| "NPC #{n}" } +
               %w[AROMALADY BEAUTY CHANNELER COOLTRAINER_F CRUSHGIRL LADY LASS PAINTER PICNICKER POKEMONRANGER_F PSYCHIC_F SWIMMER_F SWIMMER2_F TEAMROCKET_F].map { |n| "trainer_#{n}" }
 STOCK_KIDS = %w[02 05 08 25 29].map { |n| "NPC #{n}" } + %w[BUGCATCHER TUBER_F TUBER_M TUBER2_F TUBER2_M TWINS YOUNGSTER].map { |n| "trainer_#{n}" }
 def char_group(c)
+  return ["Our game", "Story characters (only one of each)"] if STORY.include?(c)
   return ["Our game", "Men"] if CUSTOM_MEN.include?(c)
   return ["Our game", "Women"] if CUSTOM_WOMEN.include?(c)
   return ["Our game", "Children"] if CUSTOM_KIDS.include?(c)
