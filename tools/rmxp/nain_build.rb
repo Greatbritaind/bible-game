@@ -225,13 +225,20 @@ boulder = iv(load_map(120), :events).values.find { |e| iv(e, :name) == "Strength
   b = Marshal.load(Marshal.dump(boulder)); evs_t = iv(tombs_m, :events); id = evs_t.keys.max + 1
   set(b, id: id, x: x, y: y); evs_t[id] = b
 end
-gastly = make_event(tombs_m, "Tomb Gastly", 14, 9, [
-  hidden,
-  page([scr("pbExclaim(get_self)"), wait(10), scr("GameData::Species.play_cry(:GASTLY)")] + narr("A Gastly is sitting in the tomb!") +
-       [cmd(111, 0, [12, "[1, 4].include?(WildBattle.start(:GASTLY, 18))"]), ss_on(1), cmd(0, 1, []), cmd(412, 0, [])],
-       char: "Followers/GASTLY", var: [V_TOMB, 1], step: true),
-  hidden(ss: "A"),
-])
+# The Gastly can't be seen. Walking up toward the shelf, you feel "a presence..." and it attacks.
+# Beat it or catch it and it's gone for good (the hidden "Tomb Gastly" event keeps track).
+gastly = make_event(tombs_m, "Tomb Gastly", 14, 9, [hidden, hidden(ss: "A")])
+GID = iv(gastly, :id)
+attack = [cmd(111, 0, [12, "!$game_self_switches[[#{TOMBS}, #{GID}, \"A\"]]"])] +
+  ind.([scr("$game_screen.start_flash(Color.new(120, 80, 160, 160), 20)"), wait(10)] + narr("A presence...") +
+       [scr("GameData::Species.play_cry(:GASTLY)"), wait(10)] + narr("A Gastly attacks!") +
+       [scr("WildBattle.start(:GASTLY, 18)\nif [1, 4].include?(pbGet(1))\n  $game_self_switches[[#{TOMBS}, #{GID}, \"A\"]] = true\n  $game_map.need_refresh = true\nend")]) +
+  [cmd(0, 1, []), cmd(412, 0, [])]
+(12..16).each do |x|
+  [9, 10].each do |y|
+    make_event(tombs_m, "Tomb presence", x, y, [page(attack, trig: 1, var: [V_TOMB, 1]), hidden(var: [V_TOMB, 2])])
+  end
+end
 rubble = [[11, 9], [17, 10]].map do |x, y|
   make_event(tombs_m, "Rubble", x, y, [
     page(narr("Stones and dirt from the rain."), char: "Object rock", through: false),
@@ -242,6 +249,13 @@ rubble = [[11, 9], [17, 10]].map do |x, y|
 end
 done = "$game_self_switches[[#{TOMBS}, #{iv(gastly, :id)}, \"A\"]] && " +
        rubble.map { |r| "$game_self_switches[[#{TOMBS}, #{iv(r, :id)}, \"A\"]]" }.join(" && ")
+make_event(tombs_m, "Tomb ready", 1, 1, [
+  hidden,
+  page([cmd(111, 0, [12, done])] + ind.([wait(10)] + narr("The tomb is clear.", "The stone shelf is ready for him.") +
+       [cmd(122, 0, [V_TOMB, V_TOMB, 0, 0, 2]), scr("pbQuestBanner(\"Quest updated\", \"The Quiet Town\") if defined?(pbQuestBanner)")]) +
+       [cmd(0, 1, []), cmd(412, 0, [])], trig: 4, var: [V_TOMB, 1]),
+  hidden(var: [V_TOMB, 2]),
+])
 make_event(tombs_m, "Stone shelf", 14, 8, [
   page(narr("A stone shelf, cut into the rock.")),
   page([cmd(111, 0, [12, done])] + ind.(narr("A stone shelf, cut for him.", "It's ready.") +
