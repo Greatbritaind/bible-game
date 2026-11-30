@@ -242,6 +242,31 @@ unless settings.empty?
   File.binwrite(File.join(data, "MapInfos.rxdata"), Marshal.dump(infos))
 end
 
+# tile settings (they live in the tileset, so every map using it changes): on top (priority), walk, counter
+unless (send["tilesets"] || []).empty?
+  tsf = File.join(data, "Tilesets.rxdata")
+  tilesets = Marshal.load(File.binread(tsf))
+  send["tilesets"].each do |ts|
+    t = tilesets[ts["id"].to_i] or next
+    { "prio" => :priorities, "pass" => :passages }.each do |k, ivar|
+      tab = iv(t, ivar)
+      d = iv(tab, :d)
+      head, vals = d[0, 20], d[20..].unpack("s<*")
+      n = 0
+      (ts[k] || []).each do |tid, old, nv|
+        next if tid >= vals.size
+        report << "  tile #{tid}: #{k} was changed somewhere else since; set it anyway" if vals[tid] != old && vals[tid] != nv
+        vals[tid] = nv
+        n += 1
+      end
+      tab.d = head + vals.pack("s<*")
+      report << "Tiles \"#{iv(t, :name)}\": #{n} #{k == 'prio' ? 'on-top settings' : 'walk/counter settings'} changed" if n > 0
+    end
+  end
+  File.binwrite(tsf, Marshal.dump(tilesets))
+  changed_any = true
+end
+
 if changed_any
   sys = File.join(data, "System.rxdata")
   s = Marshal.load(File.binread(sys))

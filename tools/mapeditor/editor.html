@@ -71,8 +71,11 @@ aside.right { display: flex; flex-direction: column; }
 .ev-title { font-weight: 700; font-size: 15px; }
 .ev-text { font-size: 14px; line-height: 1.45; background: var(--bg); border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; min-height: 90px; max-height: 45vh; overflow: auto; resize: vertical; flex: none; }
 .panel > * { flex: none; }
+.ts-modes { display: flex; gap: 4px; padding: 6px 10px 0; flex-wrap: wrap; }
+.ts-modes button { flex: 1; padding: 4px 6px; font-size: 13px; min-width: 0; }
+.ts-legend { font-size: 13px; padding: 4px 10px 0; color: var(--muted); }
 .panel[hidden] { display: none !important; }
-aside.right.people .palette-wrap, aside.right.people .pal-info, aside.right.people .brushes { display: none; }
+aside.right.people .palette-wrap, aside.right.people .pal-info, aside.right.people .brushes, aside.right.people .ts-modes, aside.right.people .ts-legend { display: none; }
 aside.right.people .panel { max-height: none; flex: 1; border-top: 0; }
 .ev-name { display: flex; gap: 6px; } .ev-name input { flex: 1; min-width: 0; font-weight: 700; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: inherit; font-size: 15px; }
 .bgm-row { display: flex; gap: 6px; } .bgm-row select { flex: 1; min-width: 0; }
@@ -219,6 +222,13 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
 
     <aside class="right closed" id="right">
       <div class="side-head"><h2 id="right-title">Tiles</h2><span id="pal-ts" class="hint"></span></div>
+      <div class="ts-modes" role="group" aria-label="What clicking a tile does">
+        <button type="button" data-tsmode="paint" class="on" title="Pick tiles to paint">🖌 Paint</button>
+        <button type="button" data-tsmode="prio" title="Set which tiles draw over people">⬆ On top</button>
+        <button type="button" data-tsmode="pass" title="Set which tiles you can walk on">🚶 Walk</button>
+        <button type="button" data-tsmode="counter" title="Set counters you can talk across">💬 Counter</button>
+      </div>
+      <p class="ts-legend" id="ts-legend" hidden></p>
       <div class="palette-wrap"><canvas id="palette" width="256" height="32"></canvas></div>
       <p class="pal-info" id="pal-info">Click a tile, or drag to pick a block of tiles. The top row is the moving tiles (water, flowers…).</p>
       <div class="brushes" id="brushes">
@@ -318,6 +328,9 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <details class="help-item"><summary>Rename someone (or a door)</summary><p>Click them in 🧍 People and type in the name box at the top, then press Enter. The name is only for you and Claude; players don&#x27;t see it.</p></details>
     <details class="help-item"><summary>Make someone a pot, rock or sign</summary><p>Click them, press 🎭 Change how they look, then 🧱 Tiles from this map and click a tile.</p></details>
     <details class="help-item"><summary>Hear a song before picking it</summary><p>⚙ Map Settings → pick a song under Music → ▶ Preview. It plays the first half minute.</p></details>
+    <details class="help-item"><summary>Make a tile draw over people (counter top, roof)</summary><p>Above the tiles, press ⬆ On top, then click the tiles. ⬆ tiles cover people standing under them. For a counter: ⬆ on the top part, not on the front, so the player can stand in front of it. This changes every map that uses those tiles.</p></details>
+    <details class="help-item"><summary>Make a tile walkable or blocked</summary><p>Above the tiles, press 🚶 Walk, then click tiles to switch between ○ (walk) and ✕ (blocked). Press 🖌 Paint to go back to painting.</p></details>
+    <details class="help-item"><summary>Talk to someone across a counter</summary><p>Press 💬 Counter above the tiles and click the counter tiles. The player can then talk to the person behind it.</p></details>
     <details class="help-item"><summary>Put someone back</summary><p>Click them and press “Put back where it was”.</p></details>
     <details class="help-item"><summary>Copy someone to another map</summary><p>Click them, press 📋 Copy, open the other map, press Paste and click a tile. Copied doors lead to the same place, and copied trainers fight the same battle.</p></details>
     <details class="help-item"><summary>Remove someone</summary><p>Click them, press 🗑 Remove and tap again. Bring them back from the People panel until you send.</p></details>
@@ -408,6 +421,8 @@ let showGrid = store.get("me.grid", true), showWalk = false, dimOthers = store.g
 let brush = { w: 1, h: 1, ids: [0] };       // from the palette
 let stamp = null;             // from copy: {w, h, layers: [Int16Array x3]}
 let selection = null;         // {x, y, w, h}
+let tsDrafts = store.get("me.tsdrafts", {});  // tilesetId -> {prio: {tile: [old, new]}, pass: {tile: [old, new]}}  (tile settings belong to the tileset, so every map using it changes)
+let tsMode = "paint";
 let drafts = store.get("me.drafts", {});    // mapId -> {v, cells: {idx: [old, new]}, ev: {id: [ox, oy, x, y]}, full?: {w, h, d}, isNew?: {...}}
 let undoStack = [], redoStack = [];
 let db = null, notes = [], sends = [], brushes = [];
@@ -436,6 +451,11 @@ async function boot() {
   applied = new Set(INDEX.applied || []);
   for (const [id, t] of Object.entries(INDEX.tilesets)) {
     TS[id] = { ...t, pass: b64ToI16(t.passages), prio: b64ToI16(t.priorities) };
+  }
+  for (const [tsid, td] of Object.entries(tsDrafts)) {
+    const t = TS[tsid]; if (!t) { delete tsDrafts[tsid]; continue; }
+    for (const [tid, [, n]] of Object.entries(td.prio || {})) t.prio[+tid] = n;
+    for (const [tid, [, n]] of Object.entries(td.pass || {})) t.pass[+tid] = n;
   }
   $("sync").textContent = `Maps as of ${fmtDate(INDEX.built)}` + (INDEX.pcSaved ? ` · last saved to your PC ${fmtDate(INDEX.pcSaved)}` : "");
   cleanDrafts();
@@ -686,6 +706,7 @@ function drawNow() {
     }
     vctx.globalAlpha = 1;
     drawEvents(cur.events);
+    drawOverPeople();
   }
   if (baMode) {
     vctx.restore();
@@ -706,6 +727,16 @@ function drawNow() {
     vctx.setLineDash([]);
   }
   drawCursor();
+}
+// ⬆ tiles (priority) cover people standing under them, like in the game
+function drawOverPeople() {
+  const t = TS[cur.ts]; const n = cur.w * cur.h;
+  const spots = new Set();
+  for (const e of cur.events) if (e.c) { spots.add(e.y * cur.w + e.x); if (e.y > 0) spots.add((e.y - 1) * cur.w + e.x); }
+  for (const xy of spots) for (let z = 0; z < 3; z++) {
+    const id = cur.data[z * n + xy];
+    if (id && (t.prio[id] || 0) > 0) drawTile(vctx, cur.ts, id, (xy % cur.w) * T, Math.floor(xy / cur.w) * T);
+  }
 }
 function beforeEvents() {
   const d = drafts[cur.id]?.ev || {};
@@ -846,13 +877,76 @@ function drawPalette() {
   pctx.fillStyle = "rgba(255,255,255,.08)"; pctx.fillRect(0, 0, T, T);
   pctx.fillStyle = "#c9b88f"; pctx.font = "10px sans-serif"; pctx.textAlign = "center"; pctx.fillText("empty", 16, 19);
   if (img) pctx.drawImage(img, 0, T);
+  if (tsMode !== "paint") { drawTileMarks(t, img); return; }
   pctx.strokeStyle = "#5aa2ff"; pctx.lineWidth = 3;
   pctx.strokeRect(palSel.x * T + 1.5, palSel.y * T + 1.5, palSel.w * T - 3, palSel.h * T - 3);
+}
+// tile settings: marks on each tile for the setting being edited
+function drawTileMarks(t, img) {
+  const rows = pal.height / T;
+  pctx.font = "bold 15px sans-serif"; pctx.textAlign = "center"; pctx.textBaseline = "middle";
+  for (let y = 0; y < rows; y++) for (let x = 0; x < 8; x++) {
+    if (y === 0 && x === 0) continue;
+    const id = palId(x, y);
+    const px = x * T, py = y * T;
+    let mark = null, col = null;
+    if (tsMode === "prio") { const p = t.prio[id] || 0; if (p > 0) { mark = p > 1 ? "⬆" + p : "⬆"; col = "#5aa2ff"; } }
+    else if (tsMode === "pass") { const b = (t.pass[id] || 0) & 0x0f; if (b === 0x0f) { mark = "✕"; col = "#e04040"; } else if (b) { mark = "◐"; col = "#f0a040"; } else { mark = "○"; col = "#3fae5a"; } }
+    else if (tsMode === "counter") { if ((t.pass[id] || 0) & 0x80) { mark = "💬"; col = "#f2c230"; } }
+    const changed = tsDrafts[cur.ts]?.[tsMode === "prio" ? "prio" : "pass"]?.[id];
+    if (mark) {
+      pctx.fillStyle = "rgba(20,16,10,.55)"; pctx.fillRect(px + 7, py + 7, 18, 18);
+      pctx.fillStyle = col; pctx.fillText(mark, px + 16, py + 17);
+    }
+    if (changed) { pctx.strokeStyle = "#f2c230"; pctx.lineWidth = 2; pctx.strokeRect(px + 1, py + 1, T - 2, T - 2); }
+  }
+}
+const TS_LEGEND = {
+  prio: "Click tiles to switch ⬆ on or off. ⬆ tiles draw over people (like the top of a counter or a roof). Every map with these tiles changes.",
+  pass: "Click tiles to switch between ○ walk on it and ✕ blocked. ◐ means blocked on some sides only (clicking makes it fully open or fully blocked).",
+  counter: "Click tiles to switch 💬 on or off. 💬 counters let the player talk to someone standing on the other side.",
+};
+function setTsMode(m) {
+  tsMode = m;
+  document.querySelectorAll("[data-tsmode]").forEach((b) => b.classList.toggle("on", b.dataset.tsmode === m));
+  $("ts-legend").hidden = m === "paint"; $("ts-legend").textContent = TS_LEGEND[m] || "";
+  $("pal-info").hidden = m !== "paint";
+  if (cur) drawPalette();
+}
+document.querySelectorAll("[data-tsmode]").forEach((b) => (b.onclick = () => setTsMode(b.dataset.tsmode)));
+function setTileProp(id, kind, value) {
+  const t = TS[cur.ts];
+  const key = kind === "prio" ? "prio" : "pass";
+  const td = tsDrafts[cur.ts] ?? (tsDrafts[cur.ts] = {});
+  const box = td[key] ?? (td[key] = {});
+  const old = box[id] ? box[id][0] : t[key][id] || 0;
+  if (value === old) delete box[id]; else box[id] = [old, value];
+  if (!Object.keys(box).length) delete td[key];
+  if (!Object.keys(td).length) delete tsDrafts[cur.ts];
+  t[key][id] = value;
+  store.set("me.tsdrafts", tsDrafts);
+}
+function tileToggleValue(id) {
+  const t = TS[cur.ts];
+  if (tsMode === "prio") return (t.prio[id] || 0) > 0 ? 0 : 1;
+  const p = t.pass[id] || 0;
+  if (tsMode === "pass") return (p & 0x0f) === 0x0f ? p & ~0x0f : p | 0x0f;
+  return p ^ 0x80;
 }
 const palId = (x, y) => (y === 0 ? (x === 0 ? 0 : x * 48) : 384 + (y - 1) * 8 + x);
 let palDrag = null;
 pal.addEventListener("pointerdown", (e) => {
   const x = Math.floor(e.offsetX / (pal.clientWidth / 8)), y = Math.floor(e.offsetY / (pal.clientWidth / 8));
+  if (tsMode !== "paint") {
+    const id = palId(x, y);
+    if (!id) return;
+    const v = tileToggleValue(id);
+    palDrag = { setting: true, value: v, kind: tsMode, done: new Set([id]) };
+    setTileProp(id, tsMode, tsMode === "prio" ? v : v);
+    pal.setPointerCapture(e.pointerId);
+    drawPalette(); draw(); updateSendCount();
+    return;
+  }
   palDrag = { x, y };
   setPal(x, y, x, y);
   pal.setPointerCapture(e.pointerId);
@@ -860,6 +954,22 @@ pal.addEventListener("pointerdown", (e) => {
 pal.addEventListener("pointermove", (e) => {
   if (!palDrag) return;
   const s = pal.clientWidth / 8;
+  if (palDrag.setting) {
+    const x = Math.floor(e.offsetX / s), y = Math.floor(e.offsetY / s);
+    if (x < 0 || x > 7 || y < 0) return;
+    const id = palId(x, y);
+    if (!id || palDrag.done.has(id)) return;
+    palDrag.done.add(id);
+    // dragging spreads the same choice (on/off) across tiles
+    const t = TS[cur.ts];
+    let v;
+    if (palDrag.kind === "prio") v = palDrag.value;
+    else if (palDrag.kind === "pass") v = ((t.pass[id] || 0) & ~0x0f) | (palDrag.value & 0x0f);
+    else v = ((t.pass[id] || 0) & ~0x80) | (palDrag.value & 0x80);
+    setTileProp(id, palDrag.kind, v);
+    drawPalette(); draw(); updateSendCount();
+    return;
+  }
   setPal(palDrag.x, palDrag.y, Math.max(0, Math.min(7, Math.floor(e.offsetX / s))), Math.max(0, Math.floor(e.offsetY / s)));
 });
 pal.addEventListener("pointerup", () => { palDrag = null; });
@@ -1658,7 +1768,7 @@ $("help-search").addEventListener("input", () => {
 
 // ---------------------------------------------------------------- sending to Claude
 function updateSendCount() {
-  const n = Object.keys(drafts).length;
+  const n = Object.keys(drafts).length + Object.keys(tsDrafts).length;
   $("send-count").textContent = String(n);
   $("send-btn").disabled = false;
 }
@@ -1679,16 +1789,27 @@ function describeDraft(id, d) {
   if (d.set) bits.push("settings changed");
   return bits.join(" · ") || "changes";
 }
+function describeTs(tsid) {
+  const td = tsDrafts[tsid]; const bits = [];
+  const p = Object.keys(td.prio || {}).length, w = Object.keys(td.pass || {}).length;
+  if (p) bits.push(`${p} ${p === 1 ? "tile" : "tiles"} on top or not`);
+  if (w) bits.push(`${w} ${w === 1 ? "tile" : "tiles"} walk or counter`);
+  return bits.join(" · ");
+}
 $("send-btn").onclick = () => {
   const ids = Object.keys(drafts);
-  $("send-list").replaceChildren(...(ids.length ? ids.map((id) => { const it = el("div", "item"); it.append(el("strong", null, mapName(id)), el("span", "hint", describeDraft(id, drafts[id]))); return it; }) : [el("p", "empty", "Nothing to send yet. Paint a map or move someone first. (Notes reach Claude as soon as you save them.)")]));
-  $("send-go").disabled = !ids.length || !db;
-  if (!db && ids.length) $("send-list").append(el("p", "empty", "Sending needs this page open in Claude."));
+  const tsIds = Object.keys(tsDrafts);
+  const rows = ids.map((id) => { const it = el("div", "item"); it.append(el("strong", null, mapName(id)), el("span", "hint", describeDraft(id, drafts[id]))); return it; })
+    .concat(tsIds.map((tsid) => { const it = el("div", "item"); it.append(el("strong", null, `Tiles: ${TS[tsid]?.name || tsid}`), el("span", "hint", describeTs(tsid) + " (every map with these tiles)")); return it; }));
+  $("send-list").replaceChildren(...(rows.length ? rows : [el("p", "empty", "Nothing to send yet. Paint a map or move someone first. (Notes reach Claude as soon as you save them.)")]));
+  $("send-go").disabled = !rows.length || !db;
+  if (!db && rows.length) $("send-list").append(el("p", "empty", "Sending needs this page open in Claude."));
   openDrawer("send-drawer");
 };
 $("send-go").onclick = async () => {
   const ids = Object.keys(drafts);
-  if (!ids.length || !db) return;
+  const tsIds = Object.keys(tsDrafts);
+  if ((!ids.length && !tsIds.length) || !db) return;
   const maps = ids.map((id) => {
     const d = drafts[id];
     const out = { id, name: mapName(id), v: d.v, cells: Object.entries(d.cells || {}).map(([i, [o, n]]) => [+i, o, n]), ev: Object.entries(d.ev || {}).map(([eid, [ox, oy, x, y]]) => [+eid, ox, oy, x, y]) };
@@ -1701,12 +1822,14 @@ $("send-go").onclick = async () => {
     if (d.set) out.set = d.set;
     return out;
   });
-  const body = { created: Date.now(), status: "sent", message: $("send-msg").value.trim(), maps, summary: ids.map((id) => `${mapName(id)}: ${describeDraft(id, drafts[id])}`).join("\n") };
+  const body = { created: Date.now(), status: "sent", message: $("send-msg").value.trim(), maps, summary: ids.map((id) => `${mapName(id)}: ${describeDraft(id, drafts[id])}`).concat(tsIds.map((t) => `Tiles ${TS[t]?.name || t}: ${describeTs(t)}`)).join("\n") };
+  if (tsIds.length) body.tilesets = tsIds.map((t) => ({ id: +t, name: TS[t]?.name || "", prio: Object.entries(tsDrafts[t].prio || {}).map(([k, [o, n]]) => [+k, o, n]), pass: Object.entries(tsDrafts[t].pass || {}).map(([k, [o, n]]) => [+k, o, n]) }));
   if (JSON.stringify(body).length > 240000) { toast("That's too much for one send. Send a few maps at a time (Undo all on some, send, then redo)."); return; }
   $("send-go").disabled = true;
   try {
     await db.collection("sends").add(body);
     drafts = {}; saveDrafts();
+    tsDrafts = {}; store.set("me.tsdrafts", tsDrafts);
     $("send-msg").value = "";
     closeDrawers();
     toast("Sent! Tell Claude in the chat.");
