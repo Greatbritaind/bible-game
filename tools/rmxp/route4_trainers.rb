@@ -34,7 +34,7 @@ TRAINERS = [
   [:THRESHER, "Micah", "Blown away like chaff.", [[:SANDSHREW, 20], [:PIDGEOTTO, 21]], 42, 18, 4, "aJudean Trainer 1", "b",
    ["The wind takes the chaff.", "Watch out!"], ["We toss the grain up into the wind.", "The grain falls. The chaff blows away."]],
   [:ELDER, "Elkanah", "My old bones are tired now.", [[:NIDORINO, 21], [:PONYTA, 22]], 49, 20, 5, "aOld Man 1", "b",
-   ["I've walked this valley for seventy years.", "Show me what you've got."], ["Listen. Do you hear Nain?", "This morning they were all crying."]],
+   ["I've walked this valley for seventy years.", "Show me what you've got."], ["Listen. Do you hear Nain?", "They're all crying."]],
 ]
 ENC = [[20, :MAREEP, 17, 20], [15, :ODDISH, 17, 20], [13, :SPEAROW, 17, 20], [10, :NIDORANfE, 17, 20], [10, :NIDORANmA, 17, 20],
        [10, :PONYTA, 18, 21], [8, :COMBEE, 17, 20], [8, :DEERLING, 18, 21], [4, :MUDBRAY, 19, 21], [2, :TAUROS, 20, 21]]

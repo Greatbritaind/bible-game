@@ -31,6 +31,7 @@ module RTJQuests
   CAPERNAUM = 42
   CANA = 86
   NAZARETH = 112
+  NAIN = 126
   ARBEL_FOREST = 84
   EZER = 9        # Arbel Forest event that battles Ezer and Tova; self switch A is on after
   BARUCH = [112, 15]
@@ -82,11 +83,12 @@ module RTJQuests
       { text: "Go through the Nazareth Caves to reach Nazareth.", short: "Go through the caves", done: -> { visited?(NAZARETH) } },
       { text: "Earn the Nazareth Seal from Master Jotham at the Seal House.", short: "Beat Master Jotham", done: -> { $player.badges[1] } },
     ] },
-    { id: :NAIN, title: "The Quiet Town", type: :main, built: false, giver: "", where: "Nain", steps: [
-      { text: "Take Route 4 east to Nain. The road is through Eli's house.", short: "Take Route 4 to Nain", done: -> { false } },
-      { text: "Walk through Nain and see what is happening.", short: "See what's happening", done: -> { false } },
+    { id: :NAIN, title: "The Quiet Town", type: :main, built: true, giver: "", where: "Nain",
+      verse: ["\"Young man, I say", "to you, get up!\"", "Luke 7:14"], steps: [
+      { text: "Take Route 4 east to Nain. The road is through Eli's house.", short: "Take Route 4 to Nain", done: -> { visited?(NAIN) } },
+      { text: "Walk through Nain and see what is happening.", short: "See what's happening", done: -> { $game_switches[71] } },
     ] },
-    { id: :BACK_CAPERNAUM, title: "Back to Capernaum", type: :main, built: false, giver: "", where: "Capernaum", steps: [
+    { id: :BACK_CAPERNAUM, title: "Back to Capernaum", type: :main, built: true, giver: "", where: "Capernaum", steps: [
       { text: "Take the Tabor road north, back to Capernaum.", short: "Go back to Capernaum", done: -> { false } },
       { text: "Try the Seal House in Capernaum. You have two seals now.", short: "Try the Seal House", done: -> { false } },
       { text: "Find the guild's stolen strongbox in the Arbel Forest cave.", short: "Find the strongbox", done: -> { false } },
