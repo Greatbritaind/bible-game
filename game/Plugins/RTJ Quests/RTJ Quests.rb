@@ -172,6 +172,12 @@ module RTJQuests
       # Finishes at the ending scene with Ezra, never by count, so no one gets stuck.
       { text: "Find things people give you. Keep them in Ezra's case.", short: -> { "Collect (#{(pbWitnessCount rescue 0)} so far)" }, done: -> { false } },
     ] },
+    { id: :LEVI_DINNER, title: "Levi's Dinner", type: :side, built: true, var: 37, last: 2,
+      giver: "Levi's servant", where: "Capernaum",
+      verse: ["\"It's not the healthy", "who need a doctor.", "It's the sick.\"  Mark 2:17"],
+      appears: -> { $game_switches[73] }, steps: [
+      { text: "Go to the dinner at Levi's house in Capernaum.", short: "Go to Levi's dinner", done: -> { RTJQuests.var(37) >= 2 } },
+    ] },
     { id: :FATHER, title: "A Letter from Father", type: :side, built: false, giver: "", where: "Route 2",
       appears: -> { false }, steps: [
       { text: "Visit the old courier's house on Route 2.", short: "Visit the courier's house", done: -> { false } },
