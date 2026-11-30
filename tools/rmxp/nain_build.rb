@@ -405,7 +405,7 @@ gate_scene = [wait(4), scr(walk_to(23, 24)), move_wait, scr("pbMoveRoute($game_p
   boxes("r", "Woman", "A great prophet has come to us!") +
   boxes("b", "Man", "God has come to help his people!") +
   [wait(10), scr("$game_screen.start_tone_change(Tone.new(-255, -255, -255, 0), 20)"), wait(24),
-   sw_on(SW_ARRIVED), scr("$game_map.refresh"), wait(20),
+   sw_on(SW_ARRIVED), scr("$game_map.refresh"), wait(50),
    scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 16)"),
    scr("pbQuestBanner(\"Quest complete!\", \"The Quiet Town\") if defined?(pbQuestBanner)")]
 pass_tbl = Marshal.load(File.binread(File.join(D, "Tilesets.rxdata")))[iv(m, :tileset_id)]
