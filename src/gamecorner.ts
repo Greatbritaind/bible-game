@@ -1,5 +1,5 @@
 // The Game Corner card: a Gimkit-style "Classic" quiz round during a class session. The teacher picks
-// a question set and starts the round on host.html; students talk to the host in the Capernaum Game
+// a question set and starts the round on host.html; students sit at a seat in the Cana Game
 // Corner, and this big card covers the game. Right answers earn coins; coins buy upgrades that earn
 // more coins. Your coins are your score, and they stay in the round (nothing carries into the game).
 //

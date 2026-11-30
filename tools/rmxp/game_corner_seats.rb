@@ -1,4 +1,4 @@
-# Capernaum Game Corner (map 124): a quiz parchment at each seat, the Seller and the Trader behind the
+# Cana Game Corner (map 124; it was built as the Capernaum Game Corner): a quiz parchment at each seat, the Seller and the Trader behind the
 # counter, and the exit door that stays shut while the teacher has the class there.
 # Usage: ruby tools/rmxp/game_corner_seats.rb game   (safe to run again: it replaces its own parchments)
 require_relative "stubs.rb"

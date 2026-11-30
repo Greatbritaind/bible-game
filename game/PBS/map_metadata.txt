@@ -551,6 +551,6 @@ Name = Nazareth
 Outdoor = true
 Weather = Rain,10
 #-------------------------------
-[124]   # Capernaum Game Corner
-Name = Capernaum Game Corner
-MapPosition = 2,16,3
+[124]   # Cana Game Corner
+Name = Cana Game Corner
+MapPosition = 2,13,5

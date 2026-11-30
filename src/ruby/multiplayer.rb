@@ -859,7 +859,7 @@ module RTJMP
     teleport(*spot)
   end
 
-  # ---------------------------------------------------------------- the Capernaum Game Corner (map 124)
+  # ---------------------------------------------------------------- the Cana Game Corner (map 124, through the door that was Cana House 5)
   # Seats: a quiz parchment on the table in front of each chair. In class it opens the teacher's round
   # (and the room stays locked until the teacher sends everyone back). Solo, a round costs coins and
   # good play wins coins back. The Seller sells coins; the Trader swaps coins for prizes.

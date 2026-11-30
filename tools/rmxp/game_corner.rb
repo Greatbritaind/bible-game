@@ -1,3 +1,4 @@
+# NOTE: historical. The Game Corner later moved to Cana (door ev13 on map 86, the old Cana House 5 door); do not run again.
 # Capernaum Game Corner (class quiz rounds). A copy of the Upper Left House (Capernaum) for Britain to
 # decorate, opened from the empty house by the market (door at 31,13), with a host by the back wall.
 # Usage: ruby game_corner.rb GAME_DIR      (safe to run again)
