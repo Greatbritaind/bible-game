@@ -213,6 +213,11 @@ out = []
 3.times { |z| ch.times { |y| cw.times { |x| out << cells[z * sw * sh + (cy + y) * sw + (cx + x)] } } }
 set(src, d: [3, cw, ch, 3, cw * ch * 3].pack("l<5") + out.pack("s<*"))
 set(tombs_m, width: cw, height: ch, autoplay_bgm: true)
+# Britain's stone shelf on the back wall (Caves tiles 2168-2169, from tools/rmxp/cave_shelf.rb) in place of the dripping water
+tc = iv(src, :d)[20..].unpack("s<*")
+tc[1 * cw * ch + 8 * cw + 13] = 2168; tc[1 * cw * ch + 8 * cw + 14] = 2169
+tc[1 * cw * ch + 9 * cw + 13] = 0; tc[1 * cw * ch + 9 * cw + 14] = 0
+set(src, d: iv(src, :d)[0, 20] + tc.pack("s<*"))
 iv(tombs_m, :events).clear
 make_event(tombs_m, "Exit", 9, 2, [page([transfer(NAIN, 23, 17, 2)], trig: 1)])
 make_event(tombs_m, "Darkness", 0, 0, [page([wait(12), scr("$game_screen.start_tone_change(Tone.new(-70, -70, -50, 40), 0)"), erase], trig: 4)])
@@ -256,7 +261,7 @@ make_event(tombs_m, "Tomb ready", 1, 1, [
        [cmd(0, 1, []), cmd(412, 0, [])], trig: 4, var: [V_TOMB, 1]),
   hidden(var: [V_TOMB, 2]),
 ])
-make_event(tombs_m, "Stone shelf", 14, 8, [
+shelf_pages = ->() { [
   page(narr("A stone shelf, cut into the rock.")),
   page([cmd(111, 0, [12, done])] + ind.(narr("A stone shelf, cut for him.", "It's ready.") +
        [cmd(122, 0, [V_TOMB, V_TOMB, 0, 0, 2]), scr("pbQuestBanner(\"Quest updated\", \"The Quiet Town\") if defined?(pbQuestBanner)")]) +
@@ -264,7 +269,8 @@ make_event(tombs_m, "Stone shelf", 14, 8, [
        var: [V_TOMB, 1]),
   page(narr("A stone shelf, cut for him.", "It's ready."), var: [V_TOMB, 2]),
   page(narr("This tomb was cut for the widow's son.", "It was never used."), sw: SW_ARRIVED),
-])
+] }
+[13, 14].each { |x| make_event(tombs_m, "Stone shelf", x, 8, shelf_pages.()) }
 
 make_event(tombs_m, "HiddenItem", 17, 12, [
   page([cmd(111, 0, [12, "pbItemBall(:SPELLTAG)"]), ss_on(1), cmd(0, 1, []), cmd(412, 0, [])]),
