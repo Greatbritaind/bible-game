@@ -41,7 +41,7 @@ def narr(*lines) = lines.map { |l| say(l) }
 $tmpl_event = iv(load_map(NAIN), :events)[1] || iv(load_map(ROUTE4), :events).values.first
 DIRS = { down: 2, left: 4, right: 6, up: 8 }
 def page(list = [], char: "", dir: :down, tile: 0, trig: 0, sw: nil, sw2: nil, ss: nil, move: 0, through: nil,
-         step: false, fix: false, speed: 3, freq: 3)
+         step: false, fix: false, speed: 3, freq: 3, route: nil)
   pg = Marshal.load(Marshal.dump(iv($tmpl_event, :pages)[0]))
   c = iv(pg, :condition)
   set(c, switch1_valid: !!sw, switch2_valid: !!sw2, variable_valid: false, self_switch_valid: !!ss)
@@ -51,7 +51,10 @@ def page(list = [], char: "", dir: :down, tile: 0, trig: 0, sw: nil, sw2: nil, s
   set(iv(pg, :graphic), character_name: char, character_hue: 0, direction: DIRS[dir] || dir, pattern: 0, tile_id: tile,
                         opacity: 255, blend_type: 0)
   through = (char.empty? && tile == 0) if through.nil?
-  route = iv(pg, :move_route); set(route, repeat: true, skippable: false, list: [iv(route, :list).last])
+  mr = iv(pg, :move_route); term = iv(mr, :list).last
+  mk = ->(code) { set(Marshal.load(Marshal.dump(term)), code: code, parameters: []) }
+  set(mr, repeat: true, skippable: false, list: (route || []).map { |c| mk.(c) } + [term])
+  move = 3 if route
   set(pg, move_type: move, move_speed: speed, move_frequency: freq, walk_anime: true, step_anime: step,
           direction_fix: fix, through: through, always_on_top: false, trigger: trig, list: list + [cmd(0, 0, [])])
 end
@@ -218,17 +221,37 @@ make_event(m, "Nain weather", 29, 39, [page([
 # ---- phase 1: the funeral
 old_line = boxes("b", "Old man", "Child! Come in out of the rain.", "My legs won't carry me to the funeral.", "Sit with an old man for a while.")
 find_old = "$game_map.events.values.find { |e| e.name == \"Old man door\" }"
-walk_a = "pbMoveRoute($game_player, [PBMoveRoute::RIGHT] * 2 + [PBMoveRoute::DOWN] * (31 - $game_player.y) + [PBMoveRoute::RIGHT] * 2)"
-walk_b = "pbMoveRoute($game_player, [PBMoveRoute::RIGHT] * 2 + [PBMoveRoute::TURN_UP])"
+# Walk the player to the old man's door (9,31) by the shortest open path, stopping two steps short.
+walk_a = <<~RUBY
+  tx, ty = 9, 31
+  start = [$game_player.x, $game_player.y]
+  prev = { start => nil }; q = [start]
+  until q.empty?
+    c = q.shift
+    break if c == [tx, ty]
+    [[0, 1, 2], [-1, 0, 4], [1, 0, 6], [0, -1, 8]].each do |dx, dy, d|
+      n = [c[0] + dx, c[1] + dy]
+      next if prev.key?(n) || !$game_map.valid?(n[0], n[1]) || !$game_map.passable?(c[0], c[1], d)
+      prev[n] = c; q << n
+    end
+  end
+  path = []; c = [tx, ty]
+  while prev[c]
+    pr = prev[c]
+    path.unshift(c[0] > pr[0] ? PBMoveRoute::RIGHT : c[0] < pr[0] ? PBMoveRoute::LEFT : c[1] > pr[1] ? PBMoveRoute::DOWN : PBMoveRoute::UP)
+    c = pr
+  end
+  $nain_last_steps = path.last(2)
+  pbMoveRoute($game_player, path[0...-2]) if path.size > 2
+RUBY
+walk_b = "pbMoveRoute($game_player, $nain_last_steps + [PBMoveRoute::TURN_UP])"
 go_in = "pbMoveRoute(#{find_old}, [PBMoveRoute::TURN_UP, PBMoveRoute::WAIT, 6, PBMoveRoute::UP, PBMoveRoute::OPACITY, 0])"
-[23, 24, 25].each do |y|
-  make_event(m, "Old man trigger", 3, y, [
-    page([wait(6),
-          # look down the road: the funeral outside the widow's door, and the old man in his doorway
-          scr("pbScrollMapTo(13, 27, 3)"), wait(40),
-          scr("pbExclaim(#{find_old})"), wait(20)] + old_line +
-         [scr("pbScrollMapToPlayer(3)"),
-          scr(walk_a), move_wait,
+# The old man calls you in when you come near his house (in front of his door, or along its west side).
+zone = (5..13).flat_map { |x| (31..33).map { |y| [x, y] } } + (5..7).flat_map { |x| (28..30).map { |y| [x, y] } }
+zone.each do |x, y|
+  make_event(m, "Old man trigger", x, y, [
+    page([scr("pbExclaim(#{find_old})"), wait(20), scr("pbMoveRoute(#{find_old}, [PBMoveRoute::TURN_TOWARD_PLAYER])")] + old_line +
+         [scr(walk_a), move_wait,
           scr(go_in), wait(24), scr("pbSEPlay(\"Door enter\")"),
           scr(walk_b), move_wait, wait(6), transfer(OLD_HOUSE, 9, 9, 8),
           scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 0)")], trig: 1),
@@ -238,24 +261,34 @@ end
 # The old man stands in his doorway; after the miracle this is just his door.
 make_event(m, "Old man door", 9, 30, [page(old_line, char: SPRITE[:old]), door_page(OLD_HOUSE, 9, 9, 8, sw: SW_MIRACLE)])
 
-# The procession outside the widow's door: the mother in front, then the casket with three carriers on each side.
-make_event(m, "Procession: mother", 14, 26, p1(page(narr("*She is crying too hard to speak.*".delete("*")), char: SPRITE[:mother], dir: :left)))
-make_event(m, "Procession: casket", 16, 26, p1(page(narr("A young man lies still, wrapped in cloth."), tile: CASKET[:tile], through: false)))
+# The funeral procession marches slowly around the bottom houses, past the old man's door:
+# west along the main road, down the west side, east along the bottom, and back up by the widow's door.
+# The casket and its six carriers move as one block (3 by 3); the mother walks ahead, the mourners follow behind.
+ML, MD, MR, MU = 2, 1, 3, 4   # PBMoveRoute LEFT, DOWN, RIGHT, UP
+LOOP = [ML] * 13 + [MD] * 6 + [MR] * 13 + [MU] * 6
+lpath = [[19, 26]]
+LOOP.each { |d| x, y = lpath.last; lpath << { ML => [x - 1, y], MR => [x + 1, y], MU => [x, y - 1], MD => [x, y + 1] }[d] }
+lpath.pop
+pro = ->(name, k, dx, dy, lines, look) {
+  cx, cy = lpath[k % lpath.size]
+  make_event(m, name, cx + dx, cy + dy, p1(page(lines, char: look.is_a?(String) ? look : "", tile: look.is_a?(Integer) ? look : 0,
+                                                dir: :left, through: true, route: LOOP.rotate(k), speed: 2, freq: 6)))
+}
 carrier = boxes("b", "Carrier", "We'll carry him out to the tombs.", "It's the last thing we can do for him.")
-[[15, 25, "Man 6"], [16, 25, "NPC Gad"], [17, 25, "aFarmer 2"], [15, 27, "NPC Stonecutter"], [16, 27, "Trainer_SHEPHERD"], [17, 27, "aFisherman2"]].each do |x, y, s|
-  make_event(m, "Procession: carrier", x, y, p1(page(carrier, char: s, dir: :left)))
+pro.("Procession: casket", 0, 0, 0, narr("A young man lies still, wrapped in cloth."), CASKET[:tile])
+[[-1, -1, "Man 6"], [0, -1, "NPC Gad"], [1, -1, "aFarmer 2"], [-1, 1, "NPC Stonecutter"], [0, 1, "Trainer_SHEPHERD"], [1, 1, "aFisherman2"]].each do |dx, dy, look|
+  pro.("Procession: carrier", 0, dx, dy, carrier, look)
 end
-make_event(m, "Procession: mourner", 13, 25, p1(page(boxes("r", "Mourner", "Oh, the poor boy!", "Oh, his poor mother!"), char: "NPC Tirzah", dir: :left)))
-flute = narr("A slow, sad song plays on the flute.")
-make_event(m, "Procession: flute", 13, 27, p1(page(flute, char: "aJudean Trainer 1", dir: :left)))
-make_event(m, "Procession: flute", 19, 25, p1(page(flute, char: "NPC Apprentice", dir: :left)))
+pro.("Procession: mother", 3, 0, 0, narr("She is crying too hard to speak."), SPRITE[:mother])
 man_l = boxes("b", "Man", "She buried her husband last year.", "Now her only son.")
 woman_l = boxes("r", "Woman", "Who will take care of her now?")
-make_event(m, "Procession: man", 18, 25, p1(page(man_l, char: "aOld Man 1", dir: :left)))
-make_event(m, "Procession: woman", 18, 27, p1(page(woman_l, char: "Women 4", dir: :left)))
-make_event(m, "Procession: crowd", 18, 26, p1(page(man_l, char: "Trainer_TENTMAKER", dir: :left)))
-make_event(m, "Procession: crowd", 19, 26, p1(page(woman_l, char: "NPC Stonecutter Woman", dir: :left)))
-make_event(m, "Procession: crowd", 19, 27, p1(page(man_l, char: "trainer_BAKER", dir: :left)))
+flute = narr("A slow, sad song plays on the flute.")
+[["Procession: mourner", boxes("r", "Mourner", "Oh, the poor boy!", "Oh, his poor mother!"), "NPC Tirzah"],
+ ["Procession: flute", flute, "aJudean Trainer 1"], ["Procession: flute", flute, "NPC Apprentice"],
+ ["Procession: man", man_l, "aOld Man 1"], ["Procession: woman", woman_l, "Women 4"],
+ ["Procession: crowd", man_l, "Trainer_TENTMAKER"], ["Procession: crowd", woman_l, "NPC Stonecutter Woman"]].each_with_index do |(nm, lines, look), i|
+  pro.(nm, -3 - i, 0, 0, lines, look)
+end
 
 # The market stall: closed for the funeral, open after (Britain's vendor keeps her spot and look).
 vendor = evs.values.find { |e| iv(e, :name) == "Vendor" }
@@ -264,7 +297,7 @@ evs.delete(iv(vendor, :id)) if vendor
 make_event(m, "Seller", vx, vy, [
   page(narr("Closed. Everyone has gone to the funeral."), through: false),
   page(boxes("r", "Seller", "I couldn't sell a thing this morning.", "Now everyone wants to celebrate!") +
-       [scr("pbPokemonMart([:POTION, :SUPERPOTION, :POKEBALL, :GREATBALL, :ANTIDOTE, :ESCAPEROPE, :REPEL],\n\"Come, celebrate with us!\", false, nil, \"r\")")],
+       [scr("pbPokemonMart([:POTION, :SUPERPOTION, :POKEBALL, :GREATBALL, :ANTIDOTE, :AWAKENING, :ESCAPEROPE, :MOOMOOMILK],\n\"Come, celebrate with us!\", false, nil, \"r\")")],
        char: vlook, sw: SW_ARRIVED),
 ])
 
