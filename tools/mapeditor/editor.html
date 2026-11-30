@@ -292,8 +292,12 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
 
 <div class="drawer" id="newmap-drawer" hidden><div class="drawer-card">
   <h2><span>➕ New map</span><button type="button" data-close>Close</button></h2>
-  <p class="hint">Starts as a copy of a map you pick (like a house inside), then you change it. Claude adds the door to it.</p>
-  <label class="field">Copy of<select id="nm-src"></select></label>
+  <p class="hint">Start blank, or as a copy of a map you pick (like a house inside). Claude adds the door to it.</p>
+  <label class="field">Start from<select id="nm-src"></select></label>
+  <div id="nm-blank">
+    <label class="field">Tiles<select id="nm-ts"></select></label>
+    <div class="row2"><label class="field">Width (tiles)<input id="nm-w" type="number" min="10" max="200" value="20"></label><label class="field">Height (tiles)<input id="nm-h" type="number" min="8" max="200" value="15"></label></div>
+  </div>
   <label class="field">Name<input id="nm-name" type="text" maxlength="60" placeholder="Capernaum House 7"></label>
   <label class="field">Belongs under<select id="nm-parent"></select></label>
   <button id="nm-go" type="button" class="on">Make the map</button>
@@ -338,7 +342,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <details class="help-item"><summary>Change what someone says, or add someone new</summary><p>Add a 📌 note there. Claude writes the lines and builds the event.</p></details>
     <details class="help-item"><summary>What the orange dot means</summary><p>Text check: one of their lines names Jesus or looks too long for two short lines. Click them to see which.</p></details>
     <h3 class="help-sec">Maps</h3>
-    <details class="help-item"><summary>Make a new map</summary><p>➕ New map: pick a map to copy (like a house inside), name it and choose where it belongs. Claude adds the door.</p></details>
+    <details class="help-item"><summary>Make a new map</summary><p>➕ New map: it starts as a blank map (pick its tiles and size), or choose “Copy of…” a map (like a house inside). Name it and choose where it belongs. Claude adds the door.</p></details>
     <details class="help-item"><summary>Make a map bigger or smaller</summary><p>↔ Resize. It grows or shrinks on the right and bottom edges.</p></details>
     <details class="help-item"><summary>Change the name, weather or music</summary><p>⚙ Map Settings: the name in the list, the name shown when you arrive, indoors or outdoors, weather and music.</p></details>
     <details class="help-item"><summary>See where you can walk</summary><p>🚶 in Show (key W). Red can&#x27;t be walked on; orange lines block one side.</p></details>
@@ -556,7 +560,7 @@ async function openMap(id) {
     ...src.ev.map((e) => e.c && INDEX.characters[e.c] ? loadImage("img/characters/" + encodeURIComponent(INDEX.characters[e.c])) : null)]);
   await primeSync();
   const base = b64ToI16(src.d);
-  cur = { id, w: src.w, h: src.h, ts: src.ts, v: src.v, base, baseW: src.w, baseH: src.h, data: base.slice(), events: src.ev.map((e) => ({ ...e })), isNew: !!d?.isNew,
+  cur = { id, w: src.w, h: src.h, ts: src.ts, v: src.v, base, baseW: src.w, baseH: src.h, data: base.slice(), events: d?.isNew?.blank ? [] : src.ev.map((e) => ({ ...e })), isNew: !!d?.isNew,
     prev: !d?.isNew && src.prev ? b64ToI16(src.prev) : null, prevW: src.prevW, prevH: src.prevH };
   applyPending(cur);
   applyDraft(cur);
@@ -664,6 +668,7 @@ async function rebuildAll() {
 let baFrom = "mine";
 function baSource() {
   if (baFrom === "claude" && cur.prev) return { data: cur.prev, w: cur.prevW ?? cur.baseW, h: cur.prevH ?? cur.baseH };
+  if (cur.isNew && drafts[cur.id].isNew.blank) return { data: new Int16Array(cur.w * cur.h * 3), w: cur.w, h: cur.h };
   if (cur.isNew) { const s = MAPS[String(drafts[cur.id].isNew.copyOf)]; return { data: b64ToI16(s.d), w: s.w, h: s.h }; }
   return { data: cur.pendingBase || cur.base, w: cur.pendingBase ? cur.w : cur.baseW, h: cur.pendingBase ? cur.h : cur.baseH };
 }
@@ -1675,19 +1680,35 @@ $("rs-go").onclick = () => {
 };
 $("newmap-btn").onclick = () => {
   const opts = INDEX.maps.slice().sort((a, b) => a.name.localeCompare(b.name));
-  $("nm-src").replaceChildren(...opts.map((m) => new Option(`${m.name} (${m.w}×${m.h})`, m.id)));
+  $("nm-src").replaceChildren(new Option("A blank map", "blank"), ...opts.map((m) => new Option(`Copy of ${m.name} (${m.w}×${m.h})`, m.id)));
   $("nm-parent").replaceChildren(new Option("(top level)", "0"), ...opts.map((m) => new Option(m.name, m.id)));
-  $("nm-src").value = cur.isNew ? drafts[cur.id].isNew.copyOf : cur.id;
-  const parent = INDEX.maps.find((m) => String(m.id) === cur.id)?.parent ?? 0;
-  $("nm-parent").value = String(parent);
+  $("nm-src").value = "blank";
+  // tilesets the game's maps use (a blank map borrows its setup from one of them)
+  const tsIds = [...new Set(INDEX.maps.map((m) => m.ts))].filter((t) => TS[t]).sort((a, b) => TS[a].name.localeCompare(TS[b].name));
+  $("nm-ts").replaceChildren(...tsIds.map((t) => new Option(TS[t].name, t)));
+  $("nm-ts").value = String(cur?.ts ?? tsIds[0]);
+  $("nm-blank").hidden = false;
+  // new maps go under the map you're on (a new house under its town)
+  const here = INDEX.maps.find((m) => String(m.id) === cur.id);
+  $("nm-parent").value = String(here ? here.id : 0);
   $("nm-name").value = "";
   openDrawer("newmap-drawer");
 };
+$("nm-src").onchange = () => { $("nm-blank").hidden = $("nm-src").value !== "blank"; };
 $("nm-go").onclick = () => {
   const name = $("nm-name").value.trim();
   if (!name) { toast("Give the new map a name."); return; }
-  const src = MAPS[$("nm-src").value];
   const id = "new" + Date.now().toString(36);
+  if ($("nm-src").value === "blank") {
+    const ts = +$("nm-ts").value;
+    const w = Math.max(10, Math.min(200, +$("nm-w").value || 20)), h = Math.max(8, Math.min(200, +$("nm-h").value || 15));
+    const tpl = INDEX.maps.find((m) => m.ts === ts);
+    drafts[id] = { v: MAPS[tpl.id].v, cells: {}, ev: {}, isNew: { name, parent: +$("nm-parent").value, copyOf: tpl.id, blank: true }, full: { w, h, d: i16ToB64(new Int16Array(w * h * 3)) } };
+    saveDrafts(); closeDrawers(); openMap(id);
+    toast(`Made "${name}" (${w}×${h}). Pick tiles and start painting.`);
+    return;
+  }
+  const src = MAPS[$("nm-src").value];
   drafts[id] = { v: src.v, cells: {}, ev: {}, isNew: { name, parent: +$("nm-parent").value, copyOf: +$("nm-src").value }, full: { w: src.w, h: src.h, d: src.d } };
   saveDrafts(); closeDrawers(); openMap(id);
   toast(`Made "${name}". Claude will add a door to it.`);
@@ -1774,7 +1795,7 @@ function updateSendCount() {
 function describeDraft(id, d) {
   const cells = Object.keys(d.cells || {}).length, ev = Object.keys(d.ev || {}).length;
   const bits = [];
-  if (d.isNew) bits.push(`new map (copy of ${mapName(d.isNew.copyOf)})`);
+  if (d.isNew) bits.push(d.isNew.blank ? "new blank map" : `new map (copy of ${mapName(d.isNew.copyOf)})`);
   else if (d.full) bits.push(`resized to ${d.full.w}×${d.full.h}`);
   if (cells) bits.push(`${cells} ${cells === 1 ? "tile" : "tiles"}`);
   if (ev) bits.push(`${ev} ${ev === 1 ? "person or door moved" : "people or doors moved"}`);

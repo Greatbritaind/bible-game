@@ -69,7 +69,14 @@ send["maps"].each do |m|
     info.instance_variable_set(:@order, infos.values.map { |v| iv(v, :order) }.max + 1)
     infos[id] = info
     new_ids[m["id"]] = id
-    report << "NEW map #{id} \"#{m['isNew']['name']}\" (copy of #{src_id}, under #{m['isNew']['parent']})"
+    if m["isNew"]["blank"]
+      # a blank map: only the setup (tileset, etc.) comes from the source; no people, no music
+      iv(map, :events).clear
+      map.instance_variable_set(:@autoplay_bgm, false)
+      report << "NEW blank map #{id} \"#{m['isNew']['name']}\" (tiles of #{src_id}, under #{m['isNew']['parent']})"
+    else
+      report << "NEW map #{id} \"#{m['isNew']['name']}\" (copy of #{src_id}, under #{m['isNew']['parent']})"
+    end
   else
     id = m["id"].to_i
     raw = File.binread(mapfile.(id))
