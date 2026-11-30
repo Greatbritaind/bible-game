@@ -843,7 +843,7 @@ module RTJMP
     self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction]
     pbMessage(_INTL("\\se[GUI sel decision]Your teacher is sending everyone to the Game Corner!"))
     teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
-    pbMessage(_INTL("Talk to the host to play."))
+    pbMessage(_INTL("Find a seat and read\nthe parchment on the table."))
   end
 
   def self.run_gc_back(m)
@@ -859,34 +859,123 @@ module RTJMP
     teleport(*spot)
   end
 
-  # The host in the Capernaum Game Corner (map 124)
-  def self.game_corner_host
-    unless @active
-      pbMessage(_INTL("\\bHost: Welcome to the Game Corner!"))
-      pbMessage(_INTL("\\bDuring class, your teacher runs quiz games here."))
-      pbMessage(_INTL("\\bCome back when you join a class session."))
-      return
-    end
-    pbMessage(_INTL("\\bHost: Welcome to the Game Corner!"))
-    pbMessage(_INTL("\\bAnswer questions to win coins. Ready?"))
+  # ---------------------------------------------------------------- the Capernaum Game Corner (map 124)
+  # Seats: a quiz parchment on the table in front of each chair. In class it opens the teacher's round
+  # (and the room stays locked until the teacher sends everyone back). Solo, a round costs coins and
+  # good play wins coins back. The Seller sells coins; the Trader swaps coins for prizes.
+  GC_SOLO_COST = 10
+  GC_SOLO_MAX_WIN = 200
+  GC_COIN_DEALS = [[50, 1000], [500, 10000]]
+  GC_PRIZES = [[:SUPERPOTION, 15], [:GREATBALL, 20], [:REVIVE, 40], [:FULLHEAL, 25], [:ULTRABALL, 40], [:PPUP, 120], [:RARECANDY, 150], [:NUGGET, 250]]
+
+  def self.coins = ($player.coins rescue 0).to_i
+  def self.coins=(v)
+    max = (Settings::MAX_COINS rescue 99_999)
+    $player.coins = v.to_i.clamp(0, max)
+  end
+
+  # the card on the page; returns what the page said when it closed
+  def self.open_card(msg)
     @gc_closed = nil
-    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "gc_open" }))
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump(msg))
     started = now
     loop do
       Graphics.update
       poll_inbox
       break if @gc_closed
-      break if !@active && now - started > 2   # left the class while the card was up
+      break if msg["solo"].nil? && !@active && now - started > 2   # left the class while the card was up
     end
     Input.update
-    back = @gc_closed && @gc_closed["back"]
+    res = @gc_closed || {}
     @gc_closed = nil
-    if back && gc_return
-      go_back_from_corner
+    res
+  end
+
+  # the parchment at a seat
+  def self.gc_seat
+    if @active
+      res = open_card({ "k" => "gc_open" })
+      go_back_from_corner if res["back"] && gc_return
+      return
+    end
+    pbMessage(_INTL("A quiz parchment!\nA round costs {1} coins.", GC_SOLO_COST))
+    if coins < GC_SOLO_COST
+      pbMessage(_INTL("You have {1} coins.\nThe Seller at the counter has more.", coins))
+      return
+    end
+    return unless pbConfirmMessage(_INTL("Play a round?\nYou have {1} coins.", coins))
+    self.coins = coins - GC_SOLO_COST
+    res = open_card({ "k" => "gc_open", "solo" => true })
+    won = res["won"].to_i.clamp(0, GC_SOLO_MAX_WIN)
+    if res["played"].nil?
+      self.coins = coins + GC_SOLO_COST   # closed before it started: give the coins back
+      pbMessage(_INTL("You put the parchment down.\nYour coins are back."))
+    elsif won > 0
+      self.coins = coins + won
+      pbMessage(_INTL("\\se[Mart buy item]You won {1} coins!\nYou have {2} now.", won, coins))
     else
-      pbMessage(_INTL("\\bHost: Come back anytime!"))
+      pbMessage(_INTL("No coins this time.\nKeep practicing!"))
     end
   end
+
+  # the exit door: locked while the teacher has the class in the Game Corner
+  def self.gc_locked? = @active && !gc_return.nil?
+  def self.gc_locked_note
+    pbMessage(_INTL("The door won't open yet.\nYour teacher will send everyone back."))
+    $game_player.turn_up
+    $game_player.move_up rescue nil
+  end
+
+  def self.gc_seller
+    if @active
+      pbMessage(_INTL("\\bSeller: During class, coins are free!"))
+      pbMessage(_INTL("\\bFind a seat and read\nthe parchment on the table."))
+      return
+    end
+    pbMessage(_INTL("\\bSeller: Need coins to play?\nYou have {1} coins.", coins))
+    loop do
+      choices = GC_COIN_DEALS.map { |n, price| _INTL("{1} coins: ${2}", n, price.to_s_formatted) } + [_INTL("No thanks")]
+      pick = pbMessage(_INTL("\\bHow many would you like?\nYou have ${1}.", $player.money.to_s_formatted), choices, choices.length)
+      break if pick.nil? || pick >= GC_COIN_DEALS.length
+      n, price = GC_COIN_DEALS[pick]
+      if $player.money < price
+        pbMessage(_INTL("\\bYou don't have enough money."))
+        next
+      end
+      $player.money -= price
+      self.coins = coins + n
+      pbMessage(_INTL("\\se[Mart buy item]Here you go!\nYou have {1} coins now.", coins))
+      break
+    end
+    pbMessage(_INTL("\\bCome back anytime!"))
+  end
+
+  def self.gc_trader
+    pbMessage(_INTL("\\bTrader: Trade your coins for prizes!\nYou have {1} coins.", coins))
+    prizes = GC_PRIZES.select { |item, _| GameData::Item.exists?(item) }
+    loop do
+      choices = prizes.map { |item, cost| _INTL("{1}: {2} coins", GameData::Item.get(item).name, cost) } + [_INTL("No thanks")]
+      pick = pbMessage(_INTL("\\bWhat would you like?"), choices, choices.length)
+      break if pick.nil? || pick >= prizes.length
+      item, cost = prizes[pick]
+      name = GameData::Item.get(item).name
+      if coins < cost
+        pbMessage(_INTL("\\bThat one is {1} coins.\nYou have {2}.", cost, coins))
+        next
+      end
+      next unless pbConfirmMessage(_INTL("\\bTrade {1} coins\nfor a {2}?", cost, name))
+      unless $bag.can_add?(item)
+        pbMessage(_INTL("\\bYour bag is full."))
+        next
+      end
+      self.coins = coins - cost
+      pbReceiveItem(item)
+    end
+    pbMessage(_INTL("\\bCome back anytime!"))
+  end
+
+  # old name (the host before the room had seats)
+  def self.game_corner_host = gc_seat
 
   # ---------------------------------------------------------------- setup
   def self.install

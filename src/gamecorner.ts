@@ -3,6 +3,9 @@
 // Corner, and this big card covers the game. Right answers earn coins; coins buy upgrades that earn
 // more coins. Your coins are your score, and they stay in the round (nothing carries into the game).
 //
+// Solo (no class): a player sits at a seat and pays coins for a short round of the question sets built
+// into the game (public/gc_solo.json). No leaderboard; coins earned in the round turn into game coins.
+//
 // Keyboard: arrows move between answers, Enter / Space / Z picks, 1–4 pick directly.
 import type { ClassPlay, GCQuestion, GCRound } from "./mp";
 
@@ -36,6 +39,10 @@ function shuffle<T>(a: T[]): T[] {
   return a;
 }
 const fmt = (n: number) => Math.round(n).toLocaleString();
+const SOLO_MS = 3 * 60000;
+const SOLO_RATE = 50;          // round coins per game coin won
+const SOLO_MAX = 200;
+interface SoloSet { title: string; qs: GCQuestion[] }
 
 export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => void; read: (t: string) => void }, name: () => string) {
   const root = $("gc");
@@ -51,6 +58,11 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
   let cur: { qi: number; q: GCQuestion; order: number[] } | null = null;
   let tick = 0;
   let saveTimer = 0;
+  let solo: GCRound | null = null;      // a solo round (no class)
+  let soloMode = false;
+  const round = () => (soloMode ? solo : play.gcRound);
+  const clock = () => (soloMode ? Date.now() : play.now());
+  const soloWon = () => Math.min(SOLO_MAX, Math.floor((st?.coins ?? 0) / SOLO_RATE));
 
   const storeKey = () => `gc:${play.classCode}:${roundId}`;
   const load = (round: GCRound): State => {
@@ -61,7 +73,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     return fresh(round.qs.length);
   };
   const keep = () => {
-    if (!st || !roundId) return;
+    if (!st || !roundId || soloMode) return;
     try { localStorage.setItem(storeKey(), JSON.stringify(st)); } catch { /* private window */ }
     // the teacher's leaderboard: send at most twice a second
     if (!saveTimer) {
@@ -80,15 +92,16 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
 
   // ---------------------------------------------------------------- the top bar
   const bar = () => {
-    const round = play.gcRound;
+    const r0 = round();
     coinsEl.textContent = st ? fmt(st.coins) : "0";
     streakEl.textContent = st ? String(st.streak) : "0";
-    if (round && round.state === "live") {
-      const left = Math.max(0, round.ends - play.now());
+    if (r0 && r0.state === "live") {
+      const left = Math.max(0, r0.ends - clock());
       const m = Math.floor(left / 60000);
       const s = Math.floor((left % 60000) / 1000);
       timeEl.textContent = `${m}:${String(s).padStart(2, "0")}`;
     } else timeEl.textContent = "–:––";
+    if (soloMode) { rankEl.textContent = `+${soloWon()} 🪙`; return; }
     const b = play.gcBoard;
     const r = b && b.id === roundId ? b.ranks[play.uid] : 0;
     rankEl.textContent = r ? `#${r} of ${b!.count}` : "–";
@@ -112,26 +125,26 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
   function showWait() {
     view = "wait";
     body.dataset.view = "wait";
-    const round = play.gcRound;
+    const r0 = play.gcRound;
     body.replaceChildren(
-      el("p", "gc-big", round?.state === "done" ? "That round is over." : "Waiting for your teacher to start the round…"),
+      el("p", "gc-big", r0?.state === "done" ? "That round is over." : "Waiting for your teacher to start the round…"),
       el("p", "gc-note", "Stay here. The questions will pop up when it starts."),
-      button("gc-leave", "Leave the Game Corner", () => close(false)),
+      button("gc-leave", "Stand up", () => close(false)),
     );
     focusFirst();
   }
 
   function nextQuestion() {
-    const round = play.gcRound!;
+    const r0 = round()!;
     if (st!.at >= st!.order.length) {
       // went through them all: shuffle again, without repeating the last one first
       const last = st!.order[st!.order.length - 1];
-      st!.order = shuffle([...Array(round.qs.length).keys()]);
+      st!.order = shuffle([...Array(r0.qs.length).keys()]);
       if (st!.order.length > 1 && st!.order[0] === last) st!.order.push(st!.order.shift()!);
       st!.at = 0;
     }
     const qi = st!.order[st!.at];
-    const q = round.qs[qi];
+    const q = r0.qs[qi];
     cur = { qi, q, order: shuffle([...q.c.keys()]) };
     showQuestion();
   }
@@ -153,7 +166,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     foot.append(
       button("gc-shop-btn", "🛒 Shop", showShop),
       el("span", "gc-worth", `Right answer = ${fmt(earn())} coins`),
-      button("gc-leave small", "Leave", () => close(false)),
+      button("gc-leave small", soloMode ? "Stop" : "Stand up", () => close(false)),
     );
     body.replaceChildren(head, grid, foot);
     voice.say(spoken());
@@ -241,6 +254,19 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
   function showOver() {
     view = "over";
     body.dataset.view = "over";
+    if (soloMode) {
+      const won = soloWon();
+      body.replaceChildren(
+        el("p", "gc-big", "⏰ Time's up!"),
+        el("p", "gc-result", `You finished with ${fmt(st?.coins ?? 0)} points.`),
+        el("p", "gc-result", won ? `You won ${won} game coins! 🪙` : "No game coins this time."),
+        el("p", "gc-note", `${st?.r ?? 0} right, ${st?.w ?? 0} not yet. Every ${SOLO_RATE} points = 1 game coin.`),
+        button("gc-next", "Back to the game ▶", () => close(true)),
+      );
+      voice.say(won ? `Time's up! You won ${won} game coins.` : "Time's up!");
+      focusFirst();
+      return;
+    }
     const b = play.gcBoard;
     const r = b && b.id === roundId ? b.ranks[play.uid] : 0;
     const top = el("ol", "gc-top");
@@ -262,9 +288,9 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
 
   /** True (and shows the results) when the round has ended. */
   function roundOver() {
-    const round = play.gcRound;
-    if (!round || round.id !== roundId) return false;
-    if (round.state === "done" || play.now() >= round.ends) {
+    const r0 = round();
+    if (!r0 || r0.id !== roundId) return false;
+    if (r0.state === "done" || clock() >= r0.ends) {
       if (view !== "over") showOver();
       return true;
     }
@@ -273,7 +299,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
 
   // ---------------------------------------------------------------- the round changing
   function sync() {
-    if (!open) return;
+    if (!open || soloMode) return;
     const round = play.gcRound;
     if (round && round.id !== roundId && round.state === "live") {
       roundId = round.id;
@@ -289,12 +315,14 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
   }
   play.onGC = () => {
     sync();
-    if (open && view === "over") showOver();   // final ranks arrive after the round ends
+    if (open && !soloMode && view === "over") showOver();   // final ranks arrive after the round ends
   };
 
   // ---------------------------------------------------------------- opening and closing
   function show() {
     if (open) return;
+    soloMode = false;
+    solo = null;
     open = true;
     root.hidden = false;
     roundId = "";
@@ -311,10 +339,66 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     root.hidden = true;
     clearInterval(tick);
     speechSynthesis.cancel();
-    play.gcClosed(back);
+    if (soloMode) play.gcClosed(back, { won: soloWon(), played: !!st && st.r + st.w > 0 });
+    else play.gcClosed(back);
+    soloMode = false;
     $<HTMLCanvasElement>("screen").focus();
   }
   play.onGCOpen = show;
+
+  // ---------------------------------------------------------------- solo rounds
+  let soloSets: SoloSet[] | null = null;
+  async function loadSets(): Promise<SoloSet[]> {
+    if (soloSets) return soloSets;
+    try {
+      const r = await fetch("gc_solo.json", { cache: "no-cache" });
+      const j = await r.json() as { sets?: SoloSet[] };
+      soloSets = (j.sets ?? []).filter((s) => Array.isArray(s.qs) && s.qs.length)
+        .map((s) => ({ title: String(s.title ?? "Questions").slice(0, 60), qs: s.qs.map((q) => ({ q: String(q.q), c: q.c.map(String).slice(0, 4), a: Number(q.a) | 0 })) }));
+    } catch { soloSets = []; }
+    return soloSets;
+  }
+  function startSolo(set: SoloSet) {
+    const t = Date.now();
+    solo = { id: "solo" + t, state: "live", title: set.title, qs: set.qs, start: t, ends: t + SOLO_MS };
+    roundId = solo.id;
+    st = fresh(set.qs.length);
+    cur = null;
+    nextQuestion();
+    bar();
+  }
+  async function showSolo() {
+    if (open) return;
+    open = true;
+    soloMode = true;
+    root.hidden = false;
+    roundId = "";
+    st = null;
+    view = "wait";
+    body.dataset.view = "wait";
+    body.replaceChildren(el("p", "gc-big", "Opening the parchment…"));
+    tick = window.setInterval(() => { bar(); if (view === "q" || view === "shop") roundOver(); }, 500);
+    root.focus();
+    bar();
+    const sets = await loadSets();
+    if (!open || !soloMode) return;
+    if (!sets.length) {
+      body.replaceChildren(el("p", "gc-big", "This parchment is blank right now."), el("p", "gc-note", "Your coins are safe."), button("gc-leave", "Put it down", () => close(false)));
+      focusFirst();
+      return;
+    }
+    if (sets.length === 1) { startSolo(sets[0]); return; }
+    const list = el("div", "gc-shop");
+    for (const s of sets) list.append(button("gc-buy", `📜 ${s.title}`, () => startSolo(s)));
+    body.replaceChildren(
+      el("p", "gc-big", "Pick a parchment"),
+      el("p", "gc-note", `You get ${SOLO_MS / 60000} minutes. Every ${SOLO_RATE} points = 1 game coin.`),
+      list,
+      button("gc-leave", "Put it down", () => close(false)),
+    );
+    focusFirst();
+  }
+  play.onGCSolo = () => void showSolo();
 
   // keyboard: arrows between buttons, Enter/Space/Z to pick, 1–4 to answer
   root.addEventListener("keydown", (e) => {

@@ -158,6 +158,7 @@ export class ClassPlay {
   gcBoard: GCBoard | null = null;
   onGC: () => void = () => {};
   onGCOpen: () => void = () => {};
+  onGCSolo: () => void = () => this.gcClosed(false, { won: 0, played: false });
 
   constructor(shared: SharedBuffers, private test: boolean) {
     this.ctl = new Int32Array(shared.control);
@@ -391,9 +392,9 @@ export class ClassPlay {
     await db.set(`sessions/${this.code}/answers/gc_${roundId}/${db.uid}`, { ok: true, ...score, t: db.stamp() }).catch((e) => console.warn("class: score", e));
   }
 
-  /** Tells the game the Game Corner card closed (back = take me back to where I was). */
-  gcClosed(back: boolean) {
-    this.send({ k: "gc_closed", back });
+  /** Tells the game the Game Corner card closed (back = take me back to where I was; solo: coins won). */
+  gcClosed(back: boolean, solo?: { won: number; played: boolean }) {
+    this.send({ k: "gc_closed", back, ...(solo ? { won: solo.won, ...(solo.played ? { played: true } : {}) } : {}) });
   }
 
   // ---------------------------------------------------------------- messages from the game
@@ -402,7 +403,8 @@ export class ClassPlay {
     try { m = JSON.parse(json); } catch { return; }
     const k = String(m.k);
     if (k === "gc_open") {
-      if (this.code) this.onGCOpen();
+      if (m.solo) this.onGCSolo();
+      else if (this.code) this.onGCOpen();
       else this.gcClosed(false);
       return;
     }

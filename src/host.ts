@@ -273,6 +273,7 @@ function renderSets(pick?: string) {
   $("gc-set-info").textContent = cur ? `${cur.qs.length} questions. Example: "${cur.qs[0]?.q ?? ""}"` : "Make a set with ➕ New set. Tip: 10 or more questions works best.";
   $<HTMLButtonElement>("gc-edit").disabled = !cur;
   $<HTMLButtonElement>("gc-del").disabled = !cur;
+  $<HTMLButtonElement>("gc-solo").disabled = !cur;
 }
 setSel.onchange = () => renderSets();
 
@@ -339,6 +340,18 @@ $("gc-del").onclick = () => {
   sets = sets.filter((x) => x.id !== st.id);
   saveSets();
   renderSets();
+};
+// solo play (students on their own) uses sets built into the game: copy one to paste to Claude
+$("gc-solo").onclick = async () => {
+  const cur = sets.find((st) => st.id === setSel.value);
+  if (!cur) return;
+  const text = JSON.stringify({ title: cur.title, qs: cur.qs });
+  try {
+    await navigator.clipboard.writeText(text);
+    $("gc-set-info").textContent = `Copied "${cur.title}". Paste it to Claude to add it to solo play.`;
+  } catch {
+    prompt("Copy this and paste it to Claude:", text);
+  }
 };
 $("gc-backup").onclick = () => {
   const blob = new Blob([JSON.stringify({ gameCornerSets: sets }, null, 1)], { type: "application/json" });
