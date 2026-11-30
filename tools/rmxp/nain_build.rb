@@ -214,7 +214,7 @@ out = []
 set(src, d: [3, cw, ch, 3, cw * ch * 3].pack("l<5") + out.pack("s<*"))
 set(tombs_m, width: cw, height: ch, autoplay_bgm: true)
 iv(tombs_m, :events).clear
-make_event(tombs_m, "Exit", 9, 2, [page([transfer(NAIN, 23, 18, 2)], trig: 1)])
+make_event(tombs_m, "Exit", 9, 2, [page([transfer(NAIN, 23, 17, 2)], trig: 1)])
 make_event(tombs_m, "Darkness", 0, 0, [page([wait(12), scr("$game_screen.start_tone_change(Tone.new(-70, -70, -50, 40), 0)"), erase], trig: 4)])
 # The widow's son's tomb: three short jobs once the old man has asked you (V_TOMB 1).
 # 1) two fallen boulders block the passage down; push one with Strength,
@@ -382,7 +382,7 @@ make_event(m, "Synagogue door", 10, 17, [page(narr("The doors are shut. Everyone
                                          door_page(SYN_DOWN, 11, 24, 8, sw: SW_MIRACLE)])
 make_event(m, "House door: widow", 17, 24, [door_page(WIDOW_HOUSE, 9, 9, 8)])
 make_event(m, "House door: feast", 16, 30, [door_page(FEAST_HOUSE, 9, 9, 8)])
-make_event(m, "Tomb entrance", 23, 17, [page([transfer(TOMBS, 9, 3, 2)], trig: 1)])
+make_event(m, "Tomb entrance", 23, 16, [page([transfer(TOMBS, 9, 3, 2)], trig: 1)])
 
 # ---- phase 2: the miracle, at the foot of the tomb stairs (where the funeral was going).
 # The son sits up on the stretcher with his mother beside him; the two crowds stand around them.
