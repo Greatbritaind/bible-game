@@ -321,7 +321,7 @@ make_event(m, "Gate: mother", 2, 24, p2(page(narr("She won't let go of her son."
  ["Gate: crowd", 1, 23, "Trainer_SHEPHERD", :right], ["Gate: crowd", 2, 25, "NPC Tirzah", :up]].each do |nm, x, y, s, d|
   make_event(m, nm, x, y, p2(page(narr("Everyone is talking at once."), char: s, dir: d)))
 end
-# The gate scene starts when you walk toward the gate (anywhere along column 6). The screen goes black,
+# The gate scene starts when you walk up to the crowd at the gate. The screen goes black,
 # the crowd changes places while it's dark, then it comes back.
 gate_scene = [wait(4), scr("pbExclaim($game_player)"), wait(16),
               scr("$game_map.events.each_value { |e| e.turn_toward_player if e.name.start_with?(\"Gate:\") }"), wait(8)] +
@@ -338,9 +338,12 @@ pass_tbl = Marshal.load(File.binread(File.join(D, "Tilesets.rxdata")))[iv(m, :ti
 tp = iv(iv(pass_tbl, :passages), :d)[20..].unpack("s<*"); tr = iv(iv(pass_tbl, :priorities), :d)[20..].unpack("s<*")
 md_ = iv(iv(m, :data), :d)[20..].unpack("s<*"); mw, mh = iv(m, :width), iv(m, :height)
 open_tile = ->(x, y) { (0..2).reverse_each { |z| v = md_[z * mw * mh + y * mw + x]; next if v == 0; return false if tp[v] & 0x0f == 0x0f; return true if tr[v] == 0 }; true }
-(10...mh).each do |y|
-  next unless open_tile.(6, y)
-  make_event(m, "Gate scene", 6, y, [hidden, page(gate_scene, trig: 1, sw: SW_MIRACLE), hidden(sw: SW_ARRIVED)])
+# Any open tile 1-3 steps east of the crowd (x 5-7, rows 18-27), so the crowd is on screen when it starts.
+(5..7).each do |x|
+  (18..27).each do |y|
+    next unless open_tile.(x, y)
+    make_event(m, "Gate scene", x, y, [hidden, page(gate_scene, trig: 1, sw: SW_MIRACLE), hidden(sw: SW_ARRIVED)])
+  end
 end
 
 # ---- phase 3: after
