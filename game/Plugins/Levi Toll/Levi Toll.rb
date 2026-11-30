@@ -43,26 +43,32 @@ module LeviToll
     end
   end
 
-  def self.charge
+  # "Pay the toll?" with your money showing. Returns true if the player goes through.
+  def self.ask_and_charge
     t = toll
+    unless pbConfirmMessage(_INTL("\\GPay the toll?\n{1} coins.", t))
+      pbMessage(_INTL("\\bThen you're not going through."))
+      return false
+    end
     if $player.money >= t
       $player.money -= t
       $game_variables[V_OVERPAID] = $game_variables[V_OVERPAID].to_i + (t - FAIR)
       $game_variables[V_COUNT] = count + 1
       pbSEPlay("Mart buy item") rescue nil
-      pbMessage(_INTL("\\bPleasure doing business."))
+      pbMessage(_INTL("\\G\\bPleasure doing business."))
     else
-      pbMessage(_INTL("\\bNo money? I'll add it\nto your mother's account."))
+      pbMessage(_INTL("\\G\\bNo money? I'll add it\nto your mother's account."))
       $game_switches[S_FAMILY] = true
       $game_variables[V_COUNT] = count + 1
     end
+    true
   end
 end
 
 # The booth stands in the middle of Capernaum's south road. The four gap tiles beside it (two on each
 # side) call this. Leaving (walking south) or coming in (walking north), the player is walked to the
-# booth window, Levi charges the toll, then the player is sent on: south out of town, or back up
-# through the same gap into town. Never blocked for good.
+# booth window ("Hey!"), Levi asks for the toll with your money showing. Pay and you go on through;
+# say no and you're walked back to the side you came from.
 module LeviToll
   BOOTH_X = 28      # the booth window (Levi) is at (28,35); the player stands below it at (28,36)
   FRONT_Y = 36
@@ -100,18 +106,29 @@ def pbLeviToll
   leaving = $game_player.direction == 2
   gap_x = $game_player.x
   LeviToll.instance_variable_set(:@busy_until, Graphics.frame_count + 100_000)
+  # Levi spots you
+  levi = $game_map.events.values.find { |e| e.name.to_s.start_with?("Levi (booth window)") }
+  pbExclaim(levi) if levi
+  pbWait(0.3)
+  pbMessage(_INTL("\\bLevi: Hey!"))
+  pbExclaim($game_player, 4)          # a question mark over you
+  pbWait(0.2)
   # down off the gap, then along the road to the window
   LeviToll.walk(2)
   dx = LeviToll::BOOTH_X - gap_x
   LeviToll.walk(dx > 0 ? 6 : 4, dx.abs)
   $game_player.turn_up
   LeviToll.say_toll
-  LeviToll.charge
-  if leaving
-    LeviToll.walk(2)                       # on your way south
+  passed = LeviToll.ask_and_charge
+  back = -> { LeviToll.walk(dx > 0 ? 4 : 6, dx.abs) }   # along the road to the gap you came by
+  if leaving && passed
+    LeviToll.walk(2)                      # paid: on your way south
+  elsif leaving
+    back.(); LeviToll.walk(8, 2)          # wouldn't pay: back up into town
+  elsif passed
+    back.(); LeviToll.walk(8, 2)          # paid: up into town
   else
-    LeviToll.walk(dx > 0 ? 4 : 6, dx.abs)  # back to the gap you came through...
-    LeviToll.walk(8, 2)                    # ...and up into town
+    back.(); LeviToll.walk(2)             # wouldn't pay: stay south of the booth
   end
   LeviToll.instance_variable_set(:@busy_until, Graphics.frame_count + 20)
 end
