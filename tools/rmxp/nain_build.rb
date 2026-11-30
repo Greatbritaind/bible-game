@@ -183,7 +183,7 @@ File.binwrite(File.join(D, "MapInfos.rxdata"), Marshal.dump(infos))
 # ---------------------------------------------------------------- Nain
 m = load_map(NAIN)
 evs = iv(m, :events)
-BUILT = /\A(Nain weather|Gate scene|Old man trigger|Old man door|Procession: .*|Stall closed|Seller|Synagogue door|Gate: .*|Messenger \d|Carrier|Water woman|Mourner|Flute player|Son|Tomb boy|Tomb entrance|House door: .*)\z/
+BUILT = /\A(Nain weather|Gate scene|Old man trigger|Old man door|Procession: .*|Stall closed|Seller|Synagogue door|Gate: .*|Messenger \d|Carrier|Water woman|Mourner|Flute player|Son|Tomb boy|Tomb entrance|House door: .*|Mr\. Dawson .*)\z/
 evs.delete_if { |_, e| iv(e, :name).to_s =~ BUILT }
 
 # Weather: rain and a gray sky until the miracle, then the quiet town.
@@ -288,6 +288,12 @@ make_event(m, "Son", 19, 20, p3(
   page(boxes("b", "Son", "The sun feels so warm today.", "Have you ever noticed that?"), char: SPRITE[:son], sw: SW_ARRIVED, ss: "A", move: 1, freq: 3)))
 make_event(m, "Tomb boy", 22, 21, p3(page(boxes("b", "Boy", "Don't go up to the tombs!", "Something spooky lives there.", "Normal moves go right through it. I tried!"),
                                           char: "NPC Apprentice", sw: SW_ARRIVED)))
+# The north road (to Tabor) isn't built yet: Mr. Dawson stands in the middle with rocks on each side.
+make_event(m, "Mr. Dawson (until Tabor road)", 17, 2, [page(narr("Hello! I'm Mr. Dawson!", "I'm the creator of this game.",
+  "The next area isn't ready yet...", "Check back soon!"), char: "DAWSON", dir: :down)])
+nd = iv(m, :data); nc = iv(nd, :d)[20..].unpack("s<*"); nw, nh = iv(m, :width), iv(m, :height)
+[16, 18, 19].each { |x| nc[1 * nw * nh + 2 * nw + x] = 1279 }   # rock tiles (same rock as Route 4's)
+set(nd, d: iv(nd, :d)[0, 20] + nc.pack("s<*"))
 set(m, autoplay_bgm: false)
 save_map(NAIN, m)
 
