@@ -226,8 +226,9 @@ make_event(m, "Nain weather", 29, 39, [page([
 old_line = boxes("b", "Old man", "Child! Come in out of the rain.", "My legs won't carry me to the funeral.", "Sit with an old man for a while.")
 find_old = "$game_map.events.values.find { |e| e.name == \"Old man door\" }"
 # Walk the player to the old man's door (9,31) by the shortest open path, stopping two steps short.
-walk_a = <<~RUBY
-  tx, ty = 9, 31
+# Script text that walks the player along the shortest open path to (tx,ty), keeping the last `keep` steps for later.
+def walk_to(tx, ty, keep = 0) = <<~RUBY
+  tx, ty = #{tx}, #{ty}
   start = [$game_player.x, $game_player.y]
   prev = { start => nil }; q = [start]
   until q.empty?
@@ -245,19 +246,22 @@ walk_a = <<~RUBY
     path.unshift(c[0] > pr[0] ? PBMoveRoute::RIGHT : c[0] < pr[0] ? PBMoveRoute::LEFT : c[1] > pr[1] ? PBMoveRoute::DOWN : PBMoveRoute::UP)
     c = pr
   end
-  $nain_last_steps = path.last(2)
-  pbMoveRoute($game_player, path[0...-2]) if path.size > 2
+  $nain_last_steps = path.last(#{keep})
+  first = path[0...(path.size - #{keep})]
+  pbMoveRoute($game_player, first) unless first.empty?
 RUBY
-walk_b = "pbMoveRoute($game_player, $nain_last_steps + [PBMoveRoute::TURN_UP])"
-go_in = "pbMoveRoute(#{find_old}, [PBMoveRoute::TURN_UP, PBMoveRoute::WAIT, 6, PBMoveRoute::UP, PBMoveRoute::OPACITY, 0])"
+walk_a = walk_to(9, 31, 2)
+walk_b = "pbMoveRoute($game_player, $nain_last_steps + [PBMoveRoute::UP])"
+go_in = "pbMoveRoute(#{find_old}, [PBMoveRoute::TURN_UP, PBMoveRoute::WAIT, 8, PBMoveRoute::OPACITY, 0])"
 # The old man calls you in when you come near his house (in front of his door, or along its west side).
 zone = (5..13).flat_map { |x| (31..33).map { |y| [x, y] } } + (5..7).flat_map { |x| (28..30).map { |y| [x, y] } }
 zone.each do |x, y|
   make_event(m, "Old man trigger", x, y, [
     page([scr("pbExclaim(#{find_old})"), wait(20), scr("pbMoveRoute(#{find_old}, [PBMoveRoute::TURN_TOWARD_PLAYER])")] + old_line +
          [scr(walk_a), move_wait,
-          scr(go_in), wait(24), scr("pbSEPlay(\"Door enter\")"),
-          scr(walk_b), move_wait, wait(6), transfer(OLD_HOUSE, 9, 9, 8),
+          scr(go_in), wait(6), scr("pbSEPlay(\"Door enter\")"), wait(14),
+          scr(walk_b), move_wait, scr("pbSEPlay(\"Door enter\")"),
+          scr("$game_screen.start_tone_change(Tone.new(-255, -255, -255, 0), 6)"), wait(8), transfer(OLD_HOUSE, 9, 9, 8, 1),
           scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 0)")], trig: 1),
     hidden(sw: SW_MIRACLE),
   ])
@@ -312,18 +316,20 @@ make_event(m, "House door: widow", 17, 24, [door_page(WIDOW_HOUSE, 9, 9, 8)])
 make_event(m, "House door: feast", 16, 30, [door_page(FEAST_HOUSE, 9, 9, 8)])
 make_event(m, "Tomb entrance", 23, 17, [page([transfer(TOMBS, 9, 3, 2)], trig: 1)])
 
-# ---- phase 2: the miracle at the gate
-make_event(m, "Gate: stretcher", 1, 24, p2(page(narr("The stretcher is empty now."), tile: CASKET[:tile], through: false)))
-make_event(m, "Gate: son", 1, 24, p2(page(boxes("b", "Son", "Mother... why is everyone crying?"), char: SPRITE[:son], dir: :right, through: true)))
-make_event(m, "Gate: mother", 2, 24, p2(page(narr("She won't let go of her son."), char: SPRITE[:mother], dir: :left)))
-[["Gate: man", 3, 22, "Man 6", :left], ["Gate: woman", 3, 26, "Women 4", :left], ["Gate: old man", 4, 23, "aOld Man 1", :left],
- ["Gate: woman 2", 4, 25, "NPC Miriam", :left], ["Gate: man 2", 0, 23, "NPC Gad", :right], ["Gate: crowd", 0, 25, "aFarmer 2", :right],
- ["Gate: crowd", 1, 23, "Trainer_SHEPHERD", :right], ["Gate: crowd", 2, 25, "NPC Tirzah", :up]].each do |nm, x, y, s, d|
+# ---- phase 2: the miracle, at the foot of the tomb stairs (where the funeral was going).
+# The son sits up on the stretcher with his mother beside him; the two crowds stand around them.
+make_event(m, "Gate: stretcher", 23, 22, p2(page(narr("The stretcher is empty now."), tile: CASKET[:tile], through: false)))
+make_event(m, "Gate: son", 23, 22, p2(page(boxes("b", "Son", "Mother... why is everyone crying?"), char: SPRITE[:son], dir: :down, through: true)))
+make_event(m, "Gate: mother", 22, 22, p2(page(narr("She won't let go of her son."), char: SPRITE[:mother], dir: :right)))
+[["Gate: man", 21, 21, "Man 6", :down], ["Gate: woman", 25, 21, "Women 4", :down], ["Gate: old man", 20, 22, "aOld Man 1", :right],
+ ["Gate: woman 2", 26, 22, "NPC Miriam", :left], ["Gate: man 2", 21, 23, "NPC Gad", :right], ["Gate: crowd", 25, 23, "aFarmer 2", :left],
+ ["Gate: crowd", 24, 21, "Trainer_SHEPHERD", :down], ["Gate: crowd", 22, 21, "NPC Tirzah", :down]].each do |nm, x, y, s, d|
   make_event(m, nm, x, y, p2(page(narr("Everyone is talking at once."), char: s, dir: d)))
 end
-# The gate scene starts when you walk up to the crowd at the gate. The screen goes black,
+# The miracle scene starts when you come near the crowd at the tombs. The screen goes black,
 # the crowd changes places while it's dark, then it comes back.
-gate_scene = [wait(4), scr("pbExclaim($game_player)"), wait(16),
+gate_scene = [wait(4), scr(walk_to(23, 24)), move_wait, scr("pbMoveRoute($game_player, [PBMoveRoute::TURN_UP])"), wait(6),
+              scr("pbExclaim($game_player)"), wait(16),
               scr("$game_map.events.each_value { |e| e.turn_toward_player if e.name.start_with?(\"Gate:\") }"), wait(8)] +
   boxes("b", "Man", "He was dead! We were carrying\nhim out to bury him!") +
   boxes("r", "Woman", "The teacher told her, \"Don't cry.\"", "Then he touched the stretcher,\nand we all stopped.") +
@@ -331,16 +337,19 @@ gate_scene = [wait(4), scr("pbExclaim($game_player)"), wait(16),
   boxes("r", "Woman", "A great prophet has come to us!") +
   boxes("b", "Man", "God has come to help his people!") +
   [wait(10), scr("$game_screen.start_tone_change(Tone.new(-255, -255, -255, 0), 20)"), wait(24),
-   sw_on(SW_ARRIVED), scr("$game_map.refresh"), wait(30),
-   scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 20)"), wait(22),
+   sw_on(SW_ARRIVED), scr("$game_map.refresh"), wait(20),
+   scr("$game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 16)"),
    scr("pbQuestBanner(\"Quest complete!\", \"The Quiet Town\") if defined?(pbQuestBanner)")]
 pass_tbl = Marshal.load(File.binread(File.join(D, "Tilesets.rxdata")))[iv(m, :tileset_id)]
 tp = iv(iv(pass_tbl, :passages), :d)[20..].unpack("s<*"); tr = iv(iv(pass_tbl, :priorities), :d)[20..].unpack("s<*")
 md_ = iv(iv(m, :data), :d)[20..].unpack("s<*"); mw, mh = iv(m, :width), iv(m, :height)
 open_tile = ->(x, y) { (0..2).reverse_each { |z| v = md_[z * mw * mh + y * mw + x]; next if v == 0; return false if tp[v] & 0x0f == 0x0f; return true if tr[v] == 0 }; true }
-# Any open tile 1-3 steps east of the crowd (x 5-7, rows 18-27), so the crowd is on screen when it starts.
-(5..7).each do |x|
-  (18..27).each do |y|
+# Any open tile in the square around the tomb stairs, so the crowd is on screen when it starts;
+# then you walk up to stand in front of the son.
+crowd_tiles = [[23, 22], [22, 22], [21, 21], [25, 21], [20, 22], [26, 22], [21, 23], [25, 23], [24, 21], [22, 21]]
+(18..27).each do |x|
+  (18..28).each do |y|
+    next if crowd_tiles.include?([x, y])
     next unless open_tile.(x, y)
     make_event(m, "Gate scene", x, y, [hidden, page(gate_scene, trig: 1, sw: SW_MIRACLE), hidden(sw: SW_ARRIVED)])
   end
