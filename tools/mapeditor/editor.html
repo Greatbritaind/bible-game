@@ -999,7 +999,39 @@ function endOp() {
   if (undoStack.length > 200) undoStack.shift();
   redoStack = [];
   recordDraft(op);
+  warnCovered(op);
   op = null;
+}
+// painting under a solid tile on a higher layer: you can't see it in the game either, so say so
+const opaqueCache = new Map();
+function tileOpaque(ts, id) {
+  if (id < 384) return false;
+  const k = ts + ":" + id;
+  if (opaqueCache.has(k)) return opaqueCache.get(k);
+  let solid = false;
+  try {
+    const c = document.createElement("canvas"); c.width = c.height = 32;
+    const cx = c.getContext("2d");
+    drawTile(cx, ts, id, 0, 0);
+    const a = cx.getImageData(0, 0, 32, 32).data;
+    solid = true;
+    for (let i = 3; i < a.length; i += 4) if (a[i] < 250) { solid = false; break; }
+  } catch { solid = false; }
+  opaqueCache.set(k, solid);
+  return solid;
+}
+function warnCovered(o) {
+  const n = cur.w * cur.h;
+  let hit = 0;
+  for (const [i, [, nv]] of o.cells) {
+    if (!nv) continue;
+    const z = Math.floor(i / n), xy = i % n;
+    for (let up = z + 1; up < 3; up++) {
+      const id = cur.data[up * n + xy];
+      if (id && tileOpaque(cur.ts, id)) { hit = Math.max(hit, up + 1); break; }
+    }
+  }
+  if (hit) toast(`Something on layer ${hit} is covering what you painted, so it won't show. Switch to layer ${hit} and erase it there.`, 6500);
 }
 function recordDraft(o, reverse) {
   const d = drafts[cur.id] ?? (drafts[cur.id] = { v: cur.v, cells: {}, ev: {} });
