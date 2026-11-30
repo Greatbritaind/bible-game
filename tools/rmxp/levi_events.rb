@@ -65,6 +65,10 @@ add_event.(cap, "Fisherman (Levi)", 31, 37, [make_page.(through: true),
   make_page.(gfx: "aFisherman2", switch: S_CALLED, list: say.("\\bFisherman: You missed it! The teacher walked by\nand said, \"Follow me.\"", "\\bAnd Levi just got up and went.\nLeft the money right there!"))])
 add_event.(cap, "Servant (Levi)", 25, 37, [make_page.(through: true),
   make_page.(gfx: "Man 6", switch: S_CALLED, list: script.("pbLeviServant"))])
+# a Roman soldier guarding the booth: in the grass in front of the left fence, facing the booth
+add_event.(cap, "Roman guard (Levi)", 24, 36, [
+  make_page.(gfx: "trainer_ROMANSOLDIER", dir: 6, list: say.("\\bSoldier: Pay the toll and move along.\nNo trouble today.")),
+  make_page.(gfx: "trainer_ROMANSOLDIER", dir: 6, switch: S_CALLED, list: say.("\\bSoldier: The tax man walked off.\nNow what am I guarding?"))])
 add_event.(cap, "Woman (Levi talk)", 14, 30, [
   make_page.(gfx: "aWoman 1", list: say.("\\rWoman: Levi charges whatever he wants.\nHerod backs him up.")),
   make_page.(gfx: "aWoman 1", switch: S_CALLED, list: say.("\\rWoman: Levi left his booth?\nI'll believe it when I see it."))])
