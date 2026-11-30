@@ -428,7 +428,8 @@ let stamp = null;             // from copy: {w, h, layers: [Int16Array x3]}
 let selection = null;         // {x, y, w, h}
 let tsDrafts = store.get("me.tsdrafts", {});  // tilesetId -> {prio: {tile: [old, new]}, pass: {tile: [old, new]}}  (tile settings belong to the tileset, so every map using it changes)
 let tsMode = "paint";
-let drafts = store.get("me.drafts", {});    // mapId -> {v, cells: {idx: [old, new]}, ev: {id: [ox, oy, x, y]}, full?: {w, h, d}, isNew?: {...}}
+let drafts = store.get("me.drafts", {});
+for (const d of Object.values(drafts)) if (d.isNew && !+d.isNew.parent) d.isNew.parent = 79;    // mapId -> {v, cells: {idx: [old, new]}, ev: {id: [ox, oy, x, y]}, full?: {w, h, d}, isNew?: {...}}
 let undoStack = [], redoStack = [];
 let db = null, notes = [], sends = [], brushes = [];
 let evClip = store.get("me.evclip", null);   // a person or door copied to paste on another map
@@ -682,10 +683,20 @@ function redrawCells(cells) {
 }
 let raf = 0;
 function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawNow(); }); }
+let emptyPat = null;
+function emptyPattern() {
+  if (emptyPat) return emptyPat;
+  const c = document.createElement("canvas"); c.width = c.height = T * 2;
+  const x = c.getContext("2d");
+  x.fillStyle = "#4a4641"; x.fillRect(0, 0, T * 2, T * 2);
+  x.fillStyle = "#3b3834"; x.fillRect(0, 0, T, T); x.fillRect(T, T, T, T);
+  return (emptyPat = vctx.createPattern(c, "repeat"));
+}
 function drawNow() {
   if (!cur) return;
   const W = view.width, H = view.height;
-  vctx.fillStyle = getComputedStyle(document.body).getPropertyValue("--canvas").trim() || "#111";
+  // empty tiles show as a grey checkerboard, so you can see the map's edges (the game shows them black)
+  vctx.fillStyle = emptyPattern();
   vctx.fillRect(0, 0, W, H);
   const split = baMode ? Math.round($("ba-slider").value / 100 * W) : 0;
   if (baMode) {
@@ -1681,7 +1692,7 @@ $("rs-go").onclick = () => {
 $("newmap-btn").onclick = () => {
   const opts = INDEX.maps.slice().sort((a, b) => a.name.localeCompare(b.name));
   $("nm-src").replaceChildren(new Option("A blank map", "blank"), ...opts.map((m) => new Option(`Copy of ${m.name} (${m.w}×${m.h})`, m.id)));
-  $("nm-parent").replaceChildren(new Option("(top level)", "0"), ...opts.map((m) => new Option(m.name, m.id)));
+  $("nm-parent").replaceChildren(new Option("Road to Jerusalem (the game's top level)", "79"), ...opts.filter((m) => String(m.id) !== "79").map((m) => new Option(m.name, m.id)));
   $("nm-src").value = "blank";
   // tilesets the game's maps use (a blank map borrows its setup from one of them)
   const tsIds = [...new Set(INDEX.maps.map((m) => m.ts))].filter((t) => TS[t]).sort((a, b) => TS[a].name.localeCompare(TS[b].name));
@@ -1690,7 +1701,7 @@ $("newmap-btn").onclick = () => {
   $("nm-blank").hidden = false;
   // new maps go under the map you're on (a new house under its town)
   const here = INDEX.maps.find((m) => String(m.id) === cur.id);
-  $("nm-parent").value = String(here ? here.id : 0);
+  $("nm-parent").value = String(here ? here.id : 79);
   $("nm-name").value = "";
   openDrawer("newmap-drawer");
 };
