@@ -122,6 +122,9 @@ module RTJGuide
 
   # The main quest to show: the first unfinished one. nil means the end of what's built.
   def self.main_quest
+    # A main quest already under way wins (older saves can skip ahead of earlier ones).
+    started = quests.select { |q| q[:type] == :main && q[:built] && (i = step_index(q)) > 0 && i < q[:steps].size }
+    return quest_info(started.last) unless started.empty?
     quests.each do |q|
       next unless q[:type] == :main
       info = quest_info(q)

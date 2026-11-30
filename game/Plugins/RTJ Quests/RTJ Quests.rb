@@ -230,7 +230,8 @@ module RTJQuests
     mains = LIST.select { |q| q[:type] == :main }
     cur = mains.index { |q| !done?(q) }
     finished = cur ? mains[0...cur] : mains
-    current = cur && mains[cur][:built] ? [mains[cur]] : []
+    # The first unfinished one, plus any later one already under way (older saves can skip ahead).
+    current = mains.each_with_index.select { |q, i| q[:built] && !done?(q) && (i == cur || step_index(q) > 0) }.map(&:first)
     goals = LIST.select { |q| q[:type] == :goal && q[:built] && call(q[:appears]) }
     current + goals + finished.reverse
   end
@@ -555,12 +556,12 @@ MenuHandlers.add(:pause_menu, :quests, {
 
 #-------------------------------------------------------------------------------
 # Nain Tombs (map 132): no wild Pokémon while you're getting the widow's son's
-# tomb ready (Nain tomb variable 38 below 2). After that, the Gastly come back.
+# tomb ready and telling the old man (Nain tomb variable 38 below 3). After that, the Gastly come back.
 #-------------------------------------------------------------------------------
 class PokemonEncounters
   alias rtj_nain_encounter_possible_here? encounter_possible_here?
   def encounter_possible_here?
-    return false if $game_map && $game_map.map_id == 132 && $game_variables[38].to_i < 2
+    return false if $game_map && $game_map.map_id == 132 && $game_variables[38].to_i < 3
     rtj_nain_encounter_possible_here?
   end
 end
