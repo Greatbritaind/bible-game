@@ -554,3 +554,7 @@ Weather = Rain,10
 [124]   # Cana Game Corner
 Name = Cana Game Corner
 MapPosition = 2,13,5
+#-------------------------------
+[125]   # Route 4
+Name = Route 4
+Outdoor = true
