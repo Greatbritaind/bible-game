@@ -46,7 +46,7 @@ module LeviToll
   # "Pay the toll?" with your money showing. Returns true if the player goes through.
   def self.ask_and_charge
     t = toll
-    unless pbConfirmMessage(_INTL("\\GPay the toll?\n{1} coins.", t))
+    unless pbConfirmMessage(_INTL("\\GPay the toll?\nIt's ${1}.", t))
       pbMessage(_INTL("\\bThen you're not going through."))
       return false
     end
