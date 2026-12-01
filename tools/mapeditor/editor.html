@@ -72,6 +72,7 @@ aside.right { display: flex; flex-direction: column; }
 .panel h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .panel p { margin: 0; }
 .ev-title { font-weight: 700; font-size: 15px; }
+.st-sub { font-size: 15px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line, rgba(128,128,128,.3)); }
 .ev-text { font-size: 14px; line-height: 1.45; background: var(--bg); border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; min-height: 90px; max-height: 45vh; overflow: auto; resize: vertical; flex: none; }
 .panel > * { flex: none; }
 .ts-modes { display: flex; gap: 4px; padding: 6px 10px 0; flex-wrap: wrap; }
@@ -177,7 +178,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
       <button data-tool="fill" type="button" title="Fill (F)">🪣</button>
       <button data-tool="eraser" type="button" title="Eraser (E)">🧽</button>
       <button data-tool="pick" type="button" title="Eyedropper: pick a tile from the map (I)">💧</button>
-      <button data-tool="select" type="button" title="Select an area (S): Ctrl+C / Ctrl+V to copy, Delete to clear it on this layer">⬚</button>
+      <button data-tool="select" type="button" title="Select an area (S): drag it to move it, Ctrl+C / Ctrl+V to copy, Delete to clear it on this layer">⬚</button>
       <button data-tool="note" type="button" title="Sticky note for Claude (N)">📌</button>
       <button data-tool="play" type="button" title="Play the game from a tile">▶</button>
     </div>
@@ -204,7 +205,6 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <span class="sep"></span>
     <div class="group">
       <button id="settings-btn" type="button">⚙ Map Settings</button>
-      <button id="resize-btn" type="button">↔ Resize</button>
       <button id="newmap-btn" type="button">➕ New map</button>
       <button id="revert-btn" type="button" title="Throw away my unsent changes on this map">Undo all here</button>
     </div>
@@ -280,15 +280,6 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
   <p class="hint">After you send, tell Claude in the chat. Your changes show a "waiting" badge until they're in the game.</p>
 </div></div>
 
-<div class="drawer" id="resize-drawer" hidden><div class="drawer-card">
-  <h2><span>↔ Resize map</span><button type="button" data-close>Close</button></h2>
-  <p class="hint">Grows or shrinks the map on the right and bottom edges. New space is empty.</p>
-  <div class="row2">
-    <label class="field">Width (tiles)<input id="rs-w" type="number" min="1" max="500"></label>
-    <label class="field">Height (tiles)<input id="rs-h" type="number" min="1" max="500"></label>
-  </div>
-  <button id="rs-go" type="button" class="on">Resize</button>
-</div></div>
 
 <div class="drawer" id="newmap-drawer" hidden><div class="drawer-card">
   <h2><span>➕ New map</span><button type="button" data-close>Close</button></h2>
@@ -320,6 +311,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <details class="help-item"><summary>Fill a box</summary><p>▭ Rectangle (key R): drag a box on the map.</p></details>
     <details class="help-item"><summary>Fill an area</summary><p>🪣 Fill (key F): click inside an area of the same tile to change all of it.</p></details>
     <details class="help-item"><summary>Erase</summary><p>🧽 Eraser (key E): clears the tile on the layer you&#x27;re on.</p></details>
+    <details class="help-item"><summary>Move part of the map</summary><p>⬚ Select (key S) an area, then drag it where you want. It moves the layer you&#x27;re on. Ctrl+Z puts it back.</p></details>
     <details class="help-item"><summary>Copy a tile from the map</summary><p>Right-click a tile on the map: it picks up that tile from the layer you&#x27;re on. Right-click and drag to pick up a whole area. Then left-click to paint it. 💧 Eyedropper (key I) does the same.</p></details>
     <details class="help-item"><summary>Undo or redo</summary><p>↶ and ↷, or Ctrl+Z and Ctrl+Y (⌘ on a Mac).</p></details>
     <details class="help-item"><summary>Undo everything on this map</summary><p>“Undo all here” (tap twice) throws away all your unsent changes on the map.</p></details>
@@ -343,7 +335,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <details class="help-item"><summary>What the orange dot means</summary><p>Text check: one of their lines names Jesus or looks too long for two short lines. Click them to see which.</p></details>
     <h3 class="help-sec">Maps</h3>
     <details class="help-item"><summary>Make a new map</summary><p>➕ New map: it starts as a blank map (pick its tiles and size), or choose “Copy of…” a map (like a house inside). Name it and choose where it belongs. Claude adds the door.</p></details>
-    <details class="help-item"><summary>Make a map bigger or smaller</summary><p>↔ Resize. It grows or shrinks on the right and bottom edges.</p></details>
+    <details class="help-item"><summary>Make a map bigger or smaller</summary><p>⚙ Map Settings → Map size. It grows or shrinks on the right and bottom edges.</p></details>
     <details class="help-item"><summary>Change the name, weather or music</summary><p>⚙ Map Settings: the name in the list, the name shown when you arrive, indoors or outdoors, weather and music.</p></details>
     <details class="help-item"><summary>See where you can walk</summary><p>🚶 in Show (key W). Red can&#x27;t be walked on; orange lines block one side.</p></details>
     <details class="help-item"><summary>Compare before and after</summary><p>⇆ Before/After, then slide. Left is before your edits, right is after. From History you can see Claude&#x27;s changes the same way.</p></details>
@@ -375,6 +367,13 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
   <label class="field">Music<span class="bgm-row"><select id="st-bgm"></select><button type="button" id="st-bgm-play" aria-label="Preview this music">▶ Preview</button></span></label>
   <button id="st-go" type="button" class="on">Save settings</button>
   <p class="hint">Map settings go to Claude with your next send.</p>
+  <h3 class="st-sub">Map size</h3>
+  <p class="hint">Grows or shrinks the map on the right and bottom edges. New space is empty.</p>
+  <div class="row2">
+    <label class="field">Width (tiles)<input id="rs-w" type="number" min="1" max="500"></label>
+    <label class="field">Height (tiles)<input id="rs-h" type="number" min="1" max="500"></label>
+  </div>
+  <button id="rs-go" type="button">↔ Resize</button>
 </div></div>
 
 <div class="toast" id="toast" role="status"></div>
@@ -738,6 +737,13 @@ function drawNow() {
     vctx.stroke();
   }
   drawNotes();
+  if (drag && drag.kind === "move" && (drag.dx || drag.dy)) {
+    const s = drag.src;
+    vctx.fillStyle = "rgba(0,0,0,.35)"; vctx.fillRect(s.x * T, s.y * T, s.w * T, s.h * T);
+    vctx.globalAlpha = 0.85;
+    for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) drawTile(vctx, cur.ts, drag.ids[yy * s.w + xx], (s.x + drag.dx + xx) * T, (s.y + drag.dy + yy) * T);
+    vctx.globalAlpha = 1;
+  }
   if (selection) {
     vctx.setLineDash([6, 4]); vctx.strokeStyle = "#fff"; vctx.lineWidth = 2;
     vctx.strokeRect(selection.x * T + 1, selection.y * T + 1, selection.w * T - 2, selection.h * T - 2);
@@ -1241,7 +1247,13 @@ view.addEventListener("pointerdown", (e) => {
     case "pencil": beginOp(); redrawCells(stamp ? placeStamp(x, y) : paintBrush(x, y)); drag = { kind: "paint", lx: x, ly: y }; break;
     case "eraser": beginOp(); redrawCells(eraseAt(x, y)); drag = { kind: "erase" }; break;
     case "rect": drag = { kind: "rect", sx: x, sy: y }; break;
-    case "select": drag = { kind: "select", sx: x, sy: y }; selection = { x, y, w: 1, h: 1 }; break;
+    case "select":
+      if (selection && x >= selection.x && x < selection.x + selection.w && y >= selection.y && y < selection.y + selection.h) {
+        const s = selection, ids = [];
+        for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) ids.push(cur.data[layer * cur.w * cur.h + (s.y + yy) * cur.w + (s.x + xx)]);
+        drag = { kind: "move", sx: x, sy: y, src: { ...s }, ids, dx: 0, dy: 0 };
+      } else { drag = { kind: "select", sx: x, sy: y }; selection = { x, y, w: 1, h: 1 }; }
+      break;
     case "fill": beginOp(); redrawCells(fillAt(x, y)); endOp(); break;
     case "pick": pickTile(x, y); break;
     case "note": openNewNote(x, y, e); break;
@@ -1261,6 +1273,7 @@ view.addEventListener("pointermove", (e) => {
   if (!cur) return;
   if (panning) { $("stage").scrollLeft = panning.sl - (e.clientX - panning.x); $("stage").scrollTop = panning.st - (e.clientY - panning.y); return; }
   const c = cellAt(e);
+  if (tool === "select" && !drag && !spaceDown) view.style.cursor = selection && c.x >= selection.x && c.x < selection.x + selection.w && c.y >= selection.y && c.y < selection.y + selection.h ? "move" : "crosshair";
   if (!hover || hover.x !== c.x || hover.y !== c.y) {
     hover = c;
     const ev = cur.events.find((q) => q.x === c.x && q.y === c.y);
@@ -1268,6 +1281,12 @@ view.addEventListener("pointermove", (e) => {
     if (drag?.kind === "paint" && inMap(c.x, c.y) && !stamp) redrawCells(paintBrush(c.x, c.y));
     else if (drag?.kind === "erase" && inMap(c.x, c.y)) redrawCells(eraseAt(c.x, c.y));
     else if (drag?.kind === "select" || drag?.kind === "rpick") { selection = rectOf(drag.sx, drag.sy, Math.max(0, Math.min(cur.w - 1, c.x)), Math.max(0, Math.min(cur.h - 1, c.y))); }
+    else if (drag?.kind === "move") {
+      const s = drag.src;
+      drag.dx = Math.max(-s.x, Math.min(cur.w - s.x - s.w, c.x - drag.sx));
+      drag.dy = Math.max(-s.y, Math.min(cur.h - s.y - s.h, c.y - drag.sy));
+      selection = { x: s.x + drag.dx, y: s.y + drag.dy, w: s.w, h: s.h };
+    }
     else if (drag?.kind === "event" && inMap(c.x, c.y)) { drag.ev.x = c.x; drag.ev.y = c.y; }
     draw();
   }
@@ -1286,6 +1305,17 @@ view.addEventListener("pointerup", (e) => {
       beginOp(); op.ev.push([ev.id, drag.ox, drag.oy, ev.x, ev.y]); endOp();
       showEventPanel(ev);
     }
+  } else if (drag.kind === "move") {
+    const s = drag.src, { dx, dy, ids } = drag;
+    if (dx || dy) {
+      beginOp();
+      const ch = [], from = [], to = [];
+      for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) { if (setCell(layer, s.x + xx, s.y + yy, 0)) ch.push([layer, s.x + xx, s.y + yy]); from.push([s.x + xx, s.y + yy]); }
+      for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) { const id = ids[yy * s.w + xx]; if (setCell(layer, s.x + dx + xx, s.y + dy + yy, id)) ch.push([layer, s.x + dx + xx, s.y + dy + yy]); to.push([s.x + dx + xx, s.y + dy + yy]); }
+      ch.push(...fixAutos(layer, from.concat(to)));
+      redrawCells(ch); endOp();
+      toast(`Moved ${s.w}×${s.h} tiles on layer ${layer + 1}. Ctrl+Z to undo.`);
+    }
   } else if (drag.kind === "rpick") {
     const s = selection; selection = null;
     if (s.w === 1 && s.h === 1) pickTile(s.x, s.y);
@@ -1297,7 +1327,7 @@ view.addEventListener("pointerup", (e) => {
       drawPalette();
       toast(`Picked up ${s.w}×${s.h} tiles from layer ${layer + 1}. Left-click to paint them.`);
     }
-  } else if (drag.kind === "select") toast("Area picked. Ctrl+C to copy, or Delete to clear it on this layer.");
+  } else if (drag.kind === "select") toast("Area picked. Drag it to move it, Ctrl+C to copy, or Delete to clear it on this layer.");
   drag = null;
   draw();
 });
@@ -1687,7 +1717,6 @@ function showPop(e) {
 function hidePop() { $("pop").hidden = true; }
 
 // ---------------------------------------------------------------- resize and new maps
-$("resize-btn").onclick = () => { $("rs-w").value = cur.w; $("rs-h").value = cur.h; openDrawer("resize-drawer"); };
 $("rs-go").onclick = () => {
   const w = Math.max(1, Math.min(500, +$("rs-w").value | 0)), h = Math.max(1, Math.min(500, +$("rs-h").value | 0));
   if (w === cur.w && h === cur.h) { closeDrawers(); return; }
@@ -1755,6 +1784,7 @@ function settingsOf(id) {
   return { name: "", shown: "", outdoor: false, weather: null, bgm: "" };
 }
 $("settings-btn").onclick = () => {
+  $("rs-w").value = cur.w; $("rs-h").value = cur.h;
   const st = settingsOf(cur.id);
   $("st-name").value = st.name || "";
   $("st-shown").value = st.shown || "";
