@@ -1,6 +1,6 @@
 # Nain's north forest gap (17,1)/(18,1) <-> the bottom of Tabor Trail (map 134).
-# Walking onto either gap tile takes you to the open bottom of the trail, facing north; the trail's
-# bottom row takes you back to Nain, just below the gap, facing south. Re-runnable.
+# Walking onto either gap tile takes you to the open ground at the bottom of the trail (y 55), facing
+# north; the trail's own forest gap (y 57) takes you back to Nain, just below the gap, facing south. Re-runnable.
 # Usage: ruby tools/rmxp/tabor_trail.rb game/Data
 require_relative "stubs.rb"
 dir = ARGV[0] || "game/Data"
@@ -24,9 +24,11 @@ def place(map, tmpl, name, x, y, dest)
   pg.instance_variable_set(:@list, list)
   evs[id] = e
 end
-[17, 18].each do |x|
-  place(nain, tmpl, "To Tabor Trail #{x}", x, 1, [0, TRAIL, x, th - 2, 8, 1])
-  place(trail, tmpl, "To Nain #{x}", x, th - 1, [0, NAIN, x, 3, 2, 1])
+# Nain gap x => trail gap x. The trail's forest gap is (16,56)-(17,57); the open ground starts at y 55.
+iv(trail, :events).delete_if { |_, e| iv(e, :name).to_s.start_with?("To Nain") }
+{ 17 => 16, 18 => 17 }.each do |nx, tx|
+  place(nain, tmpl, "To Tabor Trail #{nx}", nx, 1, [0, TRAIL, tx, 55, 8, 1])
+  place(trail, tmpl, "To Nain #{tx}", tx, 57, [0, NAIN, nx, 3, 2, 1])
 end
 File.binwrite(path.(NAIN), Marshal.dump(nain))
 File.binwrite(path.(TRAIL), Marshal.dump(trail))
