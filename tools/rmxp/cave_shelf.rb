@@ -1,5 +1,5 @@
 # Adds Britain's tomb shelf (2 tiles, tools/rmxp/art/tomb_shelf.png) as a new bottom row of the Caves tileset.
-# The shelf tiles are solid. Safe to run again (does nothing once the row is there).
+# The shelf tiles are solid. Safe to run again: re-pastes the art over the row if it's already there.
 # Usage: ruby tools/rmxp/cave_shelf.rb game
 require_relative "stubs.rb"
 G = ARGV[0] or abort "usage: cave_shelf.rb GAME_DIR"
@@ -11,6 +11,12 @@ if h == 7136
     t = Image.open('#{png}').convert('RGBA'); s = Image.open('#{File.join(__dir__, "art/tomb_shelf.png")}').convert('RGBA')
     o = Image.new('RGBA', (t.size[0], t.size[1] + 32), (0, 0, 0, 0)); o.paste(t, (0, 0)); o.paste(s, (0, t.size[1]))
     o.save('#{png}')
+  PY
+else
+  system("python3", "-c", <<~PY, exception: true)
+    from PIL import Image
+    t = Image.open('#{png}').convert('RGBA'); s = Image.open('#{File.join(__dir__, "art/tomb_shelf.png")}').convert('RGBA')
+    t.paste(Image.new('RGBA', (64, 32), (0, 0, 0, 0)), (0, 7136)); t.paste(s, (0, 7136)); t.save('#{png}')
   PY
 end
 f = File.join(G, "Data/Tilesets.rxdata"); all = Marshal.load(File.binread(f)); ts = all[6]
