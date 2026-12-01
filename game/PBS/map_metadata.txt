@@ -565,3 +565,4 @@ Outdoor = true
 #-------------------------------
 [132]   # Nain Tombs
 Name = Nain Tombs
+DarkMap = true

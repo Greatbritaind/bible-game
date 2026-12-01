@@ -226,32 +226,36 @@ if File.exist?(mine)
   set(src, d: raw); set(tombs_m, width: mw, height: mh)
 end
 iv(tombs_m, :events).clear
-make_event(tombs_m, "Exit", 9, 2, [page([transfer(NAIN, 23, 17, 2)], trig: 1)])
-make_event(tombs_m, "Darkness", 0, 0, [page([wait(12), scr("$game_screen.start_tone_change(Tone.new(-70, -70, -50, 40), 0)"), erase], trig: 4)])
+# Where Britain put things in the map editor (art/tombs_events.json); the defaults are the old small cave.
+require "json"
+TPOS = File.exist?(File.join(__dir__, "art/tombs_events.json")) ? JSON.parse(File.read(File.join(__dir__, "art/tombs_events.json"))) : {}
+tpos = ->(name, default) { TPOS.key?(name) ? TPOS[name] : default }
+# You come in from the south: arrive at (20,26) facing north; (20,27) takes you back out to Nain.
+# It's a dark map (map metadata DarkMap): you only see a small circle around you.
+make_event(tombs_m, "Exit", 20, 27, [page([transfer(NAIN, 23, 17, 2)], trig: 1)])
 # The widow's son's tomb: three short jobs once the old man has asked you (V_TOMB 1).
 # 1) two fallen boulders block the passage down; push one with Strength,
 # 2) a Gastly sits in front of the stone shelf (a wild battle; you can catch it),
 # 3) two piles of rubble to clear. Then the shelf says it's ready (V_TOMB 2).
 boulder = iv(load_map(120), :events).values.find { |e| iv(e, :name) == "StrengthBoulder" }
-[[7, 8], [8, 8]].each do |x, y|
+tpos.("StrengthBoulder", [[7, 8], [8, 8]]).each do |x, y|
   b = Marshal.load(Marshal.dump(boulder)); evs_t = iv(tombs_m, :events); id = evs_t.keys.max + 1
   set(b, id: id, x: x, y: y); evs_t[id] = b
 end
 # The Gastly can't be seen. Walking up toward the shelf, you feel "a presence..." and it attacks.
 # Beat it or catch it and it's gone for good (the hidden "Tomb Gastly" event keeps track).
-gastly = make_event(tombs_m, "Tomb Gastly", 14, 9, [hidden, hidden(ss: "A")])
+gx, gy = tpos.("Tomb Gastly", [[14, 9]])[0]
+gastly = make_event(tombs_m, "Tomb Gastly", gx, gy, [hidden, hidden(ss: "A")])
 GID = iv(gastly, :id)
 attack = [cmd(111, 0, [12, "!$game_self_switches[[#{TOMBS}, #{GID}, \"A\"]]"])] +
   ind.([scr("$game_screen.start_flash(Color.new(120, 80, 160, 160), 20)"), wait(10)] + narr("A presence...") +
        [scr("GameData::Species.play_cry(:GASTLY)"), wait(10)] + narr("A Gastly attacks!") +
        [scr("WildBattle.start(:GASTLY, 18)\nif [1, 4].include?(pbGet(1))\n  $game_self_switches[[#{TOMBS}, #{GID}, \"A\"]] = true\n  $game_map.need_refresh = true\nend")]) +
   [cmd(0, 1, []), cmd(412, 0, [])]
-(12..16).each do |x|
-  [9, 10].each do |y|
-    make_event(tombs_m, "Tomb presence", x, y, [page(attack, trig: 1, var: [V_TOMB, 1]), hidden(var: [V_TOMB, 2])])
-  end
+tpos.("Tomb presence", (12..16).flat_map { |x| [[x, 9], [x, 10]] }).each do |x, y|
+  make_event(tombs_m, "Tomb presence", x, y, [page(attack, trig: 1, var: [V_TOMB, 1]), hidden(var: [V_TOMB, 2])])
 end
-rubble = [[11, 9], [17, 10]].map do |x, y|
+rubble = tpos.("Rubble", [[11, 9], [17, 10]]).map do |x, y|
   make_event(tombs_m, "Rubble", x, y, [
     page(narr("Stones and dirt from the rain."), char: "Object rock", through: false),
     page([scr("pbSEPlay(\"Rock Smash\")")] + narr("You clear away the stones.") + [ss_on], char: "Object rock", var: [V_TOMB, 1], through: false),
@@ -277,12 +281,14 @@ shelf_pages = ->() { [
   page(narr("A stone shelf, cut for him.", "It's ready."), var: [V_TOMB, 2]),
   page(narr("This tomb was cut for the widow's son.", "It was never used."), sw: SW_ARRIVED),
 ] }
-[13, 14].each { |x| make_event(tombs_m, "Stone shelf", x, 8, shelf_pages.()) }
+tpos.("Stone shelf", [[13, 8], [14, 8]]).each { |x, y| make_event(tombs_m, "Stone shelf", x, y, shelf_pages.()) }
 
-make_event(tombs_m, "HiddenItem", 17, 12, [
-  page([cmd(111, 0, [12, "pbItemBall(:SPELLTAG)"]), ss_on(1), cmd(0, 1, []), cmd(412, 0, [])]),
-  hidden(ss: "A"),
-])
+tpos.("HiddenItem", [[17, 12]]).each do |x, y|
+  make_event(tombs_m, "HiddenItem", x, y, [
+    page([cmd(111, 0, [12, "pbItemBall(:SPELLTAG)"]), ss_on(1), cmd(0, 1, []), cmd(412, 0, [])]),
+    hidden(ss: "A"),
+  ])
+end
 
 [[OLD_HOUSE, old_m], [WIDOW_HOUSE, widow_m], [FEAST_HOUSE, feast_m], [SYN_DOWN, syn_m], [SYN_UP, synup_m], [TOMBS, tombs_m]].each { |id, m| save_map(id, m) }
 File.binwrite(File.join(D, "MapInfos.rxdata"), Marshal.dump(infos))
@@ -395,7 +401,7 @@ make_event(m, "Synagogue door", 10, 17, [page(narr("The doors are shut. Everyone
                                          door_page(SYN_DOWN, 11, 24, 8, sw: SW_MIRACLE)])
 make_event(m, "House door: widow", 17, 24, [door_page(WIDOW_HOUSE, 9, 9, 8)])
 make_event(m, "House door: feast", 16, 30, [door_page(FEAST_HOUSE, 9, 9, 8)])
-make_event(m, "Tomb entrance", 23, 16, [page([transfer(TOMBS, 9, 3, 2)], trig: 1)])
+make_event(m, "Tomb entrance", 23, 16, [page([transfer(TOMBS, 20, 26, 8)], trig: 1)])
 
 # ---- phase 2: the miracle, at the foot of the tomb stairs (where the funeral was going).
 # The son sits up on the stretcher with his mother beside him; the two crowds stand around them.
@@ -499,9 +505,9 @@ end
 md = Marshal.load(File.binread(File.join(D, "map_metadata.dat")))
 { NAIN => ["Nain", true], TOMBS => ["Nain Tombs", false] }.each do |id, (name, outdoor)|
   e = Marshal.load(Marshal.dump(md[ROUTE4]))
-  set(e, id: id, real_name: name, outdoor_map: outdoor, weather: nil)
+  set(e, id: id, real_name: name, outdoor_map: outdoor, weather: nil, dark_map: id == TOMBS)
   md[id] = e
-  pbs_put(File.join(P, "map_metadata.txt"), format("%03d", id), format("[%03d]   # %s\nName = %s\n", id, name, name) + (outdoor ? "Outdoor = true\n" : ""))
+  pbs_put(File.join(P, "map_metadata.txt"), format("%03d", id), format("[%03d]   # %s\nName = %s\n", id, name, name) + (outdoor ? "Outdoor = true\n" : "") + (id == TOMBS ? "DarkMap = true\n" : ""))
 end
 File.binwrite(File.join(D, "map_metadata.dat"), Marshal.dump(md))
 
