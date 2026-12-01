@@ -553,15 +553,3 @@ MenuHandlers.add(:pause_menu, :quests, {
     next false
   }
 })
-
-#-------------------------------------------------------------------------------
-# Nain Tombs (map 132): no wild Pokémon while you're getting the widow's son's
-# tomb ready and telling the old man (Nain tomb variable 38 below 3). After that, the Gastly come back.
-#-------------------------------------------------------------------------------
-class PokemonEncounters
-  alias rtj_nain_encounter_possible_here? encounter_possible_here?
-  def encounter_possible_here?
-    return false if $game_map && $game_map.map_id == 132 && $game_variables[38].to_i < 3
-    rtj_nain_encounter_possible_here?
-  end
-end
