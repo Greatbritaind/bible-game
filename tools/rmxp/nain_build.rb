@@ -373,6 +373,8 @@ pro = ->(name, k, dx, dy, lines, look, fix: false) {
 carrier = boxes("b", "Carrier", "We'll carry him out to the tombs.", "It's the last thing we can do for him.")
 # The bier is made before the carriers, so the bottom-row carriers (same row) draw on top of it.
 pro.("Procession: bier", 0, 0, 1, narr("A young man lies still, wrapped in cloth."), "Bier", fix: true)
+# The bier's middle row has no one in it, so three invisible spaces keep you from walking into the middle.
+[-1, 0, 1].each { |dx| pro.("Procession: space", 0, dx, 0, narr("A young man lies still, wrapped in cloth."), "") }
 [[-1, -1, "Man 6"], [0, -1, "NPC Gad"], [1, -1, "aFarmer 2"], [-1, 1, "NPC Stonecutter"], [0, 1, "Trainer_SHEPHERD"], [1, 1, "aFisherman2"]].each do |dx, dy, look|
   pro.("Procession: carrier", 0, dx, dy, carrier, look)
 end
