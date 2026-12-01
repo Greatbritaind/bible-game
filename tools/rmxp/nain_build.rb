@@ -13,7 +13,8 @@ NAIN = 126; ROUTE4 = 125
 SW_ARRIVED = 71   # "Nain arrival seen": on at the end of the gate scene
 V_TOMB = 38       # "Nain tomb": 1 the old man asked you to ready the tomb, 2 it's ready, 3 you told him
 SW_MIRACLE = 75   # "Nain miracle happened": on when the old man sends you out (72 is the Zealots quest)
-CASKET = { tile: 5300 }          # placeholder until Britain's casket graphic
+# Britain's bier (art/bier.png -> Graphics/Characters/Bier.png, a 96x96 frame; "Bier empty" after the miracle).
+# It's drawn from the bottom row of the 3x3 block so it sits over the top carriers and under the bottom ones.
 SPRITE = { old: "aOld Man 1", mother: "aWoman 2", son: "Man 2" }
 
 def mapfile(id) = File.join(D, format("Map%03d.rxdata", id))
@@ -364,13 +365,14 @@ LOOP = [ML] * 13 + [MD] * 6 + [MR] * 13 + [MU] * 6
 lpath = [[19, 26]]
 LOOP.each { |d| x, y = lpath.last; lpath << { ML => [x - 1, y], MR => [x + 1, y], MU => [x, y - 1], MD => [x, y + 1] }[d] }
 lpath.pop
-pro = ->(name, k, dx, dy, lines, look) {
+pro = ->(name, k, dx, dy, lines, look, fix: false) {
   cx, cy = lpath[k % lpath.size]
   make_event(m, name, cx + dx, cy + dy, p1(page(lines, char: look.is_a?(String) ? look : "", tile: look.is_a?(Integer) ? look : 0,
-                                                dir: :left, through: true, route: LOOP.rotate(k), speed: 2, freq: 6)))
+                                                dir: :left, through: true, route: LOOP.rotate(k), speed: 2, freq: 6, fix: fix)))
 }
 carrier = boxes("b", "Carrier", "We'll carry him out to the tombs.", "It's the last thing we can do for him.")
-pro.("Procession: casket", 0, 0, 0, narr("A young man lies still, wrapped in cloth."), CASKET[:tile])
+# The bier is made before the carriers, so the bottom-row carriers (same row) draw on top of it.
+pro.("Procession: bier", 0, 0, 1, narr("A young man lies still, wrapped in cloth."), "Bier", fix: true)
 [[-1, -1, "Man 6"], [0, -1, "NPC Gad"], [1, -1, "aFarmer 2"], [-1, 1, "NPC Stonecutter"], [0, 1, "Trainer_SHEPHERD"], [1, 1, "aFisherman2"]].each do |dx, dy, look|
   pro.("Procession: carrier", 0, dx, dy, carrier, look)
 end
@@ -405,7 +407,7 @@ make_event(m, "Tomb entrance", 23, 16, [page([transfer(TOMBS, 20, 26, 8)], trig:
 
 # ---- phase 2: the miracle, at the foot of the tomb stairs (where the funeral was going).
 # The son sits up on the stretcher with his mother beside him; the two crowds stand around them.
-make_event(m, "Gate: stretcher", 23, 22, p2(page(narr("The stretcher is empty now."), tile: CASKET[:tile], through: false)))
+make_event(m, "Gate: stretcher", 23, 22, p2(page(narr("The stretcher is empty now."), char: "Bier empty", fix: true, through: true)))
 make_event(m, "Gate: son", 23, 22, p2(page(boxes("b", "Son", "Mother... why is everyone crying?"), char: SPRITE[:son], dir: :down, through: true)))
 make_event(m, "Gate: mother", 22, 22, p2(page(narr("She won't let go of her son."), char: SPRITE[:mother], dir: :right)))
 [["Gate: man", 21, 21, "Man 6", :down], ["Gate: woman", 25, 21, "Women 4", :down], ["Gate: old man", 20, 22, "aOld Man 1", :right],
