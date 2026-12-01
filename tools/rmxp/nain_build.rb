@@ -218,6 +218,13 @@ tc = iv(src, :d)[20..].unpack("s<*")
 tc[1 * cw * ch + 8 * cw + 13] = 2168; tc[1 * cw * ch + 8 * cw + 14] = 2169
 tc[1 * cw * ch + 9 * cw + 13] = 0; tc[1 * cw * ch + 9 * cw + 14] = 0
 set(src, d: iv(src, :d)[0, 20] + tc.pack("s<*"))
+# Britain's own tile layout for the tombs (painted in the map editor) replaces the crop when it's there.
+# Refresh it after applying an editor send: tools/rmxp/art/tombs_tiles.dat is the map's raw tile table.
+mine = File.join(__dir__, "art/tombs_tiles.dat")
+if File.exist?(mine)
+  raw = File.binread(mine); _, mw, mh = raw[0, 20].unpack("l<5")
+  set(src, d: raw); set(tombs_m, width: mw, height: mh)
+end
 iv(tombs_m, :events).clear
 make_event(tombs_m, "Exit", 9, 2, [page([transfer(NAIN, 23, 17, 2)], trig: 1)])
 make_event(tombs_m, "Darkness", 0, 0, [page([wait(12), scr("$game_screen.start_tone_change(Tone.new(-70, -70, -50, 40), 0)"), erase], trig: 4)])
