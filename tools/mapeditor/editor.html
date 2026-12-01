@@ -320,7 +320,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <details class="help-item"><summary>Fill a box</summary><p>▭ Rectangle (key R): drag a box on the map.</p></details>
     <details class="help-item"><summary>Fill an area</summary><p>🪣 Fill (key F): click inside an area of the same tile to change all of it.</p></details>
     <details class="help-item"><summary>Erase</summary><p>🧽 Eraser (key E): clears the tile on the layer you&#x27;re on.</p></details>
-    <details class="help-item"><summary>Copy a tile from the map</summary><p>Right-click a tile on the map: it picks up that tile from the layer you&#x27;re on. Then left-click to paint it. 💧 Eyedropper (key I) does the same.</p></details>
+    <details class="help-item"><summary>Copy a tile from the map</summary><p>Right-click a tile on the map: it picks up that tile from the layer you&#x27;re on. Right-click and drag to pick up a whole area. Then left-click to paint it. 💧 Eyedropper (key I) does the same.</p></details>
     <details class="help-item"><summary>Undo or redo</summary><p>↶ and ↷, or Ctrl+Z and Ctrl+Y (⌘ on a Mac).</p></details>
     <details class="help-item"><summary>Undo everything on this map</summary><p>“Undo all here” (tap twice) throws away all your unsent changes on the map.</p></details>
     <h3 class="help-sec">Copying and brushes</h3>
@@ -1219,7 +1219,7 @@ view.addEventListener("pointerdown", (e) => {
   if (e.button === 2) {
     if (!inMap(x, y)) return;
     if (layer === "ev" || tool === "play" || tool === "note") openPlayPop(x, y, e);
-    else pickTile(x, y);
+    else { view.setPointerCapture(e.pointerId); drag = { kind: "rpick", sx: x, sy: y }; selection = { x, y, w: 1, h: 1 }; draw(); }
     return;
   }
   view.setPointerCapture(e.pointerId);
@@ -1267,7 +1267,7 @@ view.addEventListener("pointermove", (e) => {
     $("status").textContent = `${mapName(cur.id)} · ${cur.w}×${cur.h} · tile ${c.x}, ${c.y}` + (ev ? ` · ${ev.name}${ev.dest ? " → " + mapName(ev.dest[0]) : ""}` : "");
     if (drag?.kind === "paint" && inMap(c.x, c.y) && !stamp) redrawCells(paintBrush(c.x, c.y));
     else if (drag?.kind === "erase" && inMap(c.x, c.y)) redrawCells(eraseAt(c.x, c.y));
-    else if (drag?.kind === "select") { selection = rectOf(drag.sx, drag.sy, Math.max(0, Math.min(cur.w - 1, c.x)), Math.max(0, Math.min(cur.h - 1, c.y))); }
+    else if (drag?.kind === "select" || drag?.kind === "rpick") { selection = rectOf(drag.sx, drag.sy, Math.max(0, Math.min(cur.w - 1, c.x)), Math.max(0, Math.min(cur.h - 1, c.y))); }
     else if (drag?.kind === "event" && inMap(c.x, c.y)) { drag.ev.x = c.x; drag.ev.y = c.y; }
     draw();
   }
@@ -1285,6 +1285,17 @@ view.addEventListener("pointerup", (e) => {
       if (other) toast(`Careful: ${other.name} is on that tile too.`);
       beginOp(); op.ev.push([ev.id, drag.ox, drag.oy, ev.x, ev.y]); endOp();
       showEventPanel(ev);
+    }
+  } else if (drag.kind === "rpick") {
+    const s = selection; selection = null;
+    if (s.w === 1 && s.h === 1) pickTile(s.x, s.y);
+    else {
+      const ids = [];
+      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) ids.push(cur.data[layer * cur.w * cur.h + (s.y + y) * cur.w + (s.x + x)]);
+      brush = { w: s.w, h: s.h, ids }; stamp = null; palSel = { x: -9, y: -9, w: 1, h: 1 };
+      if (tool !== "pencil" && tool !== "rect" && tool !== "fill") setTool("pencil");
+      drawPalette();
+      toast(`Picked up ${s.w}×${s.h} tiles from layer ${layer + 1}. Left-click to paint them.`);
     }
   } else if (drag.kind === "select") toast("Area picked. Ctrl+C to copy, or Delete to clear it on this layer.");
   drag = null;
