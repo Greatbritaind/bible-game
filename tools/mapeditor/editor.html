@@ -177,7 +177,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
       <button data-tool="fill" type="button" title="Fill (F)">🪣</button>
       <button data-tool="eraser" type="button" title="Eraser (E)">🧽</button>
       <button data-tool="pick" type="button" title="Eyedropper: pick a tile from the map (I)">💧</button>
-      <button data-tool="select" type="button" title="Select an area to copy (S), then Ctrl+C / Ctrl+V">⬚</button>
+      <button data-tool="select" type="button" title="Select an area (S): Ctrl+C / Ctrl+V to copy, Delete to clear it on this layer">⬚</button>
       <button data-tool="note" type="button" title="Sticky note for Claude (N)">📌</button>
       <button data-tool="play" type="button" title="Play the game from a tile">▶</button>
     </div>
@@ -1286,7 +1286,7 @@ view.addEventListener("pointerup", (e) => {
       beginOp(); op.ev.push([ev.id, drag.ox, drag.oy, ev.x, ev.y]); endOp();
       showEventPanel(ev);
     }
-  } else if (drag.kind === "select") toast("Area picked. Copy it (Ctrl+C), then Paste (Ctrl+V) to stamp it.");
+  } else if (drag.kind === "select") toast("Area picked. Ctrl+C to copy, or Delete to clear it on this layer.");
   drag = null;
   draw();
 });
@@ -1981,6 +1981,13 @@ addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && k === "v") { e.preventDefault(); $("paste").click(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "Escape") { hidePop(); closeDrawers(); stamp = null; selection = null; evPaste = false; draw(); return; }
+  if ((e.key === "Delete" || e.key === "Backspace") && selection && tool === "select" && cur) {
+    e.preventDefault();
+    if (layer === "ev") { toast("Switch to layer 1, 2 or 3 to clear tiles."); return; }
+    const s = selection; beginOp(); redrawCells(rectFill(s, true)); endOp(); draw();
+    toast(`Cleared ${s.w}×${s.h} tiles on layer ${layer + 1}. Ctrl+Z to undo.`);
+    return;
+  }
   const map = { b: "pencil", r: "rect", f: "fill", e: "eraser", i: "pick", s: "select", n: "note" };
   if (map[k]) { setTool(map[k]); return; }
   if (["1", "2", "3"].includes(k)) { setLayer(+k - 1); return; }
