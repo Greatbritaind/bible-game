@@ -13,6 +13,7 @@ NAIN = 126; ROUTE4 = 125
 SW_ARRIVED = 71   # "Nain arrival seen": on at the end of the gate scene
 V_TOMB = 38       # "Nain tomb": 1 the old man asked you to ready the tomb, 2 it's ready, 3 you told him
 SW_MIRACLE = 75   # "Nain miracle happened": on when the old man sends you out (72 is the Zealots quest)
+SW_KEEPER = 77    # "Nain tomb keeper let you in": the man at the tomb stairs stepped aside
 # Britain's bier (art/bier.png -> Graphics/Characters/Bier.png, a 96x96 frame; "Bier empty" after the miracle).
 # It's drawn from the bottom row of the 3x3 block so it sits over the top carriers and under the bottom ones.
 SPRITE = { old: "aOld Man 1", mother: "aWoman 2", son: "Man 2" }
@@ -297,7 +298,7 @@ File.binwrite(File.join(D, "MapInfos.rxdata"), Marshal.dump(infos))
 # ---------------------------------------------------------------- Nain
 m = load_map(NAIN)
 evs = iv(m, :events)
-BUILT = /\A(Nain weather|Gate scene|Old man trigger|Old man door|Procession: .*|Stall closed|Seller|Synagogue door|Gate: .*|Messenger \d|Carrier|Water woman|Mourner|Flute player|Son|Tomb boy|Tomb entrance|House door: .*|Mr\. Dawson .*)\z/
+BUILT = /\A(Tomb keeper.*|Nain weather|Gate scene|Old man trigger|Old man door|Procession: .*|Stall closed|Seller|Synagogue door|Gate: .*|Messenger \d|Carrier|Water woman|Mourner|Flute player|Son|Tomb boy|Tomb entrance|House door: .*|Mr\. Dawson .*)\z/
 evs.delete_if { |_, e| iv(e, :name).to_s =~ BUILT }
 
 # Weather: rain and a gray sky until the miracle, then the quiet town.
@@ -406,10 +407,28 @@ make_event(m, "Synagogue door", 10, 17, [page(narr("The doors are shut. Everyone
 make_event(m, "House door: widow", 17, 24, [door_page(WIDOW_HOUSE, 9, 9, 8)])
 make_event(m, "House door: feast", 16, 30, [door_page(FEAST_HOUSE, 9, 9, 8)])
 make_event(m, "Tomb entrance", 23, 16, [page([transfer(TOMBS, 20, 26, 8)], trig: 1)])
+# The tomb keeper stands at the top of the stairs: funeral family only, until the old man sends you.
+# Then he says so and steps aside (switch SW_KEEPER), and the second event (him, to the side) stays there.
+keeper = "NPC 03"
+make_event(m, "Tomb keeper", 23, 17, [
+  page(boxes("b", "Tomb keeper", "Only the funeral family may go up.", "The tomb isn't ready for him yet."), char: keeper, dir: :down, through: false),
+  page(boxes("b", "Tomb keeper", "The old man sent you?", "Okay. You can go up.") +
+       [scr("pbMoveRoute(get_character(0), [PBMoveRoute::RIGHT, PBMoveRoute::TURN_LEFT])"), cmd(210, 0, []), sw_on(SW_KEEPER)],
+       char: keeper, dir: :down, through: false, trig: 1, var: [V_TOMB, 1]),
+  hidden(sw: SW_KEEPER),
+  hidden(sw: SW_MIRACLE),
+])
+make_event(m, "Tomb keeper (aside)", 24, 17, [
+  hidden,
+  page(boxes("b", "Tomb keeper", "Go on up.", "Be careful. It's dark in there."), char: keeper, dir: :left, through: false, sw: SW_KEEPER),
+  page(boxes("b", "Tomb keeper", "I've seen many funerals.", "I've never seen one end like this!"), char: keeper, dir: :left, through: false, sw: SW_MIRACLE),
+])
 
 # ---- phase 2: the miracle, at the foot of the tomb stairs (where the funeral was going).
 # The son sits up on the stretcher with his mother beside him; the two crowds stand around them.
-make_event(m, "Gate: stretcher", 23, 22, p2(page(narr("The stretcher is empty now."), char: "Bier empty", fix: true, through: true)))
+make_event(m, "Gate: stretcher", 23, 22, p2(page(narr("The stretcher is empty now."), char: "Bier empty", fix: true, through: false)))
+# The stretcher is 3 tiles wide and covers two rows: invisible solid spots keep you from walking under it.
+[[22, 21], [23, 21], [24, 21], [24, 22]].each { |x, y| make_event(m, "Gate: stretcher edge", x, y, p2(page(narr("The stretcher is empty now."), char: "Blank", through: false))) }
 make_event(m, "Gate: son", 23, 22, p2(page(boxes("b", "Son", "Mother... why is everyone crying?"), char: SPRITE[:son], dir: :down, through: true)))
 make_event(m, "Gate: mother", 22, 22, p2(page(narr("She won't let go of her son."), char: SPRITE[:mother], dir: :right)))
 [["Gate: man", 21, 21, "Man 6", :down], ["Gate: woman", 25, 21, "Women 4", :down], ["Gate: old man", 20, 22, "aOld Man 1", :right],
@@ -487,7 +506,7 @@ save_map(ROUTE4, r4)
 # ---------------------------------------------------------------- System: switch names
 s = Marshal.load(File.binread(File.join(D, "System.rxdata")))
 sws = iv(s, :switches)
-{ SW_ARRIVED => "Nain arrival seen", SW_MIRACLE => "Nain miracle happened" }.each do |i, n|
+{ SW_ARRIVED => "Nain arrival seen", SW_MIRACLE => "Nain miracle happened", SW_KEEPER => "Nain tomb keeper let you in" }.each do |i, n|
   raise "switch #{i} is #{sws[i]}" unless sws[i].to_s.empty? || sws[i] == n
   sws[i] = n
 end
