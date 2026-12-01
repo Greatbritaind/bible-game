@@ -29,4 +29,14 @@ f = File.join(G, "Data/Tilesets.rxdata"); all = Marshal.load(File.binread(f)); t
   t.instance_variable_set(:@d, [1, vals.size, 1, 1, vals.size].pack("l<5") + vals.pack("s<*"))
 end
 File.binwrite(f, Marshal.dump(all))
-puts "Caves tileset: shelf tiles 2168, 2169"
+# Britain's three shelf-building tiles (art/tomb_shelf_parts.png) go next to the shelf on the same row: 2170-2172, solid.
+system("python3", "-c", <<~PY, exception: true)
+  from PIL import Image
+  t = Image.open('#{png}').convert('RGBA'); s = Image.open('#{File.join(__dir__, "art/tomb_shelf_parts.png")}').convert('RGBA')
+  t.paste(Image.new('RGBA', (96, 32), (0, 0, 0, 0)), (64, 7136)); t.paste(s, (64, 7136)); t.save('#{png}')
+PY
+all = Marshal.load(File.binread(f)); pt = iv(all[6], :passages); v = iv(pt, :d)[20..].unpack("s<*")
+[2170, 2171, 2172].each { |i| v[i] = 0x0F }
+pt.instance_variable_set(:@d, [1, v.size, 1, 1, v.size].pack("l<5") + v.pack("s<*"))
+File.binwrite(f, Marshal.dump(all))
+puts "Caves tileset: shelf tiles 2168, 2169; shelf parts 2170-2172"
