@@ -105,3 +105,13 @@ button.big-go { width: 100%; font-size: 24px; padding: 16px 28px; }
 .class-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; padding: 10px 14px; border: 2px solid #c9b48a; border-radius: 12px; background: #fff6e0; }
 .class-bar label { font-weight: 700; font-size: 18px; }
 .class-bar select { font: inherit; font-size: 18px; padding: 4px 8px; border-radius: 8px; }
+.rp-scroll { overflow-x: auto; margin: 8px 0; }
+.rp-table { border-collapse: collapse; font-size: 15px; min-width: 100%; }
+.rp-table th, .rp-table td { border: 1px solid #d9c9a3; padding: 6px 8px; text-align: center; white-space: nowrap; }
+.rp-table th { background: #f3e5c4; font-weight: 700; }
+.rp-table td.name { text-align: left; font-weight: 700; }
+.rp-table td.none { color: #a89878; }
+.rp-table td.work { background: #f6cfc9; } .rp-table td.mid { background: #fde7b0; } .rp-table td.strong { background: #c9ecd1; }
+.rp-table tr.avg td { font-weight: 700; background: #fff6e0; }
+.rp-missed li { margin: 6px 0; font-size: 16px; }
+.rp-missed .rp-set { color: #8a4b1c; font-size: 14px; }

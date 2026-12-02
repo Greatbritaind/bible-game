@@ -413,11 +413,15 @@ export class ClassPlay {
     this.cornersState(all.corners ?? null);
     // the teacher's question sets, for practicing at the parchments
     const sl = all.sets?.list;
+    const setsKey = JSON.stringify(sl ?? null);
+    const setsChanged = setsKey !== this.setsKey;
+    this.setsKey = setsKey;
     this.practiceSets = Array.isArray(sl) ? (sl as Json[]).map((x) => ({
       title: String(x.title ?? "Questions").slice(0, 60),
       qs: (Array.isArray(x.qs) ? x.qs as Json[] : []).map((q) => ({ q: String(q.q ?? ""), c: Array.isArray(q.c) ? q.c.map(String).slice(0, 4) : [], a: Number(q.a) | 0 }))
         .filter((q) => q.q && q.c.length >= 2 && q.a >= 0 && q.a < q.c.length),
     })).filter((x) => x.qs.length) : [];
+    if (setsChanged) this.onSets();
     const paused = !!all.pause?.on;
     if (paused !== this.paused) { this.paused = paused; this.onPause(paused); }
     // until the teacher releases the class, everyone waits in the Game Corner (ruby: hold / free)
@@ -468,6 +472,9 @@ export class ClassPlay {
   corners: Corners | null = null;
   /** the teacher's question sets (during a class session) */
   practiceSets: { title: string; qs: GCQuestion[] }[] = [];
+  private setsKey = "";
+  /** the teacher's sets arrived or changed (the page then sends this student's progress) */
+  onSets: () => void = () => {};
   onCorners: () => void = () => {};
   private cornersShown = "";
   private cornersState(v: Json | null) {
@@ -504,6 +511,13 @@ export class ClassPlay {
   }
 
   /** Saves this student's score for the current round (the teacher's page reads all of them). */
+  /** This student's practice progress on the class's sets, for the teacher's class report. */
+  async saveProgress(report: Json) {
+    const db = this.db;
+    if (!db || !this.code) return;
+    await db.set(`sessions/${this.code}/answers/progress/${db.uid}`, { ok: true, n: this.myName.slice(0, 20), ...report, t: db.stamp() }).catch((e) => console.warn("class: progress", e));
+  }
+
   async gcScore(roundId: string, score: GCScore) {
     const db = this.db;
     if (!db || !this.code || !roundId) return;

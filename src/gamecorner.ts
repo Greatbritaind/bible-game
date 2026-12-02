@@ -287,6 +287,12 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     }
     st.qs[key] = tally;
     st.at++;
+    // every answer counts toward the teacher's class report (most-missed questions)
+    const qs0 = loadQStats();
+    const t0 = qs0[qKey(q)] ?? [0, 0];
+    t0[right ? 0 : 1]++;
+    qs0[qKey(q)] = t0;
+    try { localStorage.setItem("gcQStats", JSON.stringify(qs0)); } catch { /* full or private */ }
     // spaced repetition: move this question up a box, or back to box 1
     const boxes = loadBoxes();
     const bk = qKey(q);
@@ -521,6 +527,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     // hand the game the coins earned (a class round can be reopened: only what wasn't paid yet)
     const won = unpaid();
     if (soloMode) saveRound();
+    setTimeout(sendProgress, 1500);
     if (st) { st.paid = st.bank; if (!soloMode) keep(); }
     play.gcClosed(back, { won, played: !!st && st.r + st.w > 0 });
     soloMode = false;
@@ -548,6 +555,29 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     } catch { soloSets = []; }
     return soloSets;
   }
+  // ---- the teacher's class report: how this student does on each of the class's sets
+  const loadQStats = (): Record<string, [number, number]> => { try { return JSON.parse(localStorage.getItem("gcQStats") ?? "{}") ?? {}; } catch { return {}; } };
+  function sendProgress() {
+    if (!play.joined || !play.practiceSets.length) return;
+    const boxes = loadBoxes();
+    const hist = loadHist();
+    const qstats = loadQStats();
+    const sets = play.practiceSets.map((x) => {
+      const h = hist[x.title];
+      return {
+        title: x.title, total: x.qs.length,
+        learned: x.qs.filter((q) => (boxes[qKey(q)] ?? 0) >= LEARNED_BOX).length,
+        plays: h?.plays ?? 0, lastR: h?.lastR ?? 0, lastW: h?.lastW ?? 0, best: h?.best ?? 0,
+      };
+    });
+    const qs = play.practiceSets.flatMap((x) => x.qs.map((q) => {
+      const t = qstats[qKey(q)];
+      return t ? { s: x.title, q: q.q.slice(0, 160), a: label(q.c[q.a]).slice(0, 80), r: t[0], w: t[1] } : null;
+    }).filter(Boolean));
+    void play.saveProgress({ sets, qs });
+  }
+  play.onSets = () => setTimeout(sendProgress, 2000);
+
   // ---- practice history (this computer): per set, plays, last round and best coins
   type Hist = Record<string, { plays: number; lastR: number; lastW: number; best: number; at: number }>;
   const loadHist = (): Hist => { try { return JSON.parse(localStorage.getItem("gcHistory") ?? "{}") ?? {}; } catch { return {}; } };

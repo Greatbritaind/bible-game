@@ -327,6 +327,7 @@ $<HTMLSelectElement>("cls-sel").onchange = (e) => {
   curClass = (e.target as HTMLSelectElement).value;
   try { localStorage.setItem("gcClass", curClass); } catch { /* ignore */ }
   renderSets();
+  renderReport();
   void shareSets();
 };
 $("cls-add").onclick = () => {
@@ -538,6 +539,7 @@ let clock = 0;
 
 function gcSession(c: string) {
   fcSession(c);
+  reportSession(c);
   $("gc-play").hidden = !c;
   $("gc-play-off").hidden = !!c;
   if (!c) { stopRound?.(); stopRound = null; round = null; clearInterval(clock); $("gc-live").hidden = true; return; }
@@ -873,3 +875,113 @@ async function fcFinish(msg: string) {
   flash("fc-msg", `${msg} ${winners.length ? `Winner${winners.length > 1 ? "s" : ""}: ${winners.map(fcName).join(", ")}` : ""}`);
 }
 $("fc-end").onclick = () => void fcFinish("Game over.");
+
+// ---------------------------------------------------------------- class report
+// Students send their progress on this class's sets (answers/progress/<uid>: learned per set,
+// rounds, and right/wrong per question). Shown as a table plus the most missed questions.
+interface ProgSet { title: string; total: number; learned: number; plays: number; lastR: number; lastW: number; best: number }
+interface ProgQ { s: string; q: string; a: string; r: number; w: number }
+interface Prog { n?: string; sets?: ProgSet[]; qs?: ProgQ[] }
+let progress: Record<string, Prog> = {};
+let progStop: Unsubscribe | null = null;
+
+function reportSession(c: string) {
+  $("rp-on").hidden = !c;
+  $("rp-off").hidden = !!c;
+  progStop?.();
+  progStop = null;
+  progress = {};
+  if (!c) return;
+  progStop = onValue(ref(db, `sessions/${c}/answers/progress`), (s) => { progress = (s.val() ?? {}) as Record<string, Prog>; renderReport(); });
+}
+const reportTitles = () => mine().map((x) => x.title).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+const cellClass = (p: ProgSet | undefined) => !p || (!p.plays && !p.learned) ? "none" : p.learned / Math.max(1, p.total) >= 0.8 ? "strong" : p.learned / Math.max(1, p.total) >= 0.34 ? "mid" : "work";
+
+function renderReport() {
+  const titles = reportTitles();
+  const kids = Object.values(progress).sort((a, b) => String(a.n).localeCompare(String(b.n)));
+  const table = $("rp-table");
+  const head = document.createElement("tr");
+  head.append(Object.assign(document.createElement("th"), { textContent: "Student" }), ...titles.map((t) => Object.assign(document.createElement("th"), { textContent: t })));
+  const rows = kids.map((k) => {
+    const tr = document.createElement("tr");
+    tr.append(Object.assign(document.createElement("td"), { className: "name", textContent: k.n || "Player" }));
+    for (const t of titles) {
+      const p = (k.sets ?? []).find((x) => x.title === t);
+      const td = document.createElement("td");
+      td.className = cellClass(p);
+      td.textContent = p && (p.plays || p.learned) ? `${p.learned}/${p.total}  ▶${p.plays}` : "–";
+      if (p?.plays) td.title = `Last round: ${p.lastR} right, ${p.lastW} missed. Best: ${p.best} coins.`;
+      tr.append(td);
+    }
+    return tr;
+  });
+  // class average per set
+  const avg = document.createElement("tr");
+  avg.className = "avg";
+  avg.append(Object.assign(document.createElement("td"), { className: "name", textContent: "Class average" }));
+  for (const t of titles) {
+    const ps = kids.map((k) => (k.sets ?? []).find((x) => x.title === t)).filter((p): p is ProgSet => !!p && p.total > 0);
+    const pct = ps.length ? Math.round((ps.reduce((a, p) => a + p.learned / p.total, 0) / ps.length) * 100) : 0;
+    avg.append(Object.assign(document.createElement("td"), { textContent: ps.length ? `${pct}% learned` : "–" }));
+  }
+  table.replaceChildren(head, ...(rows.length ? rows : [Object.assign(document.createElement("tr"), { innerHTML: `<td colspan="${titles.length + 1}">No students yet.</td>` })]), ...(rows.length ? [avg] : []));
+  // most missed questions (at least 3 tries across the class)
+  const tally = new Map<string, ProgQ & { who: number }>();
+  for (const k of kids) for (const q of k.qs ?? []) {
+    if (!titles.includes(q.s)) continue;
+    const key = `${q.s}|${q.q}`;
+    const t = tally.get(key) ?? { ...q, r: 0, w: 0, who: 0 };
+    t.r += Number(q.r) || 0;
+    t.w += Number(q.w) || 0;
+    if (Number(q.w) > 0) t.who++;
+    tally.set(key, t);
+  }
+  const missed = [...tally.values()].filter((t) => t.w > 0 && t.r + t.w >= 3)
+    .sort((a, b) => b.w / (b.r + b.w) - a.w / (a.r + a.w) || b.w - a.w).slice(0, 12);
+  $("rp-missed").replaceChildren(...(missed.length ? missed.map((t) => {
+    const li = document.createElement("li");
+    const pct = Math.round((t.w / (t.r + t.w)) * 100);
+    li.append(
+      Object.assign(document.createElement("strong"), { textContent: t.q }),
+      document.createTextNode(` missed ${t.w} of ${t.r + t.w} times (${pct}%), by ${t.who} ${t.who === 1 ? "student" : "students"}. Answer: ${answerText(t.a)}. `),
+      Object.assign(document.createElement("span"), { className: "rp-set", textContent: t.s }),
+    );
+    return li;
+  }) : [Object.assign(document.createElement("li"), { textContent: "Nothing missed often yet." })]));
+}
+
+$("rp-csv").onclick = () => {
+  const titles = reportTitles();
+  const esc = (v: unknown) => `"${String(v).replace(/"/g, '""')}"`;
+  const lines = [["Student", "Set", "Learned", "Questions", "Rounds practiced", "Last round right", "Last round missed", "Best coins"].map(esc).join(",")];
+  for (const k of Object.values(progress)) for (const t of titles) {
+    const p = (k.sets ?? []).find((x) => x.title === t);
+    if (p) lines.push([k.n || "Player", t, p.learned, p.total, p.plays, p.lastR, p.lastW, p.best].map(esc).join(","));
+  }
+  lines.push("", ["Question", "Set", "Right", "Missed", "Answer"].map(esc).join(","));
+  const tally = new Map<string, ProgQ>();
+  for (const k of Object.values(progress)) for (const q of k.qs ?? []) {
+    const key = `${q.s}|${q.q}`;
+    const t = tally.get(key) ?? { ...q, r: 0, w: 0 };
+    t.r += Number(q.r) || 0; t.w += Number(q.w) || 0;
+    tally.set(key, t);
+  }
+  for (const t of tally.values()) lines.push([t.q, t.s, t.r, t.w, answerText(t.a)].map(esc).join(","));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  a.download = `class-report-${curClass.replace(/\W+/g, "-")}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
+// ?demoreport: the class report with made-up students (to see what it looks like without a class)
+if (/[?&]demoreport/.test(location.search)) {
+  const t = reportTitles();
+  const mk = (n: string, l: number[], p: number[]): Prog => ({ n, sets: t.map((title, i) => ({ title, total: 20, learned: l[i] ?? 0, plays: p[i] ?? 0, lastR: 8, lastW: 3, best: 30 })),
+    qs: t.length ? [{ s: t[0], q: "Where was Jesus most likely born?", a: "In a family's home", r: 2, w: 4 }, { s: t[0], q: "What is a manger?", a: "A feeding trough for animals", r: 5, w: 1 }] : [] });
+  progress = { a: mk("Zena", [18, 9, 2], [4, 2, 1]), b: mk("Eli", [12, 4, 0], [3, 1, 0]), c: mk("Miriam", [20, 16, 7], [5, 4, 2]) };
+  $("rp-on").hidden = false;
+  $("rp-off").hidden = true;
+  renderReport();
+}

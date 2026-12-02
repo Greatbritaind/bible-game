@@ -160,6 +160,19 @@ Nazareth"></textarea>
         </div>
       </section>
 
+      <section id="report-tools" class="tools gc-tools">
+        <h2>📊 Class report</h2>
+        <p class="note">How each student is doing on this class's question sets (from practice and your games), and the questions missed most. Updates live while a session is going.</p>
+        <p id="rp-off" class="note">Start a class session above to see the report. Students send their progress when they join.</p>
+        <div id="rp-on" hidden>
+          <div class="rp-scroll"><table id="rp-table" class="rp-table"></table></div>
+          <p class="note small">Each box: questions learned / questions in the set · ▶ rounds practiced. Green = strong, yellow = getting there, red = needs work.</p>
+          <h3>❗ Most missed questions</h3>
+          <ol id="rp-missed" class="rp-missed"></ol>
+          <button id="rp-csv" type="button" class="small-btn">⬇️ Download the report (spreadsheet)</button>
+        </div>
+      </section>
+
       <section id="tools" class="tools" hidden>
         <h2>📣 Announcement</h2>
         <form id="ann-form" class="tool">
