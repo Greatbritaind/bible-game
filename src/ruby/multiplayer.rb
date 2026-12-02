@@ -308,6 +308,7 @@ module RTJMP
   end
 
   def self.handle(m)
+    puts "[mp] in #{m.inspect[0, 120]}" if $__debug
     case m["k"]
     when "emote" then show_emote(:me, m["e"].to_i)
     when "gift", "question" then @queue << m unless done?(m["ev"])
