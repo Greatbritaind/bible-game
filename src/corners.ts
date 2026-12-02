@@ -1,7 +1,8 @@
 // Four Corners (students): the teacher asks a question from the teacher's page; each answer is a
 // colored corner of the Cana Game Corner floor (drawn by the game, ruby/multiplayer.rb). Students
-// walk to a corner before time runs out; the teacher's page checks where everyone stands. Wrong
-// corners are out until the next game; the last ones standing win. Right corner: +5 coins, win: +25.
+// walk to a corner before time runs out; the teacher's page checks where everyone stands. A wrong
+// corner puts you out of the running to win, but everyone keeps answering: every right corner is
+// +5 coins, out or not. The last ones still in win +25.
 import type { ClassPlay } from "./mp";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -45,24 +46,25 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
         ul.append(li);
       });
       lines.push(ul);
-      lines.push(p("corners-time", alive ? `⏱ ${left}s · walk to your corner!` : `⏱ ${left}s · you're watching this round`));
+      lines.push(p("corners-time", alive ? `⏱ ${left}s · walk to your corner!` : `⏱ ${left}s · walk to your corner for coins!`));
       say(`ask${c.id}:${c.qn}`, `${c.q} ... ${c.c.map((t, i) => `${CORNER_NAMES[i].split(" ")[0]}: ${label(t)}`).join(". ")}`);
       wasAlive = alive;
     } else if (c.state === "result") {
       const right = c.right.includes(me);
       const answer = label(c.c[c.a] ?? "");
       if (right) {
-        lines.push(p("corners-q ok", `✔ Right! +${RIGHT_COINS} 🪙`), p("corners-note", `The answer was ${answer} (${CORNER_NAMES[c.a]}).`));
+        lines.push(p("corners-q ok", `✔ Right! +${RIGHT_COINS} 🪙`),
+          p("corners-note", alive ? `The answer was ${answer}. You're still in!` : `The answer was ${answer}. Keep it up!`));
         pay(`${c.id}:${c.qn}`, RIGHT_COINS);
         say(`res${c.id}:${c.qn}`, "Right!");
       } else if (wasAlive && alive) {
-        lines.push(p("corners-q", "Nobody got that one, so everyone stays in!"), p("corners-note", `The answer was ${answer}.`));
+        lines.push(p("corners-q", "Nobody still in got that one, so you stay in!"), p("corners-note", `The answer was ${answer}.`));
       } else if (wasAlive) {
-        lines.push(p("corners-q no", "✗ You're out this game."), p("corners-note", `The answer was ${answer}. Cheer on your classmates!`));
-        say(`res${c.id}:${c.qn}`, `Out! The answer was ${answer}.`);
+        lines.push(p("corners-q no", "✗ Not this time."), p("corners-note", `The answer was ${answer}. You can't win this game, but keep answering for coins!`));
+        say(`res${c.id}:${c.qn}`, `Not this time. The answer was ${answer}.`);
         wasAlive = false;
       } else {
-        lines.push(p("corners-q", `The answer was ${answer}.`), p("corners-note", "You're watching. Cheer them on!"));
+        lines.push(p("corners-q no", "✗ Not this time."), p("corners-note", `The answer was ${answer}. Keep answering for coins!`));
       }
     } else {
       const won = c.winners.includes(me);

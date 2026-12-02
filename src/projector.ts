@@ -152,7 +152,7 @@ function renderCorners(body: HTMLElement, title: HTMLElement, time: HTMLElement)
   const c = corners!;
   title.textContent = "🟥🟦 Four Corners";
   const alive: Record<string, boolean> | null = c.alive ?? null;
-  const players = Object.keys(spots).filter((uid) => !alive || alive[uid]);
+  const players = Object.keys(spots);   // everyone answers; "still in" is who can still win
   if (c.state === "lobby") {
     body.replaceChildren(el("p", "pj-big", "Everyone to the Game Corner!"), el("p", "pj-note", "Walk to the corner with your answer when the question comes."));
     return;
@@ -180,7 +180,7 @@ function renderCorners(body: HTMLElement, title: HTMLElement, time: HTMLElement)
   body.replaceChildren(
     el("p", "pj-q", `${c.qn}. ${c.q}`),
     grid,
-    el("p", "pj-note", c.state === "result" ? `✔ ${Array.isArray(c.right) ? c.right.length : 0} got it right · ${stillIn} still in` : `${stillIn} still in`),
+    el("p", "pj-note", c.state === "result" ? `✔ ${Array.isArray(c.right) ? c.right.length : 0} got it right · ${stillIn} can still win` : `${stillIn} can still win`),
   );
 }
 

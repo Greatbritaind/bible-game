@@ -767,6 +767,8 @@ const fcName = (uid: string) => String(whoNow[uid]?.n || "Player");
 function fcPlayers(): string[] {
   return Object.keys(fcSpots).filter((uid) => !fc?.alive || fc.alive[uid]);
 }
+/** Everyone on the Game Corner floor: students who are out keep answering for coins */
+const fcEveryone = (): string[] => Object.keys(fcSpots);
 function fcRender() {
   if (!fc) return;
   $("fc-live").hidden = false;
@@ -774,7 +776,7 @@ function fcRender() {
   const left = Math.max(0, Math.ceil((fc.ends - now()) / 1000));
   $("fc-q").textContent = fc.state === "lobby" ? "Everyone is heading to the Game Corner. Press ❓ Next question when they're there."
     : q ? `${fc.qn}. ${q.q}${fc.state === "ask" ? `  (⏱ ${left}s)` : ""}` : "";
-  const players = fcPlayers();
+  const players = fcEveryone();
   const counts = [0, 0, 0, 0];
   let none = 0;
   for (const uid of players) {
@@ -788,8 +790,8 @@ function fcRender() {
     li.textContent = `${CORNER_LABELS[i]}: ${answerText(t)} · ${counts[i]} standing here${fc!.state !== "ask" && i === q.a ? " ✔" : ""}`;
     return li;
   }) : []));
-  const inCount = fc.alive ? Object.keys(fc.alive).length : players.length;
-  $("fc-status").textContent = fc.state === "done" ? "Game over." : `${inCount} still in · ${players.length} in the Game Corner${none && fc.state === "ask" ? ` · ${none} not in a corner yet` : ""}`;
+  const inCount = fc.alive ? Object.keys(fc.alive).length : players.length;  // still in the running to win
+  $("fc-status").textContent = fc.state === "done" ? "Game over." : `${inCount} can still win · ${players.length} in the Game Corner${none && fc.state === "ask" ? ` · ${none} not in a corner yet` : ""}`;
 }
 async function fcWrite(extra: Record<string, unknown>) {
   if (!fc || !code) return;
@@ -828,7 +830,7 @@ $("fc-next").onclick = async () => {
   fc.cur = q;
   fc.state = "ask";
   fc.ends = now() + Number(val("fc-secs")) * 1000;
-  // everyone in the Game Corner right now plays (from the second question on, only who's still in)
+  // everyone in the Game Corner right now starts in the running to win
   if (!fc.alive) {
     const all: Record<string, boolean> = {};
     for (const uid of Object.keys(fcSpots)) all[uid] = true;
@@ -851,18 +853,20 @@ async function fcResolve() {
   // where everyone stands now (fresh from the server)
   const spots = ((await get(ref(db, `sessions/${code}/maps/${GC_MAP}`)).catch(() => null))?.val() ?? fcSpots) as typeof fcSpots;
   fcSpots = spots;
-  const players = fcPlayers();
-  const right = players.filter((uid) => cornerOf(Number(spots[uid].x), Number(spots[uid].y)) === fc!.cur!.a);
-  if (right.length) {
+  // everyone in the right corner earns coins; only students still in can stay in the running to win
+  const right = fcEveryone().filter((uid) => cornerOf(Number(spots[uid].x), Number(spots[uid].y)) === fc!.cur!.a);
+  const stillIn = new Set(fcPlayers());
+  const rightIn = right.filter((uid) => stillIn.has(uid));
+  if (rightIn.length) {
     const alive: Record<string, boolean> = {};
-    for (const uid of right) alive[uid] = true;
+    for (const uid of rightIn) alive[uid] = true;
     fc.alive = alive;
   }
   fcButtons();
   fcRender();
   await fcWrite({ q: fc.cur.q, c: fc.cur.c, a: fc.cur.a, ends: fc.ends, right }).catch((e) => console.error(e));
-  flash("fc-msg", right.length ? `${right.length} got it right.` : "Nobody got it, so everyone stays in.");
-  if (right.length === 1) setTimeout(() => void fcFinish("We have a winner!"), 4000);
+  flash("fc-msg", rightIn.length ? `${right.length} got it right · ${rightIn.length} can still win.` : `${right.length} got it right. Nobody who could still win got it, so they all stay in.`);
+  if (rightIn.length === 1) setTimeout(() => void fcFinish("We have a winner!"), 4000);
 }
 
 async function fcFinish(msg: string) {
