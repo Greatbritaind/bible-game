@@ -5,7 +5,7 @@
    "title": "The story so far",
    "qs": [
     {
-     "q": "Where did the teacher grow up?",
+     "q": "Where did Jesus grow up?",
      "c": [
       "Nazareth",
       "Capernaum",
@@ -25,7 +25,7 @@
      "a": 0
     },
     {
-     "q": "What did the teacher turn into wine?",
+     "q": "What did Jesus turn into wine?",
      "c": [
       "[water]",
       "[bread]",
@@ -65,7 +65,7 @@
      "a": 0
     },
     {
-     "q": "The wedding at Cana was the teacher's first what?",
+     "q": "The wedding at Cana was Jesus' first what?",
      "c": [
       "Sign (miracle)",
       "Sermon",
@@ -95,7 +95,7 @@
      "a": 0
     },
     {
-     "q": "Which town did the teacher make his home base?",
+     "q": "Which town did Jesus make his home base?",
      "c": [
       "Capernaum",
       "Nazareth",
@@ -115,7 +115,7 @@
      "a": 0
     },
     {
-     "q": "In the teacher's story, what animal did the shepherd lose?",
+     "q": "In Jesus' story, what animal did the shepherd lose?",
      "c": [
       "[sheep]",
       "[fish]",
@@ -259,7 +259,7 @@
      "a": 0
     },
     {
-     "q": "What town was the baby born in?",
+     "q": "What town was Jesus born in?",
      "c": [
       "Bethlehem",
       "Nazareth",
@@ -269,7 +269,7 @@
      "a": 0
     },
     {
-     "q": "Where was the baby most likely born?",
+     "q": "Where was Jesus most likely born?",
      "c": [
       "In a family's home",
       "In a stable",
@@ -289,7 +289,7 @@
      "a": 0
     },
     {
-     "q": "Who was in the room when the baby was born?",
+     "q": "Who was in the room when Jesus was born?",
      "c": [
       "Women and midwives",
       "Shepherds",
@@ -299,7 +299,7 @@
      "a": 0
     },
     {
-     "q": "The baby was wrapped in...",
+     "q": "Baby Jesus was wrapped in...",
      "c": [
       "Bands of cloth",
       "Gold robes",
@@ -309,7 +309,7 @@
      "a": 0
     },
     {
-     "q": "Who were the first to hear the news?",
+     "q": "Who were the first to hear Jesus was born?",
      "c": [
       "[shepherd|Shepherds]",
       "[soldier|Roman soldiers]",

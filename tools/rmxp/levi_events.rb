@@ -62,7 +62,7 @@ add_event.(cap, "Levi (booth window)", BX, BY, [make_page.(list: script.("pbLevi
 add_event.(cap, "Empty booth (top)", BX, BY - 1, [make_page.(through: true), make_page.(tile: 4494, switch: S_CALLED, through: true)])
 add_event.(cap, "Empty booth", BX, BY, [make_page.(through: true), make_page.(tile: 4502, switch: S_CALLED, list: script.("pbLeviLedger"))])
 add_event.(cap, "Fisherman (Levi)", 31, 37, [make_page.(through: true),
-  make_page.(gfx: "aFisherman2", switch: S_CALLED, list: say.("\\bFisherman: You missed it! The teacher walked by\nand said, \"Follow me.\"", "\\bAnd Levi just got up and went.\nLeft the money right there!"))])
+  make_page.(gfx: "aFisherman2", switch: S_CALLED, list: say.("\\bFisherman: You missed it! Jesus walked by\nand said, \"Follow me.\"", "\\bAnd Levi just got up and went.\nLeft the money right there!"))])
 add_event.(cap, "Servant (Levi)", 25, 37, [make_page.(through: true),
   make_page.(gfx: "Man 6", switch: S_CALLED, list: script.("pbLeviServant"))])
 # a Roman soldier guarding the booth: in the grass in front of the left fence, facing the booth

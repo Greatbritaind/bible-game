@@ -15,7 +15,7 @@ module WitnessCase
   ITEMS = [
     [:WEDDINGCUP,   "Wedding Cup",   "A cup from the stone jars. Water became wine. John 2:1-11"],
     [:ROOFTILE,     "Roof Tile",     "Friends dug through a roof for a man who couldn't walk. Mark 2:1-12"],
-    [:SCROLLCLOTH,  "Scroll Cloth",  "It wrapped the Isaiah scroll the teacher read. Luke 4:16-21"],
+    [:SCROLLCLOTH,  "Scroll Cloth",  "It wrapped the Isaiah scroll Jesus read. Luke 4:16-21"],
     [:BURIALCLOTH,  "Burial Cloth",  "He won't need it now. Luke 7:11-17"],
     [:TORNNET,      "Torn Net",      "The nets were so full they tore. Luke 5:1-11"],
     [:WALKINGSTICK, "Walking Stick", "Bent for 18 years. Now she stands tall. Luke 13:10-17"],

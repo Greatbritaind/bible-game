@@ -469,7 +469,7 @@ end
 make_event(m, "Messenger 1", 4, 22, p3(page(boxes("b", "Messenger", "John the Baptist sent us. He's in prison.", "He wants to ask the teacher, \"Are you the one?\""),
                                             char: "Trainer_TENTMAKER", dir: :down, sw: SW_ARRIVED)))
 make_event(m, "Messenger 2", 5, 22, p3(page(boxes("b", "Messenger", "We heard he was here.", "Did we miss him again?"), char: "NPC Stonecutter", dir: :down, sw: SW_ARRIVED)))
-make_event(m, "Carrier", 6, 26, p3(page(boxes("b", "Carrier", "I was carrying him. My arms were tired.", "Then the teacher touched the stretcher,", "and we just... stopped."),
+make_event(m, "Carrier", 6, 26, p3(page(boxes("b", "Carrier", "I was carrying him. My arms were tired.", "Then Jesus touched the stretcher,", "and we just... stopped."),
                                         char: "aFarmer 2", dir: :left, sw: SW_ARRIVED)))
 make_event(m, "Water woman", 21, 26, p3(page(boxes("r", "Woman", "We were all crying an hour ago.", "Now the whole town is laughing.", "I can't stop shaking."),
                                              char: "NPC Miriam", dir: :right, sw: SW_ARRIVED)))

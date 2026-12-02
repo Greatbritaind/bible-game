@@ -154,7 +154,7 @@ RULES = {
                        "\\rNow there's no funeral. What do I do?",
                        "\\rShould I give the money back?"]),
   "Carrier" => talker(["\\bCarrier: I was carrying him. My arms were tired.",
-                       "\\bThen the teacher touched the stretcher, and we just... stopped."]),
+                       "\\bThen Jesus touched the stretcher, and we just... stopped."]),
   "Elisha man" => talker(["\\bOld man: Long ago, Elisha raised a boy back to life.",
                           "\\bAt Shunem, just over that hill.",
                           "\\bToday it happened again, here. Who is this man?"]),
