@@ -913,3 +913,15 @@ kbd {
 .corners-list li { padding: 6px 10px; border-radius: 8px; color: #fff; font-size: 18px; font-weight: 700; display: flex; flex-direction: column; }
 .corners-list li span { font-size: 13px; font-weight: 400; opacity: .9; }
 .corner-0 { background: #d6453b; } .corner-1 { background: #2b66c9; } .corner-2 { background: #2e9648; } .corner-3 { background: #c98a1c; }
+
+/* practice: the list of sets with how well the student knows each */
+.gc-set-list { display: flex; flex-direction: column; gap: 10px; max-height: 52vh; overflow: auto; padding: 4px; }
+.gc-set-row { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 12px 16px; border-radius: 12px; border: 3px solid #8a4b1c; background: #fff; color: #2b2418; cursor: pointer; }
+.gc-set-row:hover, .gc-set-row:focus-visible { outline: 4px solid #2b2418; outline-offset: 2px; background: #fff8e6; }
+.gc-set-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.gc-set-name { font-size: 21px; font-weight: 700; }
+.gc-tag { font-size: 15px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.gc-tag-new { background: #dbeaf7; } .gc-tag-strong { background: #c9ecd1; } .gc-tag-mid { background: #fde7b0; } .gc-tag-work { background: #f6cfc9; }
+.gc-set-bar { display: block; height: 12px; background: #eadcbc; border-radius: 999px; overflow: hidden; }
+.gc-set-fill { display: block; height: 100%; background: linear-gradient(90deg, #5fbf6a, #2f8f47); }
+.gc-set-info { font-size: 16px; color: #5a4a30; }

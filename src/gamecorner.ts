@@ -520,6 +520,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     speechSynthesis.cancel();
     // hand the game the coins earned (a class round can be reopened: only what wasn't paid yet)
     const won = unpaid();
+    if (soloMode) saveRound();
     if (st) { st.paid = st.bank; if (!soloMode) keep(); }
     play.gcClosed(back, { won, played: !!st && st.r + st.w > 0 });
     soloMode = false;
@@ -547,6 +548,40 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     } catch { soloSets = []; }
     return soloSets;
   }
+  // ---- practice history (this computer): per set, plays, last round and best coins
+  type Hist = Record<string, { plays: number; lastR: number; lastW: number; best: number; at: number }>;
+  const loadHist = (): Hist => { try { return JSON.parse(localStorage.getItem("gcHistory") ?? "{}") ?? {}; } catch { return {}; } };
+  const saveRound = () => {
+    if (!solo || !st || st.r + st.w === 0) return;
+    const h = loadHist();
+    const o = h[solo.title] ?? { plays: 0, lastR: 0, lastW: 0, best: 0, at: 0 };
+    h[solo.title] = { plays: o.plays + 1, lastR: st.r, lastW: st.w, best: Math.max(o.best, st.bank), at: Date.now() };
+    try { localStorage.setItem("gcHistory", JSON.stringify(h)); } catch { /* full or private */ }
+  };
+  /** One row in the parchment list: how well this student knows the set. */
+  function setRow(set: SoloSet, hist: Hist, boxes: Boxes) {
+    const learned = set.qs.filter((q) => (boxes[qKey(q)] ?? 0) >= LEARNED_BOX).length;
+    const seen = set.qs.filter((q) => (boxes[qKey(q)] ?? 0) > 0).length;
+    const pct = set.qs.length ? learned / set.qs.length : 0;
+    const h = hist[set.title];
+    const tag = !h && !seen ? ["new", "✨ New"] : pct >= 0.8 ? ["strong", "💪 Strong"] : pct >= 0.34 ? ["mid", "📈 Getting there"] : ["work", "🛠️ Needs work"];
+    const b = button("gc-set-row", "", () => startSolo(set));
+    const top = el("span", "gc-set-top");
+    top.append(el("span", "gc-set-name", `📜 ${set.title}`), el("span", `gc-tag gc-tag-${tag[0]}`, tag[1]));
+    const barEl = el("span", "gc-set-bar");
+    const fill = el("span", "gc-set-fill");
+    fill.style.width = `${Math.round(pct * 100)}%`;
+    barEl.append(fill);
+    const info = el("span", "gc-set-info", [
+      `📘 Learned ${learned} of ${set.qs.length}`,
+      h ? `Last time: ${h.lastR} right, ${h.lastW} missed` : "Not played yet",
+      h ? `Best: ${h.best} 🪙` : "",
+    ].filter(Boolean).join(" · "));
+    b.append(top, barEl, info);
+    b.setAttribute("aria-label", `${set.title}. ${tag[1].slice(2)}. Learned ${learned} of ${set.qs.length}.`);
+    return b;
+  }
+
   function startSolo(set: SoloSet) {
     const t = Date.now();
     solo = { id: "solo" + t, state: "live", title: set.title, qs: set.qs, start: t, ends: t + SOLO_MS, mode: "classic", per: 0, goal: 0, teams: {} };
@@ -576,12 +611,13 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
       focusFirst();
       return;
     }
-    if (sets.length === 1) { startSolo(sets[0]); return; }
-    const list = el("div", "gc-shop");
-    for (const s of sets) list.append(button("gc-buy", `📜 ${s.title} (${s.qs.length})`, () => startSolo(s)));
+    const list = el("div", "gc-set-list");
+    const hist = loadHist();
+    const boxes = loadBoxes();
+    for (const s of sets) list.append(setRow(s, hist, boxes));
     body.replaceChildren(
-      el("p", "gc-big", "Pick a parchment"),
-      el("p", "gc-note", `You get ${SOLO_MS / 60000} minutes. Every right answer earns ${COINS_PER_RIGHT} 🪙, and you keep them even if you stop early.`),
+      el("p", "gc-big", "Pick a parchment to practice"),
+      el("p", "gc-note", `You get ${SOLO_MS / 60000} minutes. Every right answer earns ${COINS_PER_RIGHT} 🪙, and you keep them even if you stop early. The bar shows how many questions you've learned.`),
       list,
       button("gc-leave", "Put it down", () => close(false)),
     );
