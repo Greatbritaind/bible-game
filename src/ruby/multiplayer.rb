@@ -369,7 +369,7 @@ module RTJMP
     when "warp" then run_warp(m)
     when "gc_go" then run_gc_go(m)
     when "gc_back" then run_gc_back(m)
-    when "hold" then run_hold
+    when "hold" then run_hold(m["free"] == true)
     when "free" then run_free
     when "new_note"
       pbMessage(_INTL("Welcome to class!\nYour adventure starts soon."))
@@ -923,19 +923,25 @@ module RTJMP
   GC_OUTSIDE = [86, 21, 18, 2]   # in Cana, just outside the Game Corner door
   INTRO_START = -> { [$data_system.start_map_id, $data_system.start_x, $data_system.start_y, 2] }
 
-  def self.run_hold
-    if gc_return   # already waiting here (or sent here by the teacher): the door locks again
-      self.gc_released = false
-      return
-    end
+  # free: joining a class that was already let go (they'll get the "free" note right after)
+  def self.run_hold(free = false)
     if $game_map.map_id == GC_MAP
-      self.gc_return = GC_OUTSIDE
+      if gc_return   # already waiting here (or sent here by the teacher): the door locks again
+        self.gc_released = false
+      else
+        self.gc_return = GC_OUTSIDE
+      end
       return
     end
     self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction]
-    pbMessage(_INTL("\\se[GUI sel decision]Class is starting!\nEveryone meets in the Game Corner."))
-    teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
-    waiting_note
+    if free
+      pbMessage(_INTL("\\se[GUI sel decision]You're in class!\nEveryone starts in the Game Corner."))
+      teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
+    else
+      pbMessage(_INTL("\\se[GUI sel decision]Class is starting!\nEveryone meets in the Game Corner."))
+      teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
+      waiting_note
+    end
   end
 
   def self.waiting_note

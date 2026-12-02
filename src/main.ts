@@ -367,7 +367,7 @@ async function entryGate(): Promise<Entry> {
         }
         // too slow to answer: let them in now and treat the class as waiting in the Game Corner; the
         // game joins the class (and follows the teacher's buttons) as soon as the connection comes
-        classHold = c.r === "slow" || !c.free;
+        classHold = true;   // a class always starts in the Game Corner (a new game's intro comes after)
         msg.textContent = "";
         form.hidden = true;
         setStatus(`You're in class ${v}! The game opens as soon as it's ready.`);

@@ -418,16 +418,6 @@ export class ClassPlay {
     if (!db) return;
     this.gameCorner(all.gc ?? null, all.gcb ?? null);
     this.cornersState(all.corners ?? null);
-    // A class game is on (a quiz round, the boat race, Feed the 5,000, Four Corners): anyone who
-    // joined after the teacher's "send everyone" (or missed it) goes to the Game Corner too. Once
-    // per game; the game skips it if they're already there.
-    const r = this.gcRound;
-    const go = r && r.state === "live" && !(r.ends && r.ends < db.now()) ? `go:${r.id}`
-      : this.corners && this.corners.state !== "done" ? `go:c${this.corners.id}` : "";
-    if (go && !this.pushedEvents.has(go)) {
-      this.pushedEvents.add(go);
-      this.send({ k: "gc_go", ev: go, rem: 0 });
-    }
     // the teacher's question sets, for practicing at the parchments
     const sl = all.sets?.list;
     const setsKey = JSON.stringify(sl ?? null);
@@ -443,7 +433,23 @@ export class ClassPlay {
     if (paused !== this.paused) { this.paused = paused; this.onPause(paused); }
     // until the teacher releases the class, everyone waits in the Game Corner (ruby: hold / free)
     const free = !!all.free;
-    if (free !== this.free) { this.free = free; this.send({ k: free ? "free" : "hold" }); }
+    // Joining (or rejoining after a reload) always starts in the Game Corner; if the class is already
+    // let go, the door is open right away and takes them back to where their save was.
+    if (this.free === null) {
+      this.free = free;
+      this.send({ k: "hold", free });
+      if (free) this.send({ k: "free" });
+    } else if (free !== this.free) { this.free = free; this.send({ k: free ? "free" : "hold" }); }
+    // A class game is on (a quiz round, the boat race, Feed the 5,000, Four Corners): anyone who
+    // joined after the teacher's "send everyone" (or missed it) goes to the Game Corner too. Once
+    // per game; the game skips it if they're already there.
+    const r = this.gcRound;
+    const go = r && r.state === "live" && !(r.ends && r.ends < db.now()) ? `go:${r.id}`
+      : this.corners && this.corners.state !== "done" ? `go:c${this.corners.id}` : "";
+    if (go && !this.pushedEvents.has(go)) {
+      this.pushedEvents.add(go);
+      this.send({ k: "gc_go", ev: go, rem: 0 });
+    }
     for (const [id, ev] of Object.entries(all)) {
       if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "corners" || id === "sets") continue; // class state, handled above
       if (this.pushedEvents.has(id) || !ev) continue;
