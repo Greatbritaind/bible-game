@@ -9,13 +9,18 @@ from PIL import Image
 game = sys.argv[1]
 G = os.path.join(game, "Graphics")
 
-# id: (name, main colour, accent colour) -- accent is the boy's sash
+# id: (name, main colour, accent colour[, stripe colour]) -- accent is the boy's sash; a stripe colour
+# turns the main garment into horizontal bands (main / stripe)
 OUTFITS = {
-    1: ("Fisher's Blue", "#3c6ea6", "#c9a66b"),
-    2: ("Shepherd's Wool", "#d9cdaa", "#7a5232"),
-    3: ("Vineyard Red", "#8c2d3c", "#d9a93a"),
-    4: ("Desert Gold", "#c4943a", "#5a3a8a"),
+    1: ("Fisher's Blue", "#3c6ea6", "#c9a66b"),          # Common
+    2: ("Shepherd's Wool", "#d9cdaa", "#7a5232"),        # Common
+    3: ("Vineyard Red", "#8c2d3c", "#d9a93a"),           # Uncommon
+    4: ("Desert Gold", "#c4943a", "#5a3a8a"),            # Uncommon
+    5: ("Tentmaker's Stripes", "#d8c7a0", "#6b3f26", "#7a4a2c"),  # Rare
+    6: ("Royal Purple", "#4e2378", "#d6a92c"),           # Epic
 }
+# band height in pixels for striped outfits (walking sprites are small; battle sprites are big)
+STRIPE = {"Characters": 2, "Trainers": 6}
 
 SETS = {
     "boy": {
@@ -52,9 +57,10 @@ def mapper(ref, target):
 # the boy's battle front sprite: his open mouth is red too, so only recolor red below the face
 ACCENT_MIN_Y = {"Trainers/POKEMONTRAINER_Red": 48}
 
-def recolor(im, kind, main, accent, min_y=0):
+def recolor(im, kind, main, accent, min_y=0, stripe=None, band=2):
     cfg = SETS[kind]
     fm, fa = mapper(cfg["main_ref"], main), mapper(cfg["accent_ref"], accent)
+    fs = mapper(cfg["main_ref"], stripe) if stripe else None
     px = im.load()
     for y in range(im.height):
         for x in range(im.width):
@@ -64,7 +70,7 @@ def recolor(im, kind, main, accent, min_y=0):
             h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
             hd = h * 360
             if cfg["main"](hd, s, v):
-                nr, ng, nb = fm(s, v)
+                nr, ng, nb = (fs if fs and (y // band) % 2 else fm)(s, v)
             elif y >= min_y and cfg["accent"](hd, s, v):
                 nr, ng, nb = fa(s, v)
             else:
@@ -73,7 +79,8 @@ def recolor(im, kind, main, accent, min_y=0):
     return im
 
 made = []
-for n, (name, main, accent) in OUTFITS.items():
+for n, (name, main, accent, *rest) in OUTFITS.items():
+    stripe = rest[0] if rest else None
     for kind, cfg in SETS.items():
         for f in cfg["files"]:
             src = os.path.join(G, f + ".png")
@@ -81,7 +88,7 @@ for n, (name, main, accent) in OUTFITS.items():
                 continue
             base = f[:-5] + f"_{n}_back" if f.endswith("_back") else f + f"_{n}"
             out = os.path.join(G, base + ".png")
-            recolor(Image.open(src).convert("RGBA"), kind, main, accent, ACCENT_MIN_Y.get(f, 0)).save(out)
+            recolor(Image.open(src).convert("RGBA"), kind, main, accent, ACCENT_MIN_Y.get(f, 0), stripe, STRIPE[f.split("/")[0]]).save(out)
             made.append(out)
 print(len(made), "files")
 
