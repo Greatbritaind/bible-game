@@ -98,3 +98,7 @@ button.big-go { width: 100%; font-size: 24px; padding: 16px 28px; }
 .fc-c0 { background: #d6453b; } .fc-c1 { background: #2b66c9; } .fc-c2 { background: #2e9648; } .fc-c3 { background: #c98a1c; }
 .proj-open { width: 100%; margin: 6px 0 2px; font-weight: 700; }
 .gc-summary { font-size: 20px; font-weight: 700; margin: 6px 0; }
+.gc-pick-box { margin: 8px 0; }
+.gc-pick { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.gc-pick label { font-size: 16px; cursor: pointer; padding: 4px 10px; border: 2px solid #c9b48a; border-radius: 999px; background: #fffaf0; }
+.gc-pick label:has(input:checked) { background: #f2b33d; border-color: #8a4b1c; font-weight: 700; }

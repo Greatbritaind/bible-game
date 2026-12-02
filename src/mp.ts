@@ -411,13 +411,20 @@ export class ClassPlay {
     if (!db) return;
     this.gameCorner(all.gc ?? null, all.gcb ?? null);
     this.cornersState(all.corners ?? null);
+    // the teacher's question sets, for practicing at the parchments
+    const sl = all.sets?.list;
+    this.practiceSets = Array.isArray(sl) ? (sl as Json[]).map((x) => ({
+      title: String(x.title ?? "Questions").slice(0, 60),
+      qs: (Array.isArray(x.qs) ? x.qs as Json[] : []).map((q) => ({ q: String(q.q ?? ""), c: Array.isArray(q.c) ? q.c.map(String).slice(0, 4) : [], a: Number(q.a) | 0 }))
+        .filter((q) => q.q && q.c.length >= 2 && q.a >= 0 && q.a < q.c.length),
+    })).filter((x) => x.qs.length) : [];
     const paused = !!all.pause?.on;
     if (paused !== this.paused) { this.paused = paused; this.onPause(paused); }
     // until the teacher releases the class, everyone waits in the Game Corner (ruby: hold / free)
     const free = !!all.free;
     if (free !== this.free) { this.free = free; this.send({ k: free ? "free" : "hold" }); }
     for (const [id, ev] of Object.entries(all)) {
-      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "corners") continue; // class state, handled above
+      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "corners" || id === "sets") continue; // class state, handled above
       if (this.pushedEvents.has(id) || !ev) continue;
       this.pushedEvents.add(id);
       const rem = Number(ev.t) + Number(ev.dur ?? 0) - db.now();
@@ -459,6 +466,8 @@ export class ClassPlay {
 
   // ---------------------------------------------------------------- Four Corners
   corners: Corners | null = null;
+  /** the teacher's question sets (during a class session) */
+  practiceSets: { title: string; qs: GCQuestion[] }[] = [];
   onCorners: () => void = () => {};
   private cornersShown = "";
   private cornersState(v: Json | null) {

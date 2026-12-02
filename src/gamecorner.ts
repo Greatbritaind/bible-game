@@ -529,6 +529,14 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
 
   // ---------------------------------------------------------------- solo rounds
   let soloSets: SoloSet[] | null = null;
+  /** Built-in sets plus the teacher's (in class), one of each title, in lesson order (2.1, 2.2, ...). */
+  async function practiceSets(): Promise<SoloSet[]> {
+    const built = await loadSets();
+    const all = [...(play.joined ? play.practiceSets : []), ...built];
+    const seen = new Set<string>();
+    return all.filter((x) => !seen.has(x.title) && seen.add(x.title))
+      .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+  }
   async function loadSets(): Promise<SoloSet[]> {
     if (soloSets) return soloSets;
     try {
@@ -561,7 +569,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     tick = window.setInterval(() => { bar(); if (view === "q" || view === "shop") roundOver(); }, 500);
     root.focus();
     bar();
-    const sets = await loadSets();
+    const sets = await practiceSets();
     if (!open || !soloMode) return;
     if (!sets.length) {
       body.replaceChildren(el("p", "gc-big", "This parchment is blank right now."), el("p", "gc-note", "Your coins are safe."), button("gc-leave", "Put it down", () => close(false)));
@@ -570,7 +578,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     }
     if (sets.length === 1) { startSolo(sets[0]); return; }
     const list = el("div", "gc-shop");
-    for (const s of sets) list.append(button("gc-buy", `📜 ${s.title}`, () => startSolo(s)));
+    for (const s of sets) list.append(button("gc-buy", `📜 ${s.title} (${s.qs.length})`, () => startSolo(s)));
     body.replaceChildren(
       el("p", "gc-big", "Pick a parchment"),
       el("p", "gc-note", `You get ${SOLO_MS / 60000} minutes. Every right answer earns ${COINS_PER_RIGHT} 🪙, and you keep them even if you stop early.`),

@@ -36,6 +36,7 @@ function show(c: string, expires: number) {
   $("live-box").hidden = false;
   $("tools").hidden = false;
   gcSession(c);
+  void shareSets();
   $("code").textContent = c;
   const t = new Date(expires).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   $("ends").textContent = `Ends at ${t}.`;
@@ -307,11 +308,48 @@ const loadSets = (): GCSet[] => {
   } catch { return []; }
 };
 let sets = loadSets();
-const saveSets = () => { try { localStorage.setItem("gcSets", JSON.stringify(sets)); } catch { /* full or private */ } };
+const saveSets = () => { try { localStorage.setItem("gcSets", JSON.stringify(sets)); } catch { /* full or private */ } void shareSets(); };
+
+// Which sets the next game uses (one or more, mixed together); remembered on this computer
+let picked: string[] = (() => { try { return JSON.parse(localStorage.getItem("gcPicked") ?? "[]"); } catch { return []; } })();
+const savePicked = () => { try { localStorage.setItem("gcPicked", JSON.stringify(picked)); } catch { /* ignore */ } };
+/** The questions for the next game: every checked set together (or the one in the dropdown). */
+function playSets(): { title: string; qs: GCQ[] } | null {
+  let list = sets.filter((x) => picked.includes(x.id));
+  if (!list.length) list = sets.filter((x) => x.id === setSel.value);
+  if (!list.length) return null;
+  return { title: list.map((x) => x.title).join(" + "), qs: list.flatMap((x) => x.qs) };
+}
+function renderPick() {
+  picked = picked.filter((id) => sets.some((x) => x.id === id));
+  $("gc-pick").replaceChildren(...[...sets].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })).map((x) => {
+    const lab = document.createElement("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = picked.includes(x.id);
+    cb.onchange = () => {
+      picked = cb.checked ? [...picked, x.id] : picked.filter((id) => id !== x.id);
+      savePicked();
+      renderPick();
+    };
+    lab.append(cb, ` ${x.title}`);
+    return lab;
+  }));
+  const p = playSets();
+  $("gc-pick-info").textContent = p ? `Next game: ${p.title} (${p.qs.length} questions)` : "Make a set with ➕ New set first.";
+}
+
+/** Students practicing at the parchments can pick any of these (events/sets, during a class session). */
+async function shareSets() {
+  if (!code) return;
+  const list = [...sets].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })).map((x) => ({ title: x.title, qs: x.qs }));
+  await set(ref(db, `sessions/${code}/events/sets`), { k: "sets", t: serverTimestamp(), dur: SESSION_MS, list }).catch((e) => console.error(e));
+}
 const setSel = $<HTMLSelectElement>("gc-set");
 let editing: string | null = null;
 
 function renderSets(pick?: string) {
+  setTimeout(renderPick, 0);
   const keep = pick ?? setSel.value;
   setSel.replaceChildren(...(sets.length ? sets.map((st) => new Option(`${st.title} (${st.qs.length})`, st.id)) : [new Option("No question sets yet", "")]));
   if (sets.some((st) => st.id === keep)) setSel.value = keep;
@@ -586,7 +624,7 @@ function tickRound() {
 }
 
 $("gc-start").onclick = async () => {
-  const st = sets.find((x) => x.id === setSel.value);
+  const st = playSets();
   if (!code) return;
   if (!st || !st.qs.length) return flash("gc-msg", "Pick a question set first (or make one with ➕ New set).");
   const min = Number(val("gc-min"));
@@ -718,7 +756,7 @@ async function fcWrite(extra: Record<string, unknown>) {
 }
 
 $("fc-start").onclick = async () => {
-  const st = sets.find((x) => x.id === setSel.value);
+  const st = playSets();
   if (!code) return;
   const usable = st ? st.qs.filter((q) => q.c.length >= 2 && q.c.length <= 4) : [];
   if (!usable.length) return flash("fc-msg", "Pick a question set first (in 🎰 Game Corner above).");
