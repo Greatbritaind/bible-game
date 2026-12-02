@@ -379,3 +379,31 @@ Pokemon = PIDGEOTTO,21
 LoseText = My old bones are tired now.
 Pokemon = NIDORINO,21
 Pokemon = PONYTA,22
+#-------------------------------
+[ZEALOT,Jehu]
+LoseText = You fight like one of Barak's men.
+Pokemon = MANKEY,23
+Pokemon = EKANS,23
+#-------------------------------
+[ZEALOTW,Jael]
+LoseText = The day is still coming.
+Pokemon = SANDSHREW,24
+Pokemon = ZORUA,25
+#-------------------------------
+[RIVAL1,Blue,6]
+LoseText = You got lucky. The Zealots will see what I can do.
+Pokemon = PIDGEOTTO,23
+Pokemon = MANKEY,24
+Pokemon = IVYSAUR,26
+#-------------------------------
+[RIVAL1,Blue,7]
+LoseText = You got lucky. The Zealots will see what I can do.
+Pokemon = PIDGEOTTO,23
+Pokemon = MANKEY,24
+Pokemon = CHARMELEON,26
+#-------------------------------
+[RIVAL1,Blue,8]
+LoseText = You got lucky. The Zealots will see what I can do.
+Pokemon = PIDGEOTTO,23
+Pokemon = MANKEY,24
+Pokemon = WARTORTLE,26
