@@ -29,7 +29,7 @@ module RTJOutfits
 
   # The Tailor (Cana Game Corner)
   def self.tailor
-    pbMessage(_INTL("\\rTailor: I sew clothes for travelers.\nTrade your coins for something new!"))
+    pbMessage(_INTL("\\rTailor: I sew clothes for travelers.\nTrade coins for new clothes!"))
     loop do
       choices = [_INTL("Buy clothes"), _INTL("Change clothes"), _INTL("No thanks")]
       pick = pbMessage(_INTL("\\rWhat would you like?\nYou have {1} coins.", coins), choices, choices.length)
