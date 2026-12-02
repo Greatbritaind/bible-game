@@ -126,7 +126,7 @@ class RTJTailorShop
   W = 512
   H = 384
   LIST_X = 232
-  DESC_H = 112
+  DESC_H = 136
 
   def main
     @ids = RTJOutfits::LIST.keys
