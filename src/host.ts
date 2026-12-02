@@ -296,7 +296,7 @@ $<HTMLFormElement>("q-form").onsubmit = async (e) => {
 // Question sets live in this browser (with a backup file). A round is written to events/gc and the
 // leaderboard to events/gcb; students write their coins to answers/gc_<round>/<uid>.
 interface GCQ { q: string; c: string[]; a: number }
-interface GCSet { id: string; title: string; qs: GCQ[] }
+interface GCSet { id: string; title: string; qs: GCQ[]; cls?: string }
 interface GCRec { n?: string; pts?: number; r?: number; w?: number; qs?: Record<string, [number, number]>; team?: number; storms?: number }
 type GCMode = "classic" | "feed" | "boats";
 const MODE_NAMES: Record<GCMode, string> = { classic: "🎰 Classic", feed: "🍞 Feed the 5,000", boats: "⛵ Boats on the Lake" };
@@ -308,6 +308,38 @@ const loadSets = (): GCSet[] => {
   } catch { return []; }
 };
 let sets = loadSets();
+
+// ---- classes: each question set belongs to one (sets made before classes existed: New Testament)
+const DEFAULT_CLASS = "New Testament";
+const classOf = (st: GCSet) => st.cls || DEFAULT_CLASS;
+let classes: string[] = (() => { try { const v = JSON.parse(localStorage.getItem("gcClasses") ?? "null"); return Array.isArray(v) && v.length ? v : [DEFAULT_CLASS, "Old Testament"]; } catch { return [DEFAULT_CLASS, "Old Testament"]; } })();
+let curClass: string = (() => { try { return localStorage.getItem("gcClass") ?? DEFAULT_CLASS; } catch { return DEFAULT_CLASS; } })();
+for (const st of sets) if (!classes.includes(classOf(st))) classes.push(classOf(st));
+if (!classes.includes(curClass)) curClass = classes[0];
+/** This class's question sets */
+const mine = () => sets.filter((st) => classOf(st) === curClass);
+function renderClasses() {
+  const sel = $<HTMLSelectElement>("cls-sel");
+  sel.replaceChildren(...classes.map((c) => new Option(c, c)));
+  sel.value = curClass;
+}
+$<HTMLSelectElement>("cls-sel").onchange = (e) => {
+  curClass = (e.target as HTMLSelectElement).value;
+  try { localStorage.setItem("gcClass", curClass); } catch { /* ignore */ }
+  renderSets();
+  void shareSets();
+};
+$("cls-add").onclick = () => {
+  const name = prompt("Name of the class (for example: 7th Grade Old Testament)")?.trim().slice(0, 40);
+  if (!name) return;
+  if (!classes.includes(name)) classes.push(name);
+  try { localStorage.setItem("gcClasses", JSON.stringify(classes)); } catch { /* ignore */ }
+  curClass = name;
+  try { localStorage.setItem("gcClass", curClass); } catch { /* ignore */ }
+  renderClasses();
+  renderSets();
+  void shareSets();
+};
 const saveSets = () => { try { localStorage.setItem("gcSets", JSON.stringify(sets)); } catch { /* full or private */ } void shareSets(); };
 
 // Which sets the next game uses (one or more, mixed together); remembered on this computer
@@ -315,14 +347,14 @@ let picked: string[] = (() => { try { return JSON.parse(localStorage.getItem("gc
 const savePicked = () => { try { localStorage.setItem("gcPicked", JSON.stringify(picked)); } catch { /* ignore */ } };
 /** The questions for the next game: every checked set together (or the one in the dropdown). */
 function playSets(): { title: string; qs: GCQ[] } | null {
-  let list = sets.filter((x) => picked.includes(x.id));
-  if (!list.length) list = sets.filter((x) => x.id === setSel.value);
+  let list = mine().filter((x) => picked.includes(x.id));
+  if (!list.length) list = mine().filter((x) => x.id === setSel.value);
   if (!list.length) return null;
   return { title: list.map((x) => x.title).join(" + "), qs: list.flatMap((x) => x.qs) };
 }
 function renderPick() {
   picked = picked.filter((id) => sets.some((x) => x.id === id));
-  $("gc-pick").replaceChildren(...[...sets].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })).map((x) => {
+  $("gc-pick").replaceChildren(...mine().sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })).map((x) => {
     const lab = document.createElement("label");
     const cb = document.createElement("input");
     cb.type = "checkbox";
@@ -342,8 +374,8 @@ function renderPick() {
 /** Students practicing at the parchments can pick any of these (events/sets, during a class session). */
 async function shareSets() {
   if (!code) return;
-  const list = [...sets].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })).map((x) => ({ title: x.title, qs: x.qs }));
-  await set(ref(db, `sessions/${code}/events/sets`), { k: "sets", t: serverTimestamp(), dur: SESSION_MS, list }).catch((e) => console.error(e));
+  const list = mine().sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })).map((x) => ({ title: x.title, qs: x.qs }));
+  await set(ref(db, `sessions/${code}/events/sets`), { k: "sets", t: serverTimestamp(), dur: SESSION_MS, cls: curClass, list }).catch((e) => console.error(e));
 }
 const setSel = $<HTMLSelectElement>("gc-set");
 let editing: string | null = null;
@@ -351,8 +383,9 @@ let editing: string | null = null;
 function renderSets(pick?: string) {
   setTimeout(renderPick, 0);
   const keep = pick ?? setSel.value;
-  setSel.replaceChildren(...(sets.length ? sets.map((st) => new Option(`${st.title} (${st.qs.length})`, st.id)) : [new Option("No question sets yet", "")]));
-  if (sets.some((st) => st.id === keep)) setSel.value = keep;
+  const here = mine().sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+  setSel.replaceChildren(...(here.length ? here.map((st) => new Option(`${st.title} (${st.qs.length})`, st.id)) : [new Option(`No question sets for ${curClass} yet`, "")]));
+  if (here.some((st) => st.id === keep)) setSel.value = keep;
   const cur = sets.find((st) => st.id === setSel.value);
   $("gc-set-info").textContent = cur ? `${cur.qs.length} questions. Example: "${cur.qs[0]?.q ?? ""}"` : "Make a set with ➕ New set. Tip: 10 or more questions works best.";
   $<HTMLButtonElement>("gc-edit").disabled = !cur;
@@ -428,7 +461,7 @@ $<HTMLFormElement>("gc-editor").onsubmit = (e) => {
   if (errors.length || badPictures(qs).length) { checkEditor(); return; }
   if (!qs.length) { $("gc-check").textContent = "Add at least one question."; return; }
   const id = editing ?? "s" + Date.now().toString(36);
-  const st = { id, title: title || "Questions", qs };
+  const st = { id, title: title || "Questions", qs, cls: editing ? classOf(sets.find((x) => x.id === id) ?? { id, title, qs }) : curClass };
   sets = editing ? sets.map((x) => (x.id === id ? st : x)) : [...sets, st];
   saveSets();
   $("gc-editor").hidden = true;
@@ -470,9 +503,12 @@ $<HTMLInputElement>("gc-restore").onchange = async (e) => {
     const add = (Array.isArray(v?.gameCornerSets) ? v.gameCornerSets : []) as GCSet[];
     const good = add.filter((st) => st && typeof st.title === "string" && Array.isArray(st.qs));
     for (const st of good) {
+      st.cls = st.cls || curClass;   // a backup from before classes: goes in the class you're on
+      if (!classes.includes(st.cls)) { classes.push(st.cls); try { localStorage.setItem("gcClasses", JSON.stringify(classes)); } catch { /* ignore */ } }
       const i = sets.findIndex((x) => x.id === st.id);
       if (i >= 0) sets[i] = st; else sets.push(st);
     }
+    renderClasses();
     saveSets();
     renderSets(good[0]?.id);
     flash("gc-msg", `Loaded ${good.length} ${good.length === 1 ? "set" : "sets"} ✔`);
@@ -481,6 +517,7 @@ $<HTMLInputElement>("gc-restore").onchange = async (e) => {
   }
   (e.target as HTMLInputElement).value = "";
 };
+renderClasses();
 renderSets();
 
 // ---- rounds
