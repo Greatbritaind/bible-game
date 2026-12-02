@@ -3,11 +3,28 @@
 // everyone waits in the Cana Game Corner inside the game (see ruby/multiplayer.rb: hold and free).
 import { connectDB } from "./mp";
 
-export type ClassCheck = { r: "ok"; free: boolean } | { r: "nocode" } | { r: "error" };
+export type ClassCheck = { r: "ok"; free: boolean } | { r: "nocode" } | { r: "error" } | { r: "slow" };
+
+/** How long the start screen waits for the class database before letting the student in anyway */
+const CHECK_MS = 8000;
 
 export async function checkClass(code: string, test: boolean): Promise<ClassCheck> {
   code = code.replace(/\D/g, "");
   if (code.length !== 4) return { r: "nocode" };
+  // The database can hang without failing (a blocked or crowded connection): don't leave the
+  // student stuck on "Checking the code…" forever.
+  let timer = 0;
+  const slow = new Promise<ClassCheck>((res) => { timer = window.setTimeout(() => res({ r: "slow" }), CHECK_MS); });
+  const res = await Promise.race([check(code, test), slow]);
+  window.clearTimeout(timer);
+  if (res.r === "slow") {
+    console.warn("class check timed out");
+    try { localStorage.setItem("classCode", JSON.stringify({ code, at: Date.now() })); } catch { /* private window */ }
+  }
+  return res;
+}
+
+async function check(code: string, test: boolean): Promise<ClassCheck> {
   try {
     const db = await connectDB(test);
     if (test && code === "0000") return { r: "nocode" };
