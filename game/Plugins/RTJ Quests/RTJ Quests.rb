@@ -92,7 +92,8 @@ module RTJQuests
       { text: "Go and see what the shouting is about.", short: "Go see the shouting", done: -> { $game_switches[71] } },
     ] },
     { id: :BACK_CAPERNAUM, title: "Back to Capernaum", type: :main, built: true, giver: "", where: "Capernaum", steps: [
-      { text: "Take the Tabor road north, back to Capernaum.", short: "Go back to Capernaum", done: -> { false } },
+      { text: "Take the Tabor road north to Route 2.", short: "Take the Tabor road", done: -> { $game_switches[78] } },   # 78: the flock moved (Tabor Trail)
+      { text: "Head back to Capernaum.", short: "Go back to Capernaum", done: -> { false } },
       { text: "Try the Seal House in Capernaum. You have two seals now.", short: "Try the Seal House", done: -> { false } },
       { text: "Find the guild's stolen strongbox in the Arbel Forest cave.", short: "Find the strongbox", done: -> { false } },
       { text: "Bring the strongbox back to Master Nahum in Capernaum.", short: "Bring it to Nahum", done: -> { false } },
