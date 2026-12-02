@@ -293,6 +293,36 @@ h1 {
   border: 2px solid var(--ink);
   border-radius: 999px;
 }
+.lobby-outfits {
+  margin-top: 10px;
+}
+.outfit-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.outfit-list button {
+  width: 56px;
+  height: 84px;
+  padding: 2px;
+  display: grid;
+  place-items: center;
+  background: var(--sand);
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.outfit-list button img {
+  width: 32px;
+  height: 64px;
+  image-rendering: pixelated;
+  transform: scale(1.4);
+}
+.outfit-list button[aria-checked="true"] {
+  background: var(--gold);
+  outline: 4px solid var(--clay);
+  outline-offset: 1px;
+}
 .lobby-who li.me {
   background: var(--gold);
   font-weight: 700;

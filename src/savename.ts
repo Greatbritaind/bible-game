@@ -89,18 +89,40 @@ class Reader {
   }
 }
 
-/** The player's name in a save file, or "" if it can't be found. */
-export function trainerName(save: Uint8Array | null): string {
-  if (!save || save[0] !== 4 || save[1] !== 8) return "";
+export interface SaveInfo {
+  name: string;
+  /** "boy" or "girl" (the player's character) */
+  look: "boy" | "girl";
+  /** outfit being worn (0 = everyday clothes) */
+  outfit: number;
+  /** outfits bought from the Tailor */
+  owned: number[];
+}
+
+/** What the start screen needs from a save file, or null if there's no save or it can't be read. */
+export function saveInfo(save: Uint8Array | null): SaveInfo | null {
+  if (!save || save[0] !== 4 || save[1] !== 8) return null;
   try {
     const top = new Reader(save).read();
     const player = top instanceof Map ? top.get("player") : null;
     if (player && typeof player === "object" && "iv" in player) {
-      const n = (player as RObj).iv["@name"];
-      if (typeof n === "string") return n.trim().slice(0, 20);
+      const iv = (player as RObj).iv;
+      const n = iv["@name"];
+      const owned = Array.isArray(iv["@rtj_outfits"]) ? (iv["@rtj_outfits"] as Val[]).filter((x): x is number => typeof x === "number") : [];
+      return {
+        name: typeof n === "string" ? n.trim().slice(0, 20) : "",
+        look: iv["@character_ID"] === 2 ? "girl" : "boy",
+        outfit: typeof iv["@outfit"] === "number" ? (iv["@outfit"] as number) : 0,
+        owned,
+      };
     }
   } catch (e) {
-    console.warn("save name: couldn't read", e);
+    console.warn("save: couldn't read", e);
   }
-  return "";
+  return null;
+}
+
+/** The player's name in a save file, or "" if it can't be found. */
+export function trainerName(save: Uint8Array | null): string {
+  return saveInfo(save)?.name ?? "";
 }

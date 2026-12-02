@@ -94,6 +94,8 @@ export interface StartMessage {
   debugCommand?: string;
   /** The Map Editor's "Play here": "map,x,y" — after the save loads, the player is put on that tile. */
   warp?: string;
+  /** outfit number picked in the start-screen lobby ("" = keep the save's) */
+  outfit?: string;
   /** Address of the trade mailbox (see public/config.json / TRADE_SERVER). */
   tradeServer: string;
 }
