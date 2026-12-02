@@ -308,7 +308,6 @@ module RTJMP
   end
 
   def self.handle(m)
-    puts "[mp] in #{m.inspect[0, 120]}" if $__debug
     case m["k"]
     when "emote" then show_emote(:me, m["e"].to_i)
     when "gift", "question" then @queue << m unless done?(m["ev"])
@@ -330,8 +329,11 @@ module RTJMP
     when "trade_ask" then @queue << m
     when "gc_go", "gc_back" then @queue << m unless done?(m["ev"])
     when "hold", "free"
-      @queue.reject! { |q| q["k"] == "hold" || q["k"] == "free" }   # only the latest one counts
-      @queue << m
+      # only the latest one counts, but a "free" right behind a "hold" that hasn't run yet still
+      # starts them in the Game Corner (with the door open)
+      waiting = @queue.find { |q| q["k"] == "hold" }
+      @queue.reject! { |q| q["k"] == "hold" || q["k"] == "free" }
+      @queue << (m["k"] == "free" && waiting ? waiting.merge("free" => true) : m)
     when "gc_closed"
       if @in_card
         @gc_closed = m
