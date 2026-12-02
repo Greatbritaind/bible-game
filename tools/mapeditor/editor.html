@@ -178,7 +178,8 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
       <button data-tool="fill" type="button" title="Fill (F)">🪣</button>
       <button data-tool="eraser" type="button" title="Eraser (E)">🧽</button>
       <button data-tool="pick" type="button" title="Eyedropper: pick a tile from the map (I)">💧</button>
-      <button data-tool="select" type="button" title="Select an area (S): drag it to move it, Ctrl+C / Ctrl+V to copy, Delete to clear it on this layer">⬚</button>
+      <button data-tool="select" type="button" title="Select an area (S): drag it to move it, Ctrl+C / Ctrl+V to copy, Delete to clear it">⬚</button>
+      <button id="t-selall" type="button" title="All layers (A): the select tool moves, copies and clears all 3 layers at once. Off: just the layer you're on." hidden>⧉ All layers</button>
       <button data-tool="note" type="button" title="Sticky note for Claude (N)">📌</button>
       <button data-tool="play" type="button" title="Play the game from a tile">▶</button>
     </div>
@@ -311,12 +312,12 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
     <details class="help-item"><summary>Fill a box</summary><p>▭ Rectangle (key R): drag a box on the map.</p></details>
     <details class="help-item"><summary>Fill an area</summary><p>🪣 Fill (key F): click inside an area of the same tile to change all of it.</p></details>
     <details class="help-item"><summary>Erase</summary><p>🧽 Eraser (key E): clears the tile on the layer you&#x27;re on.</p></details>
-    <details class="help-item"><summary>Move part of the map</summary><p>⬚ Select (key S) an area, then drag it where you want. It moves the layer you&#x27;re on. Ctrl+Z puts it back.</p></details>
+    <details class="help-item"><summary>Move part of the map</summary><p>⬚ Select (key S) an area, then drag it where you want. It moves the layer you&#x27;re on. Turn on ⧉ All layers (key A) to move all 3 layers together. Ctrl+Z puts it back.</p></details>
     <details class="help-item"><summary>Copy a tile from the map</summary><p>Right-click a tile on the map: it picks up that tile from the layer you&#x27;re on. Right-click and drag to pick up a whole area. Then left-click to paint it. 💧 Eyedropper (key I) does the same.</p></details>
     <details class="help-item"><summary>Undo or redo</summary><p>↶ and ↷, or Ctrl+Z and Ctrl+Y (⌘ on a Mac).</p></details>
     <details class="help-item"><summary>Undo everything on this map</summary><p>“Undo all here” (tap twice) throws away all your unsent changes on the map.</p></details>
     <h3 class="help-sec">Copying and brushes</h3>
-    <details class="help-item"><summary>Copy an area (a house, a fence)</summary><p>⬚ Select (key S): drag over the area, press Copy (Ctrl+C), then Paste (Ctrl+V) and click where it goes. It copies all 3 layers. Pick a tile to stop stamping.</p></details>
+    <details class="help-item"><summary>Copy an area (a house, a fence)</summary><p>⬚ Select (key S): drag over the area, press Copy (Ctrl+C), then Paste (Ctrl+V) and click where it goes. With ⧉ All layers on it copies all 3 layers; off, just the layer you&#x27;re on. Pick a tile to stop stamping.</p></details>
     <details class="help-item"><summary>Copy between maps</summary><p>Copied areas work on any map that uses the same tiles (outside maps with outside maps, houses with houses).</p></details>
     <h3 class="help-sec">People and doors</h3>
     <details class="help-item"><summary>Move someone</summary><p>Click 🧍 People (key 4) and drag them. What they say stays the same.</p></details>
@@ -425,6 +426,10 @@ let showGrid = store.get("me.grid", true), showWalk = false, dimOthers = store.g
 let brush = { w: 1, h: 1, ids: [0] };       // from the palette
 let stamp = null;             // from copy: {w, h, layers: [Int16Array x3]}
 let selection = null;         // {x, y, w, h}
+let selAll = false;           // ⧉ the select tool works on all 3 layers (off: just the layer you're on)
+try { selAll = localStorage.getItem("me.selAll") === "1"; } catch { /* storage blocked */ }
+const selLayers = () => (selAll ? [0, 1, 2] : [layer]);
+const selWhat = () => (selAll ? "all 3 layers" : `layer ${layer + 1}`);
 let tsDrafts = store.get("me.tsdrafts", {});  // tilesetId -> {prio: {tile: [old, new]}, pass: {tile: [old, new]}}  (tile settings belong to the tileset, so every map using it changes)
 let tsMode = "paint";
 let drafts = store.get("me.drafts", {});
@@ -741,7 +746,7 @@ function drawNow() {
     const s = drag.src;
     vctx.fillStyle = "rgba(0,0,0,.35)"; vctx.fillRect(s.x * T, s.y * T, s.w * T, s.h * T);
     vctx.globalAlpha = 0.85;
-    for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) drawTile(vctx, cur.ts, drag.ids[yy * s.w + xx], (s.x + drag.dx + xx) * T, (s.y + drag.dy + yy) * T);
+    for (const z of drag.zs) for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) drawTile(vctx, cur.ts, drag.ids[z][yy * s.w + xx], (s.x + drag.dx + xx) * T, (s.y + drag.dy + yy) * T);
     vctx.globalAlpha = 1;
   }
   if (selection) {
@@ -835,7 +840,7 @@ function drawCursor() {
   }
   if (stamp && tool === "pencil") {
     vctx.globalAlpha = 0.65;
-    for (let sy = 0; sy < stamp.h; sy++) for (let sx = 0; sx < stamp.w; sx++) for (let z = 0; z < 3; z++) drawTile(vctx, cur.ts, stamp.layers[z][sy * stamp.w + sx], (x + sx) * T, (y + sy) * T);
+    for (let sy = 0; sy < stamp.h; sy++) for (let sx = 0; sx < stamp.w; sx++) for (let z = 0; z < 3; z++) if (!stamp.only || stamp.only.includes(z)) drawTile(vctx, cur.ts, stamp.layers[z][sy * stamp.w + sx], (x + sx) * T, (y + sy) * T);
     vctx.globalAlpha = 1;
     vctx.strokeStyle = "#5aa2ff"; vctx.lineWidth = 2; vctx.strokeRect(x * T, y * T, stamp.w * T, stamp.h * T);
     return;
@@ -1015,7 +1020,7 @@ function renderBrushes() {
     const chip = el("span", "chip");
     const use = el("button", null, `${b.name} (${b.w}×${b.h})`); use.type = "button";
     use.onclick = () => {
-      if (b.kind === "stamp") { stamp = { w: b.w, h: b.h, ts: cur.ts, layers: b.layers.map((l) => Int16Array.from(l)) }; if (layer === "ev") setLayer(0); setTool("pencil"); toast(`Stamp "${b.name}": click the map to place it.`); }
+      if (b.kind === "stamp") { stamp = { w: b.w, h: b.h, ts: cur.ts, layers: b.layers.map((l) => Int16Array.from(l)), only: Array.isArray(b.only) ? b.only : null }; if (layer === "ev") setLayer(0); setTool("pencil"); toast(`Stamp "${b.name}": click the map to place it.`); }
       else { brush = { w: b.w, h: b.h, ids: b.ids.slice() }; stamp = null; if (layer === "ev") setLayer(0); setTool("pencil"); toast(`Brush "${b.name}" picked.`); }
       draw();
     };
@@ -1029,7 +1034,7 @@ $("brush-save").onclick = async () => {
   if (!db) { toast("Brushes need this page open in Claude."); return; }
   const name = $("brush-name").value.trim();
   if (!name) { toast("Give it a name first."); $("brush-name").focus(); return; }
-  const body = stamp ? { name, ts: cur.ts, kind: "stamp", w: stamp.w, h: stamp.h, layers: stamp.layers.map((l) => Array.from(l)), created: Date.now() }
+  const body = stamp ? { name, ts: cur.ts, kind: "stamp", w: stamp.w, h: stamp.h, layers: stamp.layers.map((l) => Array.from(l)), only: stamp.only ?? null, created: Date.now() }
     : { name, ts: cur.ts, kind: "brush", w: brush.w, h: brush.h, ids: brush.ids.slice(), created: Date.now() };
   try { await db.collection("brushes").add(body); $("brush-name").value = ""; toast(`Saved "${name}".`); }
   catch (e) { toast(e?.code === "quota_exceeded" ? "Too many brushes. Delete a few first." : "Couldn't save it. Try again."); }
@@ -1080,11 +1085,12 @@ function placeStamp(x, y) {
   const ch = [];
   const touched = [[], [], []];
   for (let sy = 0; sy < stamp.h; sy++) for (let sx = 0; sx < stamp.w; sx++) for (let z = 0; z < 3; z++) {
+    if (stamp.only && !stamp.only.includes(z)) continue;
     const id = stamp.layers[z][sy * stamp.w + sx];
     if (setCell(z, x + sx, y + sy, id)) ch.push([z, x + sx, y + sy]);
     touched[z].push([x + sx, y + sy]);
   }
-  for (let z = 0; z < 3; z++) ch.push(...fixAutos(z, touched[z]));
+  for (let z = 0; z < 3; z++) if (touched[z].length) ch.push(...fixAutos(z, touched[z]));
   return ch;
 }
 function fillAt(x, y) {
@@ -1249,9 +1255,9 @@ view.addEventListener("pointerdown", (e) => {
     case "rect": drag = { kind: "rect", sx: x, sy: y }; break;
     case "select":
       if (selection && x >= selection.x && x < selection.x + selection.w && y >= selection.y && y < selection.y + selection.h) {
-        const s = selection, ids = [];
-        for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) ids.push(cur.data[layer * cur.w * cur.h + (s.y + yy) * cur.w + (s.x + xx)]);
-        drag = { kind: "move", sx: x, sy: y, src: { ...s }, ids, dx: 0, dy: 0 };
+        const s = selection, zs = selLayers(), ids = {};
+        for (const z of zs) { ids[z] = []; for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) ids[z].push(cur.data[z * cur.w * cur.h + (s.y + yy) * cur.w + (s.x + xx)]); }
+        drag = { kind: "move", sx: x, sy: y, src: { ...s }, zs, ids, dx: 0, dy: 0 };
       } else { drag = { kind: "select", sx: x, sy: y }; selection = { x, y, w: 1, h: 1 }; }
       break;
     case "fill": beginOp(); redrawCells(fillAt(x, y)); endOp(); break;
@@ -1306,15 +1312,18 @@ view.addEventListener("pointerup", (e) => {
       showEventPanel(ev);
     }
   } else if (drag.kind === "move") {
-    const s = drag.src, { dx, dy, ids } = drag;
+    const s = drag.src, { dx, dy, ids, zs } = drag;
     if (dx || dy) {
       beginOp();
-      const ch = [], from = [], to = [];
-      for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) { if (setCell(layer, s.x + xx, s.y + yy, 0)) ch.push([layer, s.x + xx, s.y + yy]); from.push([s.x + xx, s.y + yy]); }
-      for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) { const id = ids[yy * s.w + xx]; if (setCell(layer, s.x + dx + xx, s.y + dy + yy, id)) ch.push([layer, s.x + dx + xx, s.y + dy + yy]); to.push([s.x + dx + xx, s.y + dy + yy]); }
-      ch.push(...fixAutos(layer, from.concat(to)));
+      const ch = [];
+      for (const z of zs) {
+        const from = [], to = [];
+        for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) { if (setCell(z, s.x + xx, s.y + yy, 0)) ch.push([z, s.x + xx, s.y + yy]); from.push([s.x + xx, s.y + yy]); }
+        for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) { const id = ids[z][yy * s.w + xx]; if (setCell(z, s.x + dx + xx, s.y + dy + yy, id)) ch.push([z, s.x + dx + xx, s.y + dy + yy]); to.push([s.x + dx + xx, s.y + dy + yy]); }
+        ch.push(...fixAutos(z, from.concat(to)));
+      }
       redrawCells(ch); endOp();
-      toast(`Moved ${s.w}×${s.h} tiles on layer ${layer + 1}. Ctrl+Z to undo.`);
+      toast(`Moved ${s.w}×${s.h} tiles on ${zs.length === 3 ? "all 3 layers" : `layer ${zs[0] + 1}`}. Ctrl+Z to undo.`);
     }
   } else if (drag.kind === "rpick") {
     const s = selection; selection = null;
@@ -1327,7 +1336,7 @@ view.addEventListener("pointerup", (e) => {
       drawPalette();
       toast(`Picked up ${s.w}×${s.h} tiles from layer ${layer + 1}. Left-click to paint them.`);
     }
-  } else if (drag.kind === "select") toast("Area picked. Drag it to move it, Ctrl+C to copy, or Delete to clear it on this layer.");
+  } else if (drag.kind === "select") toast(`Area picked (${selWhat()}). Drag it to move it, Ctrl+C to copy, or Delete to clear it.`);
   drag = null;
   draw();
 });
@@ -1338,8 +1347,9 @@ view.addEventListener("contextmenu", (e) => e.preventDefault());
 function copySel() {
   if (!selection) { toast("Pick an area first with the ⬚ select tool."); return; }
   const s = selection;
-  stamp = { w: s.w, h: s.h, layers: [0, 1, 2].map((z) => { const a = new Int16Array(s.w * s.h); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) a[y * s.w + x] = cur.data[z * cur.w * cur.h + (s.y + y) * cur.w + (s.x + x)]; return a; }), ts: cur.ts };
-  toast(`Copied ${s.w}×${s.h} tiles (all 3 layers).`);
+  stamp = { w: s.w, h: s.h, layers: [0, 1, 2].map((z) => { const a = new Int16Array(s.w * s.h); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) a[y * s.w + x] = cur.data[z * cur.w * cur.h + (s.y + y) * cur.w + (s.x + x)]; return a; }), ts: cur.ts,
+    only: selAll ? null : [layer] };   // one layer: pasting leaves the other layers alone
+  toast(`Copied ${s.w}×${s.h} tiles (${selWhat()}).`);
 }
 function pasteStamp() {
   if (!stamp) { toast("Copy an area first."); return; }
@@ -1987,12 +1997,21 @@ function setTool(t) {
   if (t !== "pencil") stamp = t === "select" ? stamp : null;
   if (t !== "select") selection = t === "pencil" ? selection : null;
   document.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("on", b.dataset.tool === t));
+  $("t-selall").hidden = t !== "select";
   if (["pencil", "rect", "fill", "eraser", "pick", "select"].includes(t) && layer === "ev") setLayer(0);
   view.style.cursor = t === "pick" ? "copy" : t === "move" || layer === "ev" ? "grab" : "crosshair";
   draw();
 }
 document.querySelectorAll("[data-layer]").forEach((b) => (b.onclick = () => setLayer(b.dataset.layer)));
 document.querySelectorAll("[data-tool]").forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
+function setSelAll(on) {
+  selAll = on;
+  try { localStorage.setItem("me.selAll", on ? "1" : "0"); } catch { /* storage blocked */ }
+  $("t-selall").classList.toggle("on", on);
+  toast(on ? "Select works on all 3 layers." : "Select works on just the layer you're on.");
+}
+$("t-selall").classList.toggle("on", selAll);
+$("t-selall").onclick = () => setSelAll(!selAll);
 function syncToggles() {
   $("t-grid").classList.toggle("on", showGrid); $("t-walk").classList.toggle("on", showWalk);
   $("t-dim").classList.toggle("on", dimOthers); $("t-ba").classList.toggle("on", baMode);
@@ -2025,10 +2044,21 @@ addEventListener("keydown", (e) => {
   if ((e.key === "Delete" || e.key === "Backspace") && selection && tool === "select" && cur) {
     e.preventDefault();
     if (layer === "ev") { toast("Switch to layer 1, 2 or 3 to clear tiles."); return; }
-    const s = selection; beginOp(); redrawCells(rectFill(s, true)); endOp(); draw();
-    toast(`Cleared ${s.w}×${s.h} tiles on layer ${layer + 1}. Ctrl+Z to undo.`);
+    const s = selection; beginOp();
+    if (selAll) {
+      const ch = [];
+      for (let z = 0; z < 3; z++) {
+        const t = [];
+        for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) { if (setCell(z, s.x + xx, s.y + yy, 0)) ch.push([z, s.x + xx, s.y + yy]); t.push([s.x + xx, s.y + yy]); }
+        ch.push(...fixAutos(z, t));
+      }
+      redrawCells(ch);
+    } else redrawCells(rectFill(s, true));
+    endOp(); draw();
+    toast(`Cleared ${s.w}×${s.h} tiles on ${selWhat()}. Ctrl+Z to undo.`);
     return;
   }
+  if (k === "a" && tool === "select") { setSelAll(!selAll); return; }
   const map = { b: "pencil", r: "rect", f: "fill", e: "eraser", i: "pick", s: "select", n: "note" };
   if (map[k]) { setTool(map[k]); return; }
   if (["1", "2", "3"].includes(k)) { setLayer(+k - 1); return; }
