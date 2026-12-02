@@ -5,7 +5,16 @@ import type { SharedBuffers } from "./shared";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export function setupClass(shared: SharedBuffers, toast: (m: string, ms?: number) => void, voice: { say: (t: string) => void; read: (t: string) => void }, test: boolean) {
+export interface ClassEntry {
+  /** The class the student came in with from the start-screen lobby (joined right away). */
+  code: string;
+  /** The class session ended: the page saves and locks the game. */
+  onEnded: () => void;
+  /** Pause everyone from the teacher's page. */
+  onPause: (on: boolean) => void;
+}
+
+export function setupClass(shared: SharedBuffers, toast: (m: string, ms?: number) => void, voice: { say: (t: string) => void; read: (t: string) => void }, test: boolean, entry: ClassEntry | null = null) {
   const play = new ClassPlay(shared, test);
   const pop = $("class-pop");
   const form = $<HTMLFormElement>("class-form");
@@ -23,13 +32,16 @@ export function setupClass(shared: SharedBuffers, toast: (m: string, ms?: number
       $("class-here").textContent = play.here === 0 ? "No classmates on this map right now."
         : play.here === 1 ? "1 classmate is on this map." : `${play.here} classmates are on this map.`;
     }
+    // came in through the lobby: the class is how you play, so there's no leaving it
+    $("class-leave").hidden = !!entry;
     btn.setAttribute("data-label", play.joined ? `Class ${play.classCode}` : "Join class");
     btn.classList.toggle("on", play.joined);
     emoteBtn.hidden = !play.joined;
     if (!play.joined) emotePop.hidden = true;
   };
   play.onChange = render;
-  play.onEnded = () => toast("The class session ended.", 4000);
+  play.onEnded = () => (entry ? entry.onEnded() : toast("The class session ended.", 4000));
+  if (entry) play.onPause = entry.onPause;
 
   // teacher announcements
   const box = $("announce");
@@ -69,9 +81,19 @@ export function setupClass(shared: SharedBuffers, toast: (m: string, ms?: number
   $("emote-done").onclick = () => { emotePop.hidden = true; focusGame(); };
 
   render();
-  // Rejoin after a reload (the code is kept for 3 hours)
-  const saved = play.savedCode();
-  if (saved) void play.join(saved).then((r) => { if (r === "ok") toast(`Back in class ${saved} 👥`, 2500); });
+  if (entry) {
+    // from the lobby: the teacher already started the class
+    const tryJoin = (n: number) => void play.join(entry.code).then((r) => {
+      if (r === "ok") toast(`You're in class ${entry.code}! 👥`, 3000);
+      else if (r === "nocode") entry.onEnded();
+      else if (n < 5) setTimeout(() => tryJoin(n + 1), 3000);
+    });
+    tryJoin(0);
+  } else {
+    // Rejoin after a reload (the code is kept for 3 hours)
+    const saved = play.savedCode();
+    if (saved) void play.join(saved).then((r) => { if (r === "ok") toast(`Back in class ${saved} 👥`, 2500); });
+  }
   return {
     play,
     toggle() {

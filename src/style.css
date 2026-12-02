@@ -246,6 +246,58 @@ h1 {
   outline: 4px solid var(--clay);
   outline-offset: 2px;
 }
+.password input.entry-code {
+  letter-spacing: 0.2em;
+}
+.password .hint {
+  margin: 2px 0 0;
+}
+
+/* ---------- Lobby (waiting for the teacher to start) ---------- */
+.lobby {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  background: #fffaf0;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+}
+.lobby p {
+  margin: 0 0 6px;
+}
+.lobby-hi {
+  font-size: 24px;
+}
+.lobby-wait {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--clay);
+}
+.lobby-label {
+  font-size: 15px;
+  color: var(--ink);
+}
+.lobby-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 140px;
+  overflow: auto;
+}
+.lobby-who li {
+  padding: 3px 10px;
+  font-size: 15px;
+  background: var(--sand-deep);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+}
+.lobby-who li.me {
+  background: var(--gold);
+  font-weight: 700;
+}
+
 .password-msg {
   min-height: 1.4em;
   margin: 6px 0 0;
@@ -770,6 +822,22 @@ kbd {
 .box .mono {
   font-family: ui-monospace, monospace;
   font-size: 13px;
+}
+
+/* Pause everyone (from the teacher's page) */
+.paused {
+  z-index: 55;
+  background: rgba(10, 12, 30, 0.85);
+}
+.paused > div {
+  text-align: center;
+}
+.paused h2 {
+  font-size: 34px;
+}
+.paused p {
+  margin: 0;
+  font-size: 24px;
 }
 
 /* 3-hour lock: hides the game until the password is typed again */

@@ -10,6 +10,8 @@ import { AudioSystem } from "./audio";
 import { CTL, DECODE_CAPACITY, KEYS_CAPACITY, SCREEN_MAX_PIXELS, TEXT_CAPACITY, createShared, type SharedBuffers, type StartMessage, type ToPage } from "./shared";
 import * as saves from "./saves";
 import { setupClass } from "./classui";
+import { Lobby, recentClassCode } from "./lobby";
+import { trainerName } from "./savename";
 import { setupGameCorner } from "./gamecorner";
 
 const SAVE_FILE = "Game.rxdata";
@@ -286,25 +288,44 @@ async function sha256(text: string) {
 type PasswordCheck = (typed: string) => Promise<boolean>;
 
 /**
- * Resolves once the right password is typed (right away when there's no password). Gives back a
- * way to check the password again later (see setupRelock), or null when there's no password.
+ * How the student got in:
+ *  - "open": no password set (local testing), the Play button starts the game;
+ *  - "class": typed the class code, waited in the lobby, and the teacher pressed Start;
+ *  - "teacher": the teacher typed the password instead of a code (testing, or the class server is down).
  */
-async function passwordGate(): Promise<PasswordCheck | null> {
+type Entry =
+  | { kind: "open" }
+  | { kind: "class"; code: string; check: PasswordCheck }
+  | { kind: "teacher"; check: PasswordCheck };
+
+async function loadAccess(): Promise<{ salt?: string; hash?: string }> {
+  try {
+    const res = await fetch("access.json", { cache: "no-store" });
+    if (res.ok) return await res.json();
+    if (res.status !== 404) throw new Error(String(res.status));
+    return {};
+  } catch {
+    return { hash: "unreachable" };
+  }
+}
+
+const mpTest = () => /[?&]debug/.test(location.search) && /[?&]mptest/.test(location.search);
+
+/**
+ * The start screen's class code box. A 4-digit code from the teacher's page puts the student in the
+ * lobby (named from their save) until the teacher presses Start. The teacher's password also works
+ * (no class needed). Resolves with how they got in.
+ */
+async function entryGate(): Promise<Entry> {
   try {
     localStorage.removeItem("passwordOk"); // older versions remembered the password
   } catch {
     /* ignore */
   }
-  let access: { salt?: string; hash?: string } = {};
-  try {
-    const res = await fetch("access.json", { cache: "no-store" });
-    if (res.ok) access = await res.json();
-    else if (res.status !== 404) throw new Error(String(res.status));
-  } catch {
-    access = { hash: "unreachable" };
-  }
-  if (!access.hash) return null; // no password set
-  const isRight: PasswordCheck = async (text) => {
+  const access = await loadAccess();
+  if (!access.hash) return { kind: "open" }; // no password set
+  const check: PasswordCheck = async (text) => {
+    if (access.hash === "unreachable") return false;
     const typed = normalizePassword(text);
     return !!typed && (await sha256(`${access.salt ?? ""}:${typed}`)) === access.hash;
   };
@@ -312,39 +333,93 @@ async function passwordGate(): Promise<PasswordCheck | null> {
   const form = $<HTMLFormElement>("password-form");
   const input = $<HTMLInputElement>("password");
   const msg = $("password-msg");
+  $("play").hidden = true; // the code box has its own Join button; the game opens by itself
   input.value = "";
   form.hidden = false;
   input.focus();
-  $("password-show").onclick = () => {
-    input.classList.toggle("masked");
-    input.focus();
+  // digits show; anything else (the teacher's password) shows as dots
+  input.oninput = () => {
+    msg.textContent = "";
+    input.classList.toggle("masked", /\D/.test(input.value));
   };
-  await new Promise<void>((resolve) => {
-    const check = async () => {
-      const typed = normalizePassword(input.value);
-      if (!typed) return;
-      if (access.hash === "unreachable") {
-        msg.textContent = "Couldn't check the password. Check the internet and reload.";
+
+  return new Promise<Entry>((resolve) => {
+    let busy = false;
+    const tryCode = async (typed: string, auto = false) => {
+      const v = typed.trim();
+      if (!v || busy) return;
+      if (/^\d{4}$/.test(v)) {
+        busy = true;
+        msg.textContent = "Checking the code…";
+        const name = trainerName(await findSave("")) || "New player";
+        const lobby = new Lobby(mpTest());
+        let entered = false;
+        lobby.onStart = () => {
+          if (!entered) return;
+          lobby.stop();
+          $("lobby-wait").textContent = "Your teacher started the game! Opening it…";
+          resolve({ kind: "class", code: v, check });
+        };
+        lobby.onEnded = () => {
+          $("lobby").hidden = true;
+          form.hidden = false;
+          input.value = "";
+          msg.textContent = "That class ended. Ask your teacher for the new code.";
+          input.focus();
+        };
+        lobby.onWho = (names) => {
+          $("lobby-count").textContent = String(names.length);
+          let mine = false;
+          $("lobby-who").replaceChildren(...names.map((n) => {
+            const li = document.createElement("li");
+            li.textContent = n;
+            if (!mine && n === name) { li.className = "me"; mine = true; }
+            return li;
+          }));
+        };
+        const r = await lobby.enter(v, name);
+        busy = false;
+        if (r === "nocode") {
+          msg.textContent = auto ? "" : "No class with that code. Check the code and try again.";
+          if (auto) input.value = "";
+          else input.select();
+          return;
+        }
+        if (r === "error") {
+          msg.textContent = "Couldn't reach the class. Check the internet and try again.";
+          return;
+        }
+        msg.textContent = "";
+        form.hidden = true;
+        $("lobby-name").textContent = name;
+        $("lobby-code").textContent = v;
+        $("lobby-wait").textContent = "Waiting for your teacher to start the game…";
+        $("lobby").hidden = false;
+        readAloud.say(`Hi, ${name}! Waiting for your teacher to start the game.`);
+        entered = true;
+        if (lobby.started) lobby.onStart();
         return;
       }
-      if (await isRight(typed)) {
+      if (await check(v)) {
         input.value = "";
         form.hidden = true;
-        resolve();
-      } else {
-        msg.textContent = "That's not it. Ask your teacher for the password.";
-        input.select();
+        resolve({ kind: "teacher", check });
+        return;
       }
+      msg.textContent = "That's not it. Type the class code from your teacher.";
+      input.select();
     };
     form.onsubmit = (e) => {
       e.preventDefault();
-      void check();
+      void tryCode(input.value);
     };
-    // the Play button also checks the password
-    $("play").addEventListener("click", () => void check());
-    input.oninput = () => (msg.textContent = "");
+    // reloaded during class: go back to the same class without typing the code again
+    const recent = recentClassCode();
+    if (recent) {
+      input.value = recent;
+      void tryCode(recent, true);
+    }
   });
-  return isRight;
 }
 
 // After PLAY_LIMIT of play the game saves, pauses and asks for the password again, so a game left
@@ -355,6 +430,8 @@ const PLAY_LIMIT_MS = 3 * 60 * 60 * 1000;
 
 function setupRelock(opts: {
   check: PasswordCheck;
+  /** Lock after PLAY_LIMIT of play (the teacher-password way in; a class locks when it ends instead). */
+  timer: boolean;
   requestSave: () => void;
   /** true: the game ignores keys and buttons */
   blockInput: (on: boolean) => void;
@@ -372,16 +449,23 @@ function setupRelock(opts: {
   let locked = false;
   let saveTimer = 0;
 
-  const lock = () => {
+  const BREAK = {
+    title: "⏰ Time for a break",
+    text: "You've been playing for 3 hours. Ask your teacher for the password to keep playing.",
+    say: "Time for a break. Ask your teacher for the password to keep playing.",
+  };
+  const lock = (why = BREAK) => {
     if (locked) return;
     locked = true;
     opts.blockInput(true);
     input.value = "";
     msg.textContent = "";
+    $("relock-title").textContent = why.title;
+    $("relock-text").textContent = why.text;
     saveNote.textContent = "Saving your game…";
     box.hidden = false;
     input.focus();
-    readAloud.say("Time for a break. Ask your teacher for the password to keep playing.");
+    readAloud.say(why.say);
     // the game keeps running a little while so it can save, then it pauses
     opts.requestSave();
     saveTimer = window.setTimeout(() => {
@@ -390,7 +474,7 @@ function setupRelock(opts: {
       opts.pause(true);
     }, 20000);
   };
-  const due = () => !locked && Date.now() - unlockedAt >= limit;
+  const due = () => opts.timer && !locked && Date.now() - unlockedAt >= limit;
   const checkTime = () => {
     if (due()) lock();
   };
@@ -425,6 +509,14 @@ function setupRelock(opts: {
 
   return {
     isLocked: () => locked,
+    /** The class session ended: save and lock until the teacher types the password. */
+    classOver() {
+      lock({
+        title: "🔔 Class is over",
+        text: "Great job today! Your game will be here next class.",
+        say: "Class is over. Great job today!",
+      });
+    },
     /** The game saved while the lock was up */
     saved() {
       if (!locked) return;
@@ -1001,7 +1093,7 @@ function setupHudMenu() {
   }
 }
 
-function runGame(p: Prepared, existingSaves: [string, Uint8Array][], passwordCheck: PasswordCheck | null) {
+function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entry) {
   leaveGuard.start();
   const { shared, game, rubyModule, config, title } = p;
   const screenW = Number(config.defScreenW) || 640;
@@ -1053,27 +1145,35 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], passwordChe
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
-  // the game stops while the tab is hidden, and while the 3-hour lock is up (see setupRelock)
+  // the game stops while the tab is hidden, while the lock is up (see setupRelock), and while the
+  // teacher has everyone paused
   let lockPaused = false;
+  let teacherPaused = false;
   let inputBlocked = false;
+  let lockBlock = false;
   const updatePaused = () => {
-    const stop = document.hidden || lockPaused;
+    const stop = document.hidden || lockPaused || teacherPaused;
     Atomics.store(ctl, CTL.PAUSED, stop ? 1 : 0);
     Atomics.notify(ctl, CTL.PAUSED);
     if (stop) void audio.ctx.suspend();
     else void audio.ctx.resume();
   };
+  const updateBlocked = () => {
+    inputBlocked = lockBlock || teacherPaused;
+    if (inputBlocked) {
+      down.clear();
+      writeKeys();
+    }
+  };
   document.addEventListener("visibilitychange", updatePaused);
-  const relock = passwordCheck
+  const relock = entry.kind !== "open"
     ? setupRelock({
-        check: passwordCheck,
+        check: entry.check,
+        timer: entry.kind === "teacher",
         requestSave: () => Atomics.store(ctl, CTL.SAVE_NOW, 1),
         blockInput: (on) => {
-          inputBlocked = on;
-          if (on) {
-            down.clear();
-            writeKeys();
-          }
+          lockBlock = on;
+          updateBlocked();
         },
         pause: (on) => {
           lockPaused = on;
@@ -1081,6 +1181,14 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], passwordChe
         },
       })
     : null;
+  const teacherPause = (on: boolean) => {
+    teacherPaused = on;
+    $("paused").hidden = !on;
+    if (on) readAloud.say("Paused. Eyes on your teacher.");
+    updateBlocked();
+    updatePaused();
+    if (!on) canvas.focus();
+  };
 
   // ---- keyboard and touch
   const down = new Set<string>();
@@ -1179,7 +1287,8 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], passwordChe
   hudClick("hud-keys", () => keymap.toggle());
   hudClick("hud-pad", () => controller.toggle());
   // The "What to do" button is gone: quests now live in the game's own Quests menu.
-  const classPlay = setupClass(shared, toast, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, /[?&]debug/.test(location.search) && /[?&]mptest/.test(location.search));
+  const classPlay = setupClass(shared, toast, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, mpTest(),
+    entry.kind === "class" ? { code: entry.code, onEnded: () => { teacherPause(false); relock?.classOver(); }, onPause: teacherPause } : null);
   hudClick("hud-class", () => classPlay.toggle());
   hudClick("hud-emote", () => classPlay.toggleEmotes());
   setupGameCorner(classPlay.play, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, () => classPlay.play.myName);
@@ -1337,12 +1446,8 @@ function showMessage(text: string) {
 
 // ---------------------------------------------------------------- start screen
 async function main() {
-  // students can type the password while the game downloads
-  let unlocked = false;
-  const gate = passwordGate().then((check) => {
-    unlocked = true;
-    return check;
-  });
+  // students type the class code and wait in the lobby while the game downloads
+  const gate = entryGate();
   const p = await prepare();
   document.title = p.title;
   setupSaveTools(p.title);
@@ -1351,16 +1456,13 @@ async function main() {
   const play = $<HTMLButtonElement>("play");
   play.disabled = false;
   $("play-label").textContent = "Play";
-  if (!unlocked) {
-    // Play (or Enter) checks the password; the game starts as soon as it's right
-    $("password").focus();
-    await gate;
-  } else if (!/[?&]autostart/.test(location.search)) {
+  const entry = await gate;
+  if (entry.kind === "open" && !/[?&]autostart/.test(location.search)) {
     play.focus();
     await new Promise<void>((resolve) => play.addEventListener("click", () => resolve(), { once: true }));
   }
   $("start").hidden = true;
-  runGame(p, await saves.load(SAVE_KEY), await gate);
+  runGame(p, await saves.load(SAVE_KEY), entry);
 }
 
 main().catch((e) => {

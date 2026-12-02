@@ -22,13 +22,20 @@
         <p class="subtitle">Galilee Version</p>
         <p class="wip"><span aria-hidden="true">🚧</span> <strong>This game is still being built.</strong> Updates can change or erase save files. Use <strong>⬇ Download my save</strong> to keep a copy.</p>
         <form id="password-form" class="password" hidden autocomplete="off">
-          <label for="password">Password</label>
+          <label for="password">Class code</label>
           <div class="row">
-            <input id="password" class="masked" type="text" name="class-word" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore />
-            <button id="password-show" type="button" class="small" aria-label="Show password" title="Show password">👁</button>
+            <input id="password" class="entry-code" type="text" inputmode="numeric" name="class-word" placeholder="1234" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore />
+            <button id="password-go" type="submit" class="small">Join</button>
           </div>
           <p id="password-msg" class="password-msg" role="alert"></p>
+          <p class="hint">Your teacher has the code.</p>
         </form>
+        <section id="lobby" class="lobby" hidden aria-live="polite">
+          <p class="lobby-hi">👋 Hi, <strong id="lobby-name"></strong>!</p>
+          <p id="lobby-wait" class="lobby-wait">Waiting for your teacher to start the game…</p>
+          <p class="lobby-label">In class <span id="lobby-code"></span> · <span id="lobby-count">0</span> here</p>
+          <ul id="lobby-who" class="lobby-who"></ul>
+        </section>
         <button id="play" class="big" disabled>
           <span class="icon" aria-hidden="true">▶</span>
           <span id="play-label">Getting ready…</span>
@@ -186,13 +193,20 @@
     <div id="toast" role="status" hidden></div>
     <div id="battery" role="alert" hidden></div>
 
+    <div id="paused" class="box paused" hidden data-ui>
+      <div>
+        <h2><span aria-hidden="true">✋</span> Paused</h2>
+        <p>Eyes on your teacher.</p>
+      </div>
+    </div>
+
     <div id="relock" class="box relock" hidden data-ui>
       <div>
-        <h2><span aria-hidden="true">⏰</span> Time for a break</h2>
-        <p>You've been playing for 3 hours. Ask your teacher for the password to keep playing.</p>
+        <h2 id="relock-title"><span aria-hidden="true">⏰</span> Time for a break</h2>
+        <p id="relock-text">You've been playing for 3 hours. Ask your teacher for the password to keep playing.</p>
         <p id="relock-save" class="relock-save" role="status"></p>
         <form id="relock-form" class="password" autocomplete="off">
-          <label for="relock-password">Password</label>
+          <label for="relock-password">Teacher password</label>
           <div class="row">
             <input id="relock-password" class="masked" type="text" name="class-word-again" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore />
             <button id="relock-show" type="button" class="small" aria-label="Show password" title="Show password">👁</button>

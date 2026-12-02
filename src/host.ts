@@ -50,6 +50,7 @@ function show(c: string, expires: number) {
         n.textContent = w.n || "Player";
         const p = document.createElement("span");
         p.textContent = w.p || "";
+        if (w.p === "Waiting to start") p.className = "waiting";
         const st = document.createElement("span");
         st.className = "stats";
         if (w.dx != null) st.textContent = `🏅 ${w.b ?? 0} ${(w.b ?? 0) === 1 ? "seal" : "seals"} · 📖 ${w.dx} caught · ⭐ Lv ${w.lv ?? 0}`;
@@ -66,8 +67,42 @@ function show(c: string, expires: number) {
     onValue(ref(db, `sessions/${c}/expires`), (s) => {
       if (!s.exists() || Number(s.val()) <= now()) ended("This session has ended.");
     }),
+    onValue(ref(db, `sessions/${c}/events/start`), (s) => {
+      const on = s.exists();
+      $("go").hidden = on;
+      $("go-note").hidden = !on;
+      $("pause").hidden = !on;
+    }),
+    onValue(ref(db, `sessions/${c}/events/pause`), (s) => {
+      paused = !!(s.val() as { on?: boolean } | null)?.on;
+      const b = $("pause");
+      b.textContent = paused ? "▶ Resume everyone" : "✋ Pause everyone";
+      b.classList.toggle("on", paused);
+    }),
   ];
 }
+
+let paused = false;
+// Start: everyone waiting in the lobby goes into the game (late arrivals go straight in)
+$("go").onclick = async () => {
+  if (!code) return;
+  try {
+    await set(ref(db, `sessions/${code}/events/start`), { k: "start", t: serverTimestamp() });
+  } catch (e) {
+    console.error(e);
+    status("Couldn't start. Check the internet and try again.");
+  }
+};
+// Pause everyone: freezes every game with "Eyes on your teacher" until Resume
+$("pause").onclick = async () => {
+  if (!code) return;
+  try {
+    await set(ref(db, `sessions/${code}/events/pause`), { k: "pause", on: !paused, t: serverTimestamp() });
+  } catch (e) {
+    console.error(e);
+    status("Couldn't reach the students. Check the internet and try again.");
+  }
+};
 
 function ended(msg: string) {
   stops.forEach((f) => f());
@@ -133,7 +168,7 @@ $("start").onclick = async () => {
 
 $("end").onclick = async () => {
   if (!code) return;
-  if (!confirm(`End class ${code}? Students will stop seeing each other.`)) return;
+  if (!confirm(`End class ${code}? Everyone's game saves and locks.`)) return;
   try {
     await remove(ref(db, `sessions/${code}`));
     ended("Session ended.");

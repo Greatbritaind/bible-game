@@ -78,3 +78,10 @@ button.go { background: var(--ok); border-color: var(--ok); color: #fff; font-we
 .gc-proj-board li:nth-child(1) { background: rgba(243,195,91,.18); border-radius: 12px; }
 .gc-proj-hint { opacity: .5; font-size: 2vh; text-align: center; margin: 0; }
 .gc-editor[hidden], .gc-tools [hidden] { display: none !important; }
+
+/* Lobby: Start the game, then Pause everyone */
+.class-ctl { margin: 8px 0 16px; }
+button.big-go { width: 100%; font-size: 24px; padding: 16px 28px; }
+.pause-btn { width: 100%; font-size: 22px; padding: 14px 24px; border-color: #c98a1c; background: #fff1cc; font-weight: 700; }
+.pause-btn.on { background: #c98a1c; color: #fff; }
+.roster .waiting { color: #8a7a5a; font-style: italic; }

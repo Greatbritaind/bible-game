@@ -9,7 +9,7 @@
   <body>
     <main class="host">
       <h1>👥 Class Session</h1>
-      <p class="sub">Road to Jerusalem: classmates who type the same code see each other walk around.</p>
+      <p class="sub">Road to Jerusalem: students type your class code to play, and see each other walk around.</p>
 
       <section id="start-box">
         <label class="end-at">Class ends at <input id="end-time" type="time" required /></label>
@@ -20,11 +20,17 @@
       <section id="live-box" hidden>
         <p class="label">Class code</p>
         <p id="code" class="code">––––</p>
-        <p class="note">Students: ☰ → 👥 Join class → type this code.</p>
+        <p class="note">Students: open the game and type this code. They wait in the lobby until you press Start.</p>
         <p id="ends" class="note"></p>
+        <div class="class-ctl">
+          <button id="go" class="go big-go" type="button">▶ Start the game</button>
+          <p id="go-note" class="note" hidden>✔ Game started. Students who come in late go straight in.</p>
+          <button id="pause" type="button" class="pause-btn" hidden>✋ Pause everyone</button>
+        </div>
         <div class="roster-head"><h2>In the class</h2><span id="count" class="count">0</span></div>
         <ul id="roster" class="roster"></ul>
         <button id="end" class="end">End session</button>
+        <p class="note">Ending the session saves everyone's game and locks it.</p>
       </section>
 
       <section id="gc-tools" class="tools gc-tools">

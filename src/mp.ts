@@ -14,7 +14,7 @@ export interface Other { id: string; n: string; x: number; y: number; d: number;
 type Json = Record<string, unknown>;
 
 /** The little database API both servers provide. */
-interface DB {
+export interface DB {
   uid: string;
   get(path: string): Promise<unknown>;
   set(path: string, v: unknown): Promise<void>;
@@ -117,6 +117,14 @@ function localDB(): DB {
   };
 }
 
+let sharedDB: Promise<DB> | null = null;
+/** One database connection per page, shared by the start-screen lobby and the class session. */
+export function connectDB(test: boolean): Promise<DB> {
+  sharedDB ??= test ? Promise.resolve(localDB()) : firebaseDB();
+  sharedDB.catch(() => (sharedDB = null));
+  return sharedDB;
+}
+
 const STALE_MS = 2 * 60 * 1000; // ignore anyone who hasn't been heard from in 2 minutes
 export interface Announcement { text: string; save: boolean }
 
@@ -154,6 +162,9 @@ export class ClassPlay {
   onChange: () => void = () => {};
   onEnded: () => void = () => {};
   onAnnounce: (a: Announcement) => void = () => {};
+  /** The teacher pressed Pause everyone (true) or Resume (false). */
+  onPause: (on: boolean) => void = () => {};
+  private paused = false;
   gcRound: GCRound | null = null;
   gcBoard: GCBoard | null = null;
   onGC: () => void = () => {};
@@ -175,7 +186,7 @@ export class ClassPlay {
 
   private connect(): Promise<DB> {
     if (this.db) return Promise.resolve(this.db);
-    this.connecting ??= (this.test ? Promise.resolve(localDB()) : firebaseDB()).then((d) => {
+    this.connecting ??= connectDB(this.test).then((d) => {
       this.db = d;
       this.watchInbox();
       return d;
@@ -210,7 +221,7 @@ export class ClassPlay {
     db.removeOnDisconnect(`${s}/who/${db.uid}`);
     this.stops.push(
       db.onValue(`${s}/expires`, (v) => {
-        if (this.test) return;
+        if (this.test && !v) return; // test sessions have no end time unless a test sets one
         const exp = Number(v);
         if (!v || !(exp > db.now())) { this.leave(); this.onEnded(); }
       }),
@@ -242,6 +253,7 @@ export class ClassPlay {
     this.code = "";
     this.map = -1;
     this.count = 0;
+    if (this.paused) { this.paused = false; this.onPause(false); }
     Atomics.store(this.ctl, CTL.MP_ON, 0);
     this.write([]);
     try { localStorage.removeItem("classCode"); } catch { /* private window */ }
@@ -351,8 +363,10 @@ export class ClassPlay {
     const db = this.db;
     if (!db) return;
     this.gameCorner(all.gc ?? null, all.gcb ?? null);
+    const paused = !!all.pause?.on;
+    if (paused !== this.paused) { this.paused = paused; this.onPause(paused); }
     for (const [id, ev] of Object.entries(all)) {
-      if (id === "gc" || id === "gcb") continue;
+      if (id === "gc" || id === "gcb" || id === "start" || id === "pause") continue; // lobby start and pause: not for the game
       if (this.pushedEvents.has(id) || !ev) continue;
       this.pushedEvents.add(id);
       const rem = Number(ev.t) + Number(ev.dur ?? 0) - db.now();
