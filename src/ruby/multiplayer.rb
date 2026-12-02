@@ -970,7 +970,11 @@ module RTJMP
   # good play wins coins back. The Seller sells coins; the Trader swaps coins for prizes.
   GC_MAX_WIN = 1000   # most coins one sitting can bring (a safety limit, not a goal)
   GC_COIN_DEALS = [[50, 1000], [500, 10000]]
-  GC_PRIZES = [[:SUPERPOTION, 15], [:GREATBALL, 20], [:REVIVE, 40], [:FULLHEAL, 25], [:ULTRABALL, 40], [:PPUP, 120], [:RARECANDY, 150], [:NUGGET, 250]]
+  # [item, coins, seals needed]: better prizes open up as you earn seals (1 Cana, 2 Nazareth, 3 Capernaum)
+  GC_PRIZES = [[:SUPERPOTION, 15, 0], [:FULLHEAL, 25, 0], [:GREATBALL, 30, 1], [:REVIVE, 50, 1],
+               [:ULTRABALL, 80, 2], [:PPUP, 150, 2], [:RARECANDY, 200, 3], [:NUGGET, 300, 3]]
+  SEAL_NAMES = ["", "the Cana Seal", "the Nazareth Seal", "the Capernaum Seal"]
+  def self.seal_count = ($player.badges.count { |b| b } rescue 0)
 
   def self.coins = ($player.coins rescue 0).to_i
   def self.add_coins(n)
@@ -1071,11 +1075,20 @@ module RTJMP
     pbMessage(_INTL("\\bTrader: Trade your coins for prizes!\nYou have {1} coins.", coins))
     prizes = GC_PRIZES.select { |item, _| GameData::Item.exists?(item) }
     loop do
-      choices = prizes.map { |item, cost| _INTL("{1}: {2} coins", GameData::Item.get(item).name, cost) } + [_INTL("No thanks")]
+      seals = seal_count
+      choices = prizes.map do |item, cost, need|
+        name = GameData::Item.get(item).name
+        seals >= need ? _INTL("{1}: {2} coins", name, cost) : (need == 1 ? _INTL("{1}: needs 1 seal", name) : _INTL("{1}: needs {2} seals", name, need))
+      end + [_INTL("No thanks")]
       pick = pbMessage(_INTL("\\bWhat would you like?"), choices, choices.length)
       break if pick.nil? || pick >= prizes.length
-      item, cost = prizes[pick]
+      item, cost, need = prizes[pick]
       name = GameData::Item.get(item).name
+      if seals < need
+        pbMessage(_INTL("\\bThe {1} is for trainers\nwith {2}.", name, SEAL_NAMES[need] || _INTL("{1} seals", need)))
+        pbMessage(_INTL("\\bEarn it at a Seal House,\nthen come back!"))
+        next
+      end
       if coins < cost
         pbMessage(_INTL("\\bThat one is {1} coins.\nYou have {2}.", cost, coins))
         next
