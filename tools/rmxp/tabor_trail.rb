@@ -1,36 +1,39 @@
-# Tabor Trail (map 134) joins its neighbours seamlessly (map connections, no warps). Re-runnable.
-#  - Nain's north forest gap (x 17-18) <-> the trail's bottom gap (x 24-25): the trees under the
-#    trail's gap are cleared down to the edge, and Nain's top row in its gap is opened.
-#  - The trail's top gap (x 27-30) <-> the fence gap at the bottom of Route 2 (x 18-21).
+# Tabor Trail (map 134) and its neighbours. Re-runnable.
+#  - Nain's north forest gap (17,1)/(18,1) <-> the trail's bottom gap (24,51)/(25,51): warps. You
+#    arrive just above the trail's gap (y 50) facing north, and back in Nain below its gap (y 3).
+#  - The trail's top gap (x 27-30) and the fence gap at the bottom of Route 2 (x 18-21): a map
+#    connection, so you just walk from one to the other.
 # Usage: ruby tools/rmxp/tabor_trail.rb game
 require_relative "stubs.rb"
 game = ARGV[0] || "game"
 NAIN, TRAIL, ROUTE2 = 126, 134, 85
 path = ->(id) { File.join(game, "Data", format("Map%03d.rxdata", id)) }
+tmpl = iv(Marshal.load(File.binread(path.(113))), :events)[1] # fade out, transfer, fade in
 maps = [NAIN, TRAIL, ROUTE2].to_h { |id| [id, Marshal.load(File.binread(path.(id)))] }
 
-# the old warps
-maps[TRAIL].then { |m| iv(m, :events).delete_if { |_, e| iv(e, :name).to_s =~ /\ATo (Nain|Route 2)/ } }
-[NAIN, ROUTE2].each { |id| iv(maps[id], :events).delete_if { |_, e| iv(e, :name).to_s.start_with?("To Tabor Trail") } }
-
-def cells(map)
-  t = iv(map, :data); raw = iv(t, :d)
-  head = raw.byteslice(0, 20); vals = raw.byteslice(20..).unpack("s<*")
-  [t, head, vals, iv(map, :width), iv(map, :height)]
+def place(map, tmpl, name, x, y, dest)
+  evs = iv(map, :events)
+  old = evs.find { |_, e| iv(e, :name) == name }
+  id = old ? old[0] : (evs.keys.max || 0) + 1
+  e = Marshal.load(Marshal.dump(tmpl))
+  e.instance_variable_set(:@id, id); e.instance_variable_set(:@name, name)
+  e.instance_variable_set(:@x, x); e.instance_variable_set(:@y, y)
+  pg = iv(e, :pages)[0]
+  list = iv(pg, :list).reject { |c| iv(c, :code) == 250 } # no door sound outdoors
+  list.each { |c| iv(c, :parameters).replace(dest) if iv(c, :code) == 201 }
+  pg.instance_variable_set(:@list, list)
+  evs[id] = e
 end
-def save_cells(t, head, vals) = t.instance_variable_set(:@d, head + vals.pack("s<*"))
-# trail: clear the trees (layers 2 and 3) under the bottom gap, x 24-25 from y 52 to the edge
-t, head, v, w, h = cells(maps[TRAIL])
-(52...h).each { |y| [24, 25].each { |x| [1, 2].each { |z| v[x + y * w + z * w * h] = 0 } } }
-save_cells(t, head, v)
-# Nain: its gap's middle tiles (row 1) on the top row too, so the gap runs to the edge
-t, head, v, w, h = cells(maps[NAIN])
-[17, 18].each { |x| v[x + 0 * w + 1 * w * h] = v[x + 1 * w + 1 * w * h] }
-save_cells(t, head, v)
+iv(maps[TRAIL], :events).delete_if { |_, e| iv(e, :name).to_s =~ /\ATo (Nain|Route 2)/ }
+[NAIN, ROUTE2].each { |id| iv(maps[id], :events).delete_if { |_, e| iv(e, :name).to_s.start_with?("To Tabor Trail") } }
+{ 17 => 24, 18 => 25 }.each do |nx, tx|
+  place(maps[NAIN], tmpl, "To Tabor Trail #{nx}", nx, 1, [0, TRAIL, tx, 50, 8, 1])
+  place(maps[TRAIL], tmpl, "To Nain #{tx}", tx, 51, [0, NAIN, nx, 3, 2, 1])
+end
 maps.each { |id, m| File.binwrite(path.(id), Marshal.dump(m)) }
 
-# map connections: a point on the first map's edge lines up with a point on the second's
-CONNS = [[ROUTE2, "S", 18, TRAIL, "N", 27], [TRAIL, "S", 24, NAIN, "N", 17]]
+# the map connection: a point just past Route 2's bottom edge is the trail's top row
+CONNS = [[ROUTE2, "S", 18, TRAIL, "N", 27]]
 dat = File.join(game, "Data/map_connections.dat")
 d = Marshal.load(File.binread(dat))
 d.reject! { |c| [c[0], c[3]].include?(TRAIL) }
@@ -42,4 +45,4 @@ lines = File.read(pbs, encoding: "bom|utf-8").lines.reject { |l| l =~ /\A\s*(#{T
 lines << "\n" unless lines.last.to_s.end_with?("\n")
 CONNS.each { |a, ea, oa, b, eb, ob| lines << "#{a},#{names[ea]},#{oa},#{b},#{names[eb]},#{ob}\n" }
 File.write(pbs, "﻿" + lines.join.sub(/\A﻿/, ""))
-puts "Tabor Trail: connected to Route 2 and Nain"
+puts "Tabor Trail: warps to Nain, joined to Route 2"
