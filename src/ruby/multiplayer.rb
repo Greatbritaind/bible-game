@@ -984,7 +984,7 @@ module RTJMP
   # [item, coins, seals needed]: better prizes open up as you earn seals (1 Cana, 2 Nazareth, 3 Capernaum)
   GC_PRIZES = [[:SUPERPOTION, 15, 0], [:FULLHEAL, 25, 0], [:GREATBALL, 30, 1], [:REVIVE, 50, 1],
                [:ULTRABALL, 80, 2], [:PPUP, 150, 2], [:RARECANDY, 200, 3], [:NUGGET, 300, 3],
-               [:SHIMMERSTONE, 3000, 0]]   # makes a Pokémon shiny (RTJ Shimmer Stone plugin)
+               [:SHIMMERSTONE, 4000, 0]]   # makes a Pokémon shiny (RTJ Shimmer Stone plugin)
   SEAL_NAMES = ["", "the Cana Seal", "the Nazareth Seal", "the Capernaum Seal"]
   def self.seal_count = ($player.badges.count { |b| b } rescue 0)
 

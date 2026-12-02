@@ -1,7 +1,7 @@
 #===============================================================================
 # Road to Jerusalem: the Shimmer Stone.
 # Use it on a Pokémon and it becomes shiny. The only way to get one is the
-# Game Corner Trader, for a LOT of coins (see GC_PRIZES in multiplayer.rb).
+# Game Corner Trader, for a LOT of coins (4,000) (see GC_PRIZES in multiplayer.rb).
 # (Not "Shiny Stone": that's the real evolution stone, which Togetic still needs.)
 #===============================================================================
 module RTJShimmerStone
