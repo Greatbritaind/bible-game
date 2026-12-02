@@ -598,6 +598,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     root.hidden = false;
     roundId = "";
     st = null;
+    solo = null;   // the clock and coins in the top bar start fresh
     view = "wait";
     body.dataset.view = "wait";
     body.replaceChildren(el("p", "gc-big", "Opening the parchment…"));
