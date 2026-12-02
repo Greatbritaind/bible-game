@@ -1,69 +1,28 @@
-// The start-screen lobby: a student types the class code from the teacher's page, shows up in the
-// teacher's list (with the trainer name from their save), and waits. The teacher's Start button
-// writes events/start; then everyone's game opens (and joins the class session).
-import { connectDB, type DB } from "./mp";
+// The start screen's class code check. A student types the code from the teacher's page; if that
+// class is running, the game opens right away. Until the teacher releases the class (events/free),
+// everyone waits in the Cana Game Corner inside the game (see ruby/multiplayer.rb: hold and free).
+import { connectDB } from "./mp";
 
-export type LobbyResult = "ok" | "nocode" | "error";
+export type ClassCheck = { r: "ok"; free: boolean } | { r: "nocode" } | { r: "error" };
 
-export class Lobby {
-  private stops: (() => void)[] = [];
-  code = "";
-  started = false;
-  onStart: () => void = () => {};
-  onEnded: () => void = () => {};
-  /** Names of everyone waiting (the teacher's list), for the lobby screen. */
-  onWho: (names: string[]) => void = () => {};
-
-  constructor(private test: boolean) {}
-
-  async enter(code: string, name: string): Promise<LobbyResult> {
-    code = code.replace(/\D/g, "");
-    if (code.length !== 4) return "nocode";
-    let db: DB;
-    try {
-      db = await connectDB(this.test);
-    } catch (e) {
-      console.warn("lobby: could not connect", e);
-      return "error";
-    }
-    if (this.test && code === "0000") return "nocode";
-    try {
-      const exp = Number(await db.get(`sessions/${code}/expires`)) || (this.test ? db.now() + 3600000 : 0);
-      if (!(exp > db.now())) return "nocode";
-      const s = `sessions/${code}`;
-      db.removeOnDisconnect(`${s}/who/${db.uid}`);
-      await db.set(`${s}/who/${db.uid}`, { n: name, p: "Waiting to start" });
-    } catch (e) {
-      console.warn("lobby: join failed", e);
-      return "error";
-    }
-    this.code = code;
+export async function checkClass(code: string, test: boolean): Promise<ClassCheck> {
+  code = code.replace(/\D/g, "");
+  if (code.length !== 4) return { r: "nocode" };
+  try {
+    const db = await connectDB(test);
+    if (test && code === "0000") return { r: "nocode" };
+    const exp = Number(await db.get(`sessions/${code}/expires`)) || (test ? db.now() + 3600000 : 0);
+    if (!(exp > db.now())) return { r: "nocode" };
+    const free = !!(await db.get(`sessions/${code}/events/free`));
     try { localStorage.setItem("classCode", JSON.stringify({ code, at: Date.now() })); } catch { /* private window */ }
-    const s = `sessions/${code}`;
-    this.stops.push(
-      db.onValue(`${s}/events/start`, (v) => {
-        if (v && !this.started) { this.started = true; this.onStart(); }
-      }),
-      db.onValue(`${s}/expires`, (v) => {
-        if (this.test && !v) return;
-        if (!v || !(Number(v) > db.now())) { this.stop(); this.onEnded(); }
-      }),
-      db.onValue(`${s}/who`, (v) => {
-        const who = (v ?? {}) as Record<string, { n?: string }>;
-        this.onWho(Object.values(who).map((w) => String(w.n ?? "")).filter(Boolean).sort((a, b) => a.localeCompare(b)));
-      }),
-    );
-    return "ok";
-  }
-
-  /** Stop listening (the game's class session takes over, or the session ended). */
-  stop() {
-    this.stops.forEach((f) => f());
-    this.stops = [];
+    return { r: "ok", free };
+  } catch (e) {
+    console.warn("class check failed", e);
+    return { r: "error" };
   }
 }
 
-/** The class code from the last 3 hours (a reload rejoins without typing it again). */
+/** The class code from the last 3 hours (a reload goes back in without typing it again). */
 export function recentClassCode(): string {
   try {
     const v = JSON.parse(localStorage.getItem("classCode") ?? "null");

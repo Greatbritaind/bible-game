@@ -314,6 +314,12 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     bar();
   }
   play.onGC = () => {
+    // practicing while the class waits, and the teacher starts a round: stop practice (coins kept)
+    // so the student can sit down for the round (the game says so)
+    if (open && soloMode && play.joined && play.gcRound?.state === "live") {
+      close(false);
+      return;
+    }
     sync();
     if (open && !soloMode && view === "over") showOver();   // final ranks arrive after the round ends
   };

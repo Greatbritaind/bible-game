@@ -85,3 +85,7 @@ button.big-go { width: 100%; font-size: 24px; padding: 16px 28px; }
 .pause-btn { width: 100%; font-size: 22px; padding: 14px 24px; border-color: #c98a1c; background: #fff1cc; font-weight: 700; }
 .pause-btn.on { background: #c98a1c; color: #fff; }
 .roster .waiting { color: #8a7a5a; font-style: italic; }
+.ready-list { margin: 4px 0 10px; padding-left: 20px; }
+.ready-list li { margin: 4px 0; }
+.ready-list button { font-size: 15px; padding: 6px 12px; }
+.pause-btn { margin-top: 10px; }

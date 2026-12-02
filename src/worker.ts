@@ -177,7 +177,7 @@ async function run(start: StartMessage) {
   (self as unknown as { __rubyMemory: () => number }).__rubyMemory = () =>
     (instance.exports.memory as WebAssembly.Memory).buffer.byteLength;
   post({ type: "ready" });
-  vm.eval(`$__game_title = ${JSON.stringify(start.title)}; $__debug = ${start.debug}; $__debug_gc = ${start.debugCommand === "gc"}; $__debug_cmd = ${JSON.stringify(start.debugCommand ?? "").replace(/#/g, "\\#")}; $__warp = ${JSON.stringify(start.warp ?? "")}; $__outfit = ${JSON.stringify(/^\d{1,2}$/.test(start.outfit ?? "") ? start.outfit : "")}`);
+  vm.eval(`$__game_title = ${JSON.stringify(start.title)}; $__debug = ${start.debug}; $__debug_gc = ${start.debugCommand === "gc"}; $__debug_cmd = ${JSON.stringify(start.debugCommand ?? "").replace(/#/g, "\\#")}; $__warp = ${JSON.stringify(start.warp ?? "")}; $__class_hold = ${start.classHold ? "true" : "false"}`);
   const [w, h] = start.screen;
   // Synchronous: the game runs until it quits. Graphics.update sleeps between frames.
   vm.eval(iteratorsSource);

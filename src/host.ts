@@ -50,7 +50,6 @@ function show(c: string, expires: number) {
         n.textContent = w.n || "Player";
         const p = document.createElement("span");
         p.textContent = w.p || "";
-        if (w.p === "Waiting to start") p.className = "waiting";
         const st = document.createElement("span");
         st.className = "stats";
         if (w.dx != null) st.textContent = `🏅 ${w.b ?? 0} ${(w.b ?? 0) === 1 ? "seal" : "seals"} · 📖 ${w.dx} caught · ⭐ Lv ${w.lv ?? 0}`;
@@ -67,11 +66,10 @@ function show(c: string, expires: number) {
     onValue(ref(db, `sessions/${c}/expires`), (s) => {
       if (!s.exists() || Number(s.val()) <= now()) ended("This session has ended.");
     }),
-    onValue(ref(db, `sessions/${c}/events/start`), (s) => {
+    onValue(ref(db, `sessions/${c}/events/free`), (s) => {
       const on = s.exists();
-      $("go").hidden = on;
+      $("hold-box").hidden = on;
       $("go-note").hidden = !on;
-      $("pause").hidden = !on;
     }),
     onValue(ref(db, `sessions/${c}/events/pause`), (s) => {
       paused = !!(s.val() as { on?: boolean } | null)?.on;
@@ -83,14 +81,14 @@ function show(c: string, expires: number) {
 }
 
 let paused = false;
-// Start: everyone waiting in the lobby goes into the game (late arrivals go straight in)
+// Let everyone go: the class leaves the Game Corner for where they left off (late arrivals skip it)
 $("go").onclick = async () => {
   if (!code) return;
   try {
-    await set(ref(db, `sessions/${code}/events/start`), { k: "start", t: serverTimestamp() });
+    await set(ref(db, `sessions/${code}/events/free`), { k: "free", t: serverTimestamp() });
   } catch (e) {
     console.error(e);
-    status("Couldn't start. Check the internet and try again.");
+    status("Couldn't let everyone go. Check the internet and try again.");
   }
 };
 // Pause everyone: freezes every game with "Eyes on your teacher" until Resume

@@ -165,6 +165,8 @@ export class ClassPlay {
   /** The teacher pressed Pause everyone (true) or Resume (false). */
   onPause: (on: boolean) => void = () => {};
   private paused = false;
+  /** the teacher released the class (null: not heard yet) */
+  private free: boolean | null = null;
   gcRound: GCRound | null = null;
   gcBoard: GCBoard | null = null;
   onGC: () => void = () => {};
@@ -253,6 +255,7 @@ export class ClassPlay {
     this.code = "";
     this.map = -1;
     this.count = 0;
+    this.free = null;
     if (this.paused) { this.paused = false; this.onPause(false); }
     Atomics.store(this.ctl, CTL.MP_ON, 0);
     this.write([]);
@@ -365,8 +368,11 @@ export class ClassPlay {
     this.gameCorner(all.gc ?? null, all.gcb ?? null);
     const paused = !!all.pause?.on;
     if (paused !== this.paused) { this.paused = paused; this.onPause(paused); }
+    // until the teacher releases the class, everyone waits in the Game Corner (ruby: hold / free)
+    const free = !!all.free;
+    if (free !== this.free) { this.free = free; this.send({ k: free ? "free" : "hold" }); }
     for (const [id, ev] of Object.entries(all)) {
-      if (id === "gc" || id === "gcb" || id === "start" || id === "pause") continue; // lobby start and pause: not for the game
+      if (id === "gc" || id === "gcb" || id === "free" || id === "pause") continue; // class state, handled above
       if (this.pushedEvents.has(id) || !ev) continue;
       this.pushedEvents.add(id);
       const rem = Number(ev.t) + Number(ev.dur ?? 0) - db.now();
@@ -418,7 +424,8 @@ export class ClassPlay {
     const k = String(m.k);
     if (k === "gc_open") {
       if (m.solo) this.onGCSolo();
-      else if (this.code) this.onGCOpen();
+      // in class: the teacher's round, or free practice for real coins while there isn't one
+      else if (this.code) { if (this.gcRound?.state === "live") this.onGCOpen(); else this.onGCSolo(); }
       else this.gcClosed(false);
       return;
     }

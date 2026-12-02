@@ -2,8 +2,7 @@
 # Road to Jerusalem: outfits.
 # Outfits are recolored player sprites ("trainer_POKEMONTRAINER_Red_1", "boy_run_1", ...); Essentials
 # picks them up from $player.outfit. Players buy outfits with Game Corner coins from the Tailor in
-# the Cana Game Corner, and change clothes there. The start-screen lobby (web player) can also pick
-# one of the outfits you own before the game opens ($__outfit).
+# the Cana Game Corner, and change clothes there (class waits there before the teacher releases it).
 #===============================================================================
 module RTJOutfits
   # number => [name, coins]
@@ -76,14 +75,6 @@ module RTJOutfits
     pbFadeOutIn { wear(mine[pick]) }
     pbMessage(_INTL("\\rLooking good!"))
   end
-
-  # the outfit picked in the start-screen lobby, applied once the game is loaded
-  def self.apply_lobby_pick
-    v = ($__outfit rescue "").to_s
-    return if v.empty? || !$player
-    $__outfit = ""
-    wear(v.to_i) if v =~ /\A\d+\z/
-  end
 end
 
 class Player
@@ -91,7 +82,3 @@ class Player
     @rtj_outfits ||= []
   end
 end
-
-EventHandlers.add(:on_frame_update, :rtj_outfit_lobby_pick,
-  proc { RTJOutfits.apply_lobby_pick if $__outfit && !$__outfit.to_s.empty? }
-)

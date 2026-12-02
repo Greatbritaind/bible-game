@@ -85,13 +85,6 @@ for n, (name, main, accent) in OUTFITS.items():
             made.append(out)
 print(len(made), "files")
 
-# start-screen lobby pictures: the walking sprite facing down, for each look and outfit
-pub = os.path.join(os.path.dirname(os.path.abspath(game)), "public", "outfits")
-os.makedirs(pub, exist_ok=True)
-for look, walk in [("boy", "Characters/trainer_POKEMONTRAINER_Red"), ("girl", "Characters/trainer_POKEMONTRAINER_Leaf")]:
-    for n in [0] + list(OUTFITS):
-        w = Image.open(os.path.join(G, walk + ("" if n == 0 else f"_{n}") + ".png")).convert("RGBA")
-        w.crop((0, 0, w.width // 4, w.height // 4)).save(os.path.join(pub, f"{look}_{n}.png"))
 
 if len(sys.argv) > 2:
     # preview: walk frame facing down + battle front for each outfit, boy then girl

@@ -287,6 +287,9 @@ module RTJMP
       end
     when "trade_ask" then @queue << m
     when "gc_go", "gc_back" then @queue << m unless done?(m["ev"])
+    when "hold", "free"
+      @queue.reject! { |q| q["k"] == "hold" || q["k"] == "free" }   # only the latest one counts
+      @queue << m
     when "gc_closed" then @gc_closed = m
     when "trade_started", "trade_state", "trade_error", "team" then @trade_msgs << m
     end
@@ -317,6 +320,8 @@ module RTJMP
     when "warp" then run_warp(m)
     when "gc_go" then run_gc_go(m)
     when "gc_back" then run_gc_back(m)
+    when "hold" then run_hold
+    when "free" then run_free
     end
   ensure
     @busy = false
@@ -851,6 +856,36 @@ module RTJMP
     go_back_from_corner(_INTL("Your teacher is sending everyone back."))
   end
 
+  # Start of class: until the teacher releases the class, everyone waits in the Game Corner (Tailor,
+  # storage box, practice parchments). A new player skips the intro and plays it once released.
+  GC_OUTSIDE = [86, 21, 18, 2]   # in Cana, just outside the Game Corner door
+  INTRO_START = -> { [$data_system.start_map_id, $data_system.start_x, $data_system.start_y, 2] }
+
+  def self.run_hold
+    return if gc_return   # already waiting here (or sent here by the teacher)
+    if $game_map.map_id == GC_MAP
+      self.gc_return = GC_OUTSIDE
+      return
+    end
+    self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction]
+    pbMessage(_INTL("\\se[GUI sel decision]Class is starting!\nEveryone meets in the Game Corner."))
+    teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
+    waiting_note
+  end
+
+  def self.waiting_note
+    pbMessage(_INTL("Wait here for your teacher.\nChange clothes, check your box,"))
+    pbMessage(_INTL("or sit at a parchment\nto earn coins!"))
+  end
+
+  def self.run_free
+    return unless gc_return && $game_map.map_id == GC_MAP
+    go_back_from_corner(_INTL("\\se[GUI sel decision]Your teacher let everyone go.\nHave fun exploring!"))
+  end
+
+  # a new game while the class waits: start in the Game Corner, the intro comes after
+  def self.hold_new_game? = $__class_hold == true
+
   def self.go_back_from_corner(note = nil)
     spot = gc_return
     return unless spot.is_a?(Array) && spot.length == 4
@@ -895,6 +930,17 @@ module RTJMP
   def self.gc_seat
     if @active
       res = open_card({ "k" => "gc_open" })
+      if res.key?("won")
+        # no round going: the page gave free practice (real coins, nothing to pay)
+        won = res["won"].to_i.clamp(0, GC_SOLO_MAX_WIN)
+        if won > 0
+          self.coins = coins + won
+          pbMessage(_INTL("\\se[Mart buy item]You won {1} coins!\nYou have {2} now.", won, coins))
+        elsif res["played"]
+          pbMessage(_INTL("No coins this time.\nKeep practicing!"))
+        end
+        return
+      end
       go_back_from_corner if res["back"] && gc_return
       return
     end
@@ -1008,6 +1054,28 @@ module RTJMP
         def has?(item, qty = 1)
           return true if item == :EXPCHARM && qty <= 1 && RTJMP.bonus?
           __rtj_has?(item, qty)
+        end
+      end
+    end
+    # New game while the class waits in the Game Corner: start there; the intro plays when released
+    if defined?(Game) && Game.respond_to?(:start_new) && !Game.respond_to?(:__rtj_start_new)
+      class << Game
+        alias_method :__rtj_start_new, :start_new
+        def start_new
+          return __rtj_start_new unless RTJMP.hold_new_game?
+          intro = RTJMP::INTRO_START.call
+          sys = $data_system
+          sys.start_map_id, sys.start_x, sys.start_y = RTJMP::GC_MAP, RTJMP::GC_SPOT[0], RTJMP::GC_SPOT[1]
+          begin
+            __rtj_start_new
+          ensure
+            sys.start_map_id, sys.start_x, sys.start_y = intro[0], intro[1], intro[2]
+          end
+          $__class_hold = false
+          pbChangePlayer(1) if $player.character_ID < 1
+          $player.name = "New player" if $player.name.to_s.empty? || $player.name == "Unnamed"
+          RTJMP.gc_return = intro
+          $game_player.turn_up
         end
       end
     end

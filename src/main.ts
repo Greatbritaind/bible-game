@@ -10,51 +10,9 @@ import { AudioSystem } from "./audio";
 import { CTL, DECODE_CAPACITY, KEYS_CAPACITY, SCREEN_MAX_PIXELS, TEXT_CAPACITY, createShared, type SharedBuffers, type StartMessage, type ToPage } from "./shared";
 import * as saves from "./saves";
 import { setupClass } from "./classui";
-import { Lobby, recentClassCode } from "./lobby";
-import { saveInfo } from "./savename";
-
-/** Outfits from the Tailor (game/Plugins/RTJ Outfits); 0 is everyday clothes. */
-const OUTFIT_NAMES = ["Everyday clothes", "Fisher's Blue", "Shepherd's Wool", "Vineyard Red", "Desert Gold"];
-/** The outfit picked in the lobby ("" = keep what the save has on). */
-let lobbyOutfit = "";
-
-function showOutfits(info: ReturnType<typeof saveInfo>) {
-  $("lobby-outfits").hidden = true;
-  $("lobby-tailor").hidden = true;
-  if (!info) return;
-  const mine = [0, ...info.owned.filter((n) => n > 0 && n < OUTFIT_NAMES.length)].filter((n, i, a) => a.indexOf(n) === i);
-  if (mine.length < 2) {
-    $("lobby-tailor").hidden = false;
-    return;
-  }
-  let pick = lobbyOutfit ? Number(lobbyOutfit) : info.outfit;
-  const list = $("outfit-list");
-  const render = () => {
-    for (const b of list.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-checked", String(Number(b.dataset.n) === pick));
-    $("outfit-name").textContent = OUTFIT_NAMES[pick] ?? "";
-  };
-  list.replaceChildren(...mine.map((n) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.dataset.n = String(n);
-    b.setAttribute("role", "radio");
-    b.title = OUTFIT_NAMES[n];
-    b.setAttribute("aria-label", OUTFIT_NAMES[n]);
-    const img = document.createElement("img");
-    img.src = `outfits/${info.look}_${n}.png`;
-    img.alt = "";
-    b.append(img);
-    b.onclick = () => {
-      pick = n;
-      lobbyOutfit = String(n);
-      render();
-      readAloud.say(OUTFIT_NAMES[n]);
-    };
-    return b;
-  }));
-  render();
-  $("lobby-outfits").hidden = false;
-}
+import { checkClass, recentClassCode } from "./lobby";
+/** The class was still waiting in the Game Corner when this student came in. */
+let classHold = false;
 import { setupGameCorner } from "./gamecorner";
 
 const SAVE_FILE = "Game.rxdata";
@@ -394,55 +352,23 @@ async function entryGate(): Promise<Entry> {
       if (/^\d{4}$/.test(v)) {
         busy = true;
         msg.textContent = "Checking the code…";
-        const info = saveInfo(await findSave(""));
-        const name = info?.name || "New player";
-        const lobby = new Lobby(mpTest());
-        let entered = false;
-        lobby.onStart = () => {
-          if (!entered) return;
-          lobby.stop();
-          $("lobby-wait").textContent = "Your teacher started the game! Opening it…";
-          resolve({ kind: "class", code: v, check });
-        };
-        lobby.onEnded = () => {
-          $("lobby").hidden = true;
-          form.hidden = false;
-          input.value = "";
-          msg.textContent = "That class ended. Ask your teacher for the new code.";
-          input.focus();
-        };
-        lobby.onWho = (names) => {
-          $("lobby-count").textContent = String(names.length);
-          let mine = false;
-          $("lobby-who").replaceChildren(...names.map((n) => {
-            const li = document.createElement("li");
-            li.textContent = n;
-            if (!mine && n === name) { li.className = "me"; mine = true; }
-            return li;
-          }));
-        };
-        const r = await lobby.enter(v, name);
+        const c = await checkClass(v, mpTest());
         busy = false;
-        if (r === "nocode") {
+        if (c.r === "nocode") {
           msg.textContent = auto ? "" : "No class with that code. Check the code and try again.";
           if (auto) input.value = "";
           else input.select();
           return;
         }
-        if (r === "error") {
+        if (c.r === "error") {
           msg.textContent = "Couldn't reach the class. Check the internet and try again.";
           return;
         }
+        classHold = !c.free;
         msg.textContent = "";
         form.hidden = true;
-        $("lobby-name").textContent = name;
-        $("lobby-code").textContent = v;
-        $("lobby-wait").textContent = "Waiting for your teacher to start the game…";
-        showOutfits(info);
-        $("lobby").hidden = false;
-        readAloud.say(`Hi, ${name}! Waiting for your teacher to start the game.`);
-        entered = true;
-        if (lobby.started) lobby.onStart();
+        setStatus(`You're in class ${v}! The game opens as soon as it's ready.`);
+        resolve({ kind: "class", code: v, check });
         return;
       }
       if (await check(v)) {
@@ -1471,7 +1397,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
       : TRADE_SERVER,
     debugCommand: /[?&]debug/.test(location.search) ? (new URLSearchParams(location.search).get("cmd") ?? undefined) : undefined,
     // the Map Editor's "Play here": map,x,y
-    outfit: lobbyOutfit,
+    classHold: entry.kind === "class" && classHold,
     warp: /^\d{1,4},\d{1,4},\d{1,4}$/.test(new URLSearchParams(location.search).get("editwarp") ?? "") ? new URLSearchParams(location.search).get("editwarp")! : undefined,
   };
   worker.postMessage(msg);

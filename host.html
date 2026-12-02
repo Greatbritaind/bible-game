@@ -20,12 +20,19 @@
       <section id="live-box" hidden>
         <p class="label">Class code</p>
         <p id="code" class="code">––––</p>
-        <p class="note">Students: open the game and type this code. They wait in the lobby until you press Start.</p>
+        <p class="note">Students: open the game and type this code.</p>
         <p id="ends" class="note"></p>
         <div class="class-ctl">
-          <button id="go" class="go big-go" type="button">▶ Start the game</button>
-          <p id="go-note" class="note" hidden>✔ Game started. Students who come in late go straight in.</p>
-          <button id="pause" type="button" class="pause-btn" hidden>✋ Pause everyone</button>
+          <div id="hold-box">
+            <p class="note">🎰 Everyone waits in the Cana Game Corner. They can change clothes, use their box, and practice questions for coins. When you're ready:</p>
+            <ul class="note ready-list">
+              <li>Play a question set: <a href="#gc-tools">🎰 Game Corner ↓</a></li>
+              <li><button type="button" disabled title="Coming soon">🎮 Start a game (coming soon)</button></li>
+            </ul>
+            <button id="go" class="go big-go" type="button">🚶 Let everyone go explore</button>
+          </div>
+          <p id="go-note" class="note" hidden>✔ Everyone was let go. Students who come in late go straight to where they left off.</p>
+          <button id="pause" type="button" class="pause-btn">✋ Pause everyone</button>
         </div>
         <div class="roster-head"><h2>In the class</h2><span id="count" class="count">0</span></div>
         <ul id="roster" class="roster"></ul>
