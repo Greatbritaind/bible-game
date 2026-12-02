@@ -45,7 +45,11 @@ async function firebaseDB(): Promise<DB> {
   const r = (p: string) => db.ref(d, p);
   return {
     uid: cred.user.uid,
-    get: async (p) => (await db.get(r(p))).val(),
+    // (db.get gives up with "Client is offline" when the connection is slow to come up; a one-time
+    // listener waits for it instead)
+    get: (p) => new Promise((res, rej) => {
+      const off = db.onValue(r(p), (s) => { off(); res(s.val()); }, (e) => rej(e), { onlyOnce: true });
+    }),
     set: (p, v) => db.set(r(p), v),
     update: (p, v) => db.update(r(p), v),
     remove: (p) => db.remove(r(p)),
@@ -202,6 +206,8 @@ export class ClassPlay {
   private tradeWatch = new Map<string, () => void>();
   private profile: { b: number; dx: number; lv: number; tt: string; tm: string } | null = null;
   onChange: () => void = () => {};
+  /** the class join went through (the start screen's code) */
+  onJoinedOnce: () => void = () => {};
   onEnded: () => void = () => {};
   onAnnounce: (a: Announcement) => void = () => {};
   /** The teacher pressed Pause everyone (true) or Resume (false). */
@@ -280,6 +286,7 @@ export class ClassPlay {
     Atomics.store(this.ctl, CTL.MP_ON, 1);
     try { localStorage.setItem("classCode", JSON.stringify({ code, at: Date.now() })); } catch { /* private window */ }
     this.onChange();
+    this.onJoinedOnce();
     return "ok";
   }
 

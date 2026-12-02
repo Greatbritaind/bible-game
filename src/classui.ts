@@ -83,12 +83,24 @@ export function setupClass(shared: SharedBuffers, toast: (m: string, ms?: number
   render();
   if (entry) {
     // from the lobby: the teacher already started the class
+    // keeps trying (a slow connection can take a while); until it works, a note says so, so the
+    // teacher can spot who isn't in the class yet
+    const note = $("class-wait");
     const tryJoin = (n: number) => void play.join(entry.code).then((r) => {
-      if (r === "ok") toast(`You're in class ${entry.code}! 👥`, 3000);
-      else if (r === "nocode") entry.onEnded();
-      else if (n < 5) setTimeout(() => tryJoin(n + 1), 3000);
+      if (r === "ok") {
+        note.hidden = true;
+        toast(`You're in class ${entry.code}! 👥`, 3000);
+      } else if (r === "nocode") {
+        note.hidden = true;
+        entry.onEnded();
+      } else {
+        note.hidden = false;
+        setTimeout(() => tryJoin(n + 1), Math.min(15000, 3000 + n * 2000));
+      }
     });
+    const slow = setTimeout(() => { if (!play.joined) note.hidden = false; }, 10000);
     tryJoin(0);
+    play.onJoinedOnce = () => { clearTimeout(slow); note.hidden = true; };
   } else {
     // Rejoin after a reload (the code is kept for 3 hours)
     const saved = play.savedCode();

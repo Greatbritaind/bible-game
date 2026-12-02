@@ -926,3 +926,6 @@ kbd {
 .gc-set-bar { display: block; height: 12px; background: #eadcbc; border-radius: 999px; overflow: hidden; }
 .gc-set-fill { display: block; height: 100%; background: linear-gradient(90deg, #5fbf6a, #2f8f47); }
 .gc-set-info { font-size: 16px; color: #5a4a30; }
+
+/* the student came in with a class code but the class connection hasn't come up yet (classui.ts) */
+.class-wait { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 39; padding: 8px 14px; background: #8e2b25; color: #fff; border-radius: 8px; font-size: 16px; font-weight: 700; box-shadow: 4px 4px 0 rgba(0,0,0,.35); pointer-events: none; max-width: calc(100% - 20px); text-align: center; }
