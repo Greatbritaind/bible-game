@@ -8,7 +8,7 @@ import "@fontsource/atkinson-hyperlegible/700.css";
 import "./projector.css";
 import { initializeApp } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
-import { getDatabase, ref, onValue, type Unsubscribe } from "firebase/database";
+import { forceWebSockets, getDatabase, ref, onValue, type Unsubscribe } from "firebase/database";
 import { configFor } from "./firebase-config";
 import { BOAT_NAMES } from "./mp";
 import { CORNER_LABELS, GC_MAP, answerText, cornerOf } from "./classgames";
@@ -20,6 +20,10 @@ const fmt = (n: number) => Math.round(n).toLocaleString();
 type Json = Record<string, any>;   // eslint-disable-line @typescript-eslint/no-explicit-any
 // the server of the class the teacher's page has open (its code's first digit is the class hour)
 const startCode = (() => { try { return localStorage.getItem("hostCode") ?? ""; } catch { return ""; } })();
+// A failed WebSocket (a crowded server, a Wi-Fi blip) makes Firebase remember it and use long
+// polling from then on, which school networks block, so the page never connects. Always use WebSockets.
+try { localStorage.removeItem("firebase:previous_websocket_failure"); } catch { /* ignore */ }
+forceWebSockets();
 const app = initializeApp(configFor(startCode), "projector");
 const db = getDatabase(app);
 let skew = 0;

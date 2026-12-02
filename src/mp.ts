@@ -43,6 +43,10 @@ async function firebaseDB(code: string): Promise<DB> {
     import("firebase/database"),
     import("./firebase-config"),
   ]);
+// A failed WebSocket (a crowded server, a Wi-Fi blip) makes Firebase remember it and use long
+  // polling from then on, which school networks block, so the page never connects. Always use WebSockets.
+  try { localStorage.removeItem("firebase:previous_websocket_failure"); } catch { /* ignore */ }
+  db.forceWebSockets();
   const conf = cfg.configFor(code);
   const app = initializeApp(conf, conf.projectId);
   const cred = await auth.signInAnonymously(auth.getAuth(app));

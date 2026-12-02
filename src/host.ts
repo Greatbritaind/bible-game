@@ -5,7 +5,7 @@ import "@fontsource/atkinson-hyperlegible/700.css";
 import "./host.css";
 import { initializeApp } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
-import { getDatabase, ref, get, set, push, remove, update, onValue, serverTimestamp, type Unsubscribe } from "firebase/database";
+import { forceWebSockets, getDatabase, ref, get, set, push, remove, update, onValue, serverTimestamp, type Unsubscribe } from "firebase/database";
 import { HOURS, configFor, SESSION_MS } from "./firebase-config";
 import { BOAT_NAMES } from "./mp";
 import { CORNER_LABELS, GC_MAP, answerText, cornerOf } from "./classgames";
@@ -19,6 +19,10 @@ const OTHER = "9";
 const savedHostCode = (() => { try { return localStorage.getItem("hostCode") ?? ""; } catch { return ""; } })();
 const pickedHour = (() => { try { return localStorage.getItem("hostHour") ?? "1"; } catch { return "1"; } })();
 const hourKey = savedHostCode ? savedHostCode[0] : pickedHour;
+// A failed WebSocket (a crowded server, a Wi-Fi blip) makes Firebase remember it and use long
+// polling from then on, which school networks block, so the page never connects. Always use WebSockets.
+try { localStorage.removeItem("firebase:previous_websocket_failure"); } catch { /* ignore */ }
+forceWebSockets();
 const app = initializeApp(configFor(hourKey), `host-${hourKey}`);
 const db = getDatabase(app);
 let uid = "";
