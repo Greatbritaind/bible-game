@@ -66,7 +66,7 @@ module RTJOutfits
 
   # the shop screen (picture, price, rarity, description): see RTJTailorShop below
   def self.buy
-    RTJTailorShop.new.main
+    RTJTailorShop.new(:shop).main
   end
 
   # picked an outfit in the shop
@@ -96,20 +96,20 @@ module RTJOutfits
   # the battle picture of the player in outfit n (the everyday one if it has no art yet)
   def self.picture(n)
     tt = $player.trainer_type.to_s
+    return "Graphics/Trainers/#{tt}" if n == 0
     f = "Graphics/Trainers/#{tt}_#{n}"
     pbResolveBitmap(f) ? f : "Graphics/Trainers/#{tt}"
   end
 
+  # the same picture screen, with your own outfits; picking one puts it on
   def self.change
-    mine = [0] + LIST.keys.select { |n| owns?(n) }
-    if mine.length == 1
+    if LIST.keys.none? { |n| owns?(n) }
       pbMessage(_INTL("\\rYou only have your everyday clothes.\nBuy an outfit first!"))
       return
     end
-    choices = mine.map { |n| (n == $player.outfit ? "• " : "") + name(n) } + [_INTL("Never mind")]
-    pick = pbMessage(_INTL("\\rWhat do you want to wear?"), choices, choices.length)
-    return if pick.nil? || pick >= mine.length
-    pbFadeOutIn { wear(mine[pick]) }
+    picked = RTJTailorShop.new(:wardrobe).main
+    return if picked.nil?
+    pbFadeOutIn { wear(picked) }
     pbMessage(_INTL("\\rLooking good!"))
   end
 end
@@ -120,16 +120,22 @@ class Player
   end
 end
 
-# The Tailor's shop screen: outfits on the right, the player wearing the chosen one on the left,
-# rarity, price and a short description at the bottom. Legendary outfits show as a dark shape.
+# The Tailor's screen: outfits on the right, the player wearing the chosen one on the left, rarity,
+# price and a short description at the bottom. Legendary outfits you don't own show as a dark shape.
+# :shop buys (stays open); :wardrobe lists your own clothes and returns the one picked (or nil).
 class RTJTailorShop
   W = 512
   H = 384
   LIST_X = 232
   DESC_H = 136
 
+  def initialize(mode = :shop)
+    @mode = mode
+  end
+
   def main
-    @ids = RTJOutfits::LIST.keys
+    picked = nil
+    @ids = @mode == :wardrobe ? [0] + RTJOutfits::LIST.keys.select { |n| RTJOutfits.owns?(n) } : RTJOutfits::LIST.keys
     @vp = Viewport.new(0, 0, Graphics.width, Graphics.height)
     @vp.z = 99_990
     @bg = Sprite.new(@vp)
@@ -141,6 +147,7 @@ class RTJTailorShop
     @list = Window_CommandPokemon.newWithSize(commands, LIST_X, 0, W - LIST_X, H - DESC_H, @vp)
     @desc = Window_AdvancedTextPokemon.newWithSize("", 0, H - DESC_H, W, DESC_H, @vp)
     @shown = -1
+    @list.index = [@ids.index($player.outfit) || 0, 0].max if @mode == :wardrobe
     refresh
     loop do
       Graphics.update
@@ -149,6 +156,10 @@ class RTJTailorShop
       refresh if @list.index != @shown
       if Input.trigger?(Input::BACK)
         pbPlayCancelSE
+        break
+      elsif Input.trigger?(Input::USE) && @mode == :wardrobe
+        pbPlayDecisionSE
+        picked = @ids[@list.index]
         break
       elsif Input.trigger?(Input::USE)
         pbPlayDecisionSE
@@ -161,6 +172,7 @@ class RTJTailorShop
         refresh
       end
     end
+    picked
   ensure
     [@pic, @bg].each { |sp| sp&.bitmap&.dispose rescue nil; sp&.dispose }
     [@frame, @list, @desc].each { |w| w&.dispose }
@@ -169,6 +181,10 @@ class RTJTailorShop
 
   def commands
     @ids.map do |n|
+      if @mode == :wardrobe
+        nm = RTJOutfits.name(n)
+        next n == $player.outfit ? _INTL("{1} (wearing)", nm) : nm
+      end
       nm, cost, = RTJOutfits::LIST[n]
       if RTJOutfits.owns?(n) then _INTL("{1} (yours)", nm)
       elsif cost.nil? then _INTL("{1}: ???", nm)
@@ -180,12 +196,18 @@ class RTJTailorShop
   def refresh
     @shown = @list.index
     n = @ids[@shown]
-    nm, cost, tier = RTJOutfits::LIST[n]
-    word, _, col = RTJOutfits::RARITY[tier]
-    @frame.text = _INTL("<ac>Coins: {1}</ac>", RTJOutfits.coins)
-    price = cost ? _INTL("{1} coins", cost) : _INTL("Not for sale")
-    price = _INTL("You own this") if RTJOutfits.owns?(n)
-    @desc.text = "<c3=#{col}>#{word}</c3>  <b>#{nm}</b>  - #{price}\n#{RTJOutfits::DESCRIPTIONS[n]}"
+    if n == 0
+      nm, cost, tier = RTJOutfits::EVERYDAY, 0, nil
+      @desc.text = "<b>#{nm}</b>\n#{_INTL("The clothes you started your journey in.")}"
+    else
+      nm, cost, tier = RTJOutfits::LIST[n]
+      word, _, col = RTJOutfits::RARITY[tier]
+      price = cost ? _INTL("{1} coins", cost) : _INTL("Not for sale")
+      price = _INTL("You own this") if RTJOutfits.owns?(n)
+      price = _INTL("Wearing it now") if @mode == :wardrobe && n == $player.outfit
+      @desc.text = "<c3=#{col}>#{word}</c3>  <b>#{nm}</b>  - #{price}\n#{RTJOutfits::DESCRIPTIONS[n]}"
+    end
+    @frame.text = @mode == :wardrobe ? _INTL("<ac>Your clothes</ac>") : _INTL("<ac>Coins: {1}</ac>", RTJOutfits.coins)
     @pic.bitmap&.dispose
     @pic.bitmap = (Bitmap.new(RTJOutfits.picture(n)) rescue Bitmap.new(1, 1))
     @pic.color = cost.nil? && !RTJOutfits.owns?(n) ? Color.new(20, 16, 24, 255) : Color.new(0, 0, 0, 0)
