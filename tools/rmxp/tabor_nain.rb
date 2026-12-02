@@ -11,13 +11,12 @@ evs = iv(m, :events)
 
 carrier = evs[155] or abort "no Carrier"
 list = iv(iv(carrier, :pages)[1], :list)
-unless list.any? { |c| iv(c, :parameters).to_s.include?("flock") }
-  list.insert(list.size - 1, cmd(101, 0, ["\\bI should get back to the flock."]), cmd(401, 0, ["Wait till the shepherd hears this!"]))
-  puts "Carrier: added the flock lines"
-end
+list.reject! { |c| iv(c, :parameters).to_s =~ /back to the flock|shepherd hears this/ }
+list.insert(list.size - 1, cmd(101, 0, ["\\bI should get back to the flock."]), cmd(101, 0, ["\\bWait till the shepherd hears this!"]))
+puts "Carrier: flock lines"
 
 dawson = evs.values.find { |e| iv(e, :name).to_s.start_with?("Mr. Dawson") }
-spots = [[17, 2, "aWoman_1"], [18, 2, "aWoman_2"]]
+spots = [[17, 2, "aWoman 1"], [18, 2, "aWoman 2"]]
 old = evs.values.select { |e| iv(e, :name).to_s.start_with?("Exit mourner") }
 base = dawson || old.first or abort "no Mr. Dawson or mourners to start from"
 proto = base
@@ -30,7 +29,7 @@ spots.each_with_index do |(x, y, gfx), i|
   p0 = deep(iv(proto, :pages)[0])
   setv(iv(p0, :graphic), character_name: gfx, character_hue: 0, direction: 2, pattern: 0, tile_id: 0)
   setv(p0, trigger: 0, move_type: 0, through: false, always_on_top: false, step_anime: false, walk_anime: true, direction_fix: false)
-  setv(p0, list: [cmd(101, 0, ["\\rWoman: We're waiting to walk with her."]), cmd(401, 0, ["Please, not now."]), cmd(0, 0, [])])
+  setv(p0, list: [cmd(101, 0, ["\\rWoman: We're waiting to walk with her."]), cmd(101, 0, ["\\rPlease, not now."]), cmd(0, 0, [])])
   setv(iv(p0, :condition), switch1_valid: false, switch2_valid: false, variable_valid: false, self_switch_valid: false)
   p1 = deep(p0)   # after the miracle: gone
   setv(iv(p1, :graphic), character_name: "")
