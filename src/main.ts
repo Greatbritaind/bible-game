@@ -466,6 +466,22 @@ function setupRelock(opts: {
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (!input.value.trim()) return;
+    // a new class code (the teacher ended one class and started another): join it. The game was
+    // already saved when the lock went up, so a reload is the clean way in; the start screen
+    // picks the new code up by itself.
+    const typed = input.value.trim();
+    if (/^\d{4}$/.test(typed)) {
+      msg.textContent = "Checking the code…";
+      const c = await checkClass(typed, mpTest());
+      if (c.r === "ok" || c.r === "slow") {
+        msg.textContent = "Joining the class…";
+        location.reload();
+        return;
+      }
+      msg.textContent = c.r === "nocode" ? "No class with that code. Check the code and try again." : "Couldn't reach the class. Check the internet and try again.";
+      input.select();
+      return;
+    }
     if (!(await opts.check(input.value))) {
       msg.textContent = "That's not it. Ask your teacher for the password.";
       input.select();
@@ -487,7 +503,7 @@ function setupRelock(opts: {
     classOver() {
       lock({
         title: "🔔 Class is over",
-        text: "Great job today! Your game will be here next class.",
+        text: "Great job today! Your game will be here next class. New class? Type the class code.",
         say: "Class is over. Great job today!",
       });
     },
