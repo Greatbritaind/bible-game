@@ -908,6 +908,7 @@ kbd {
 .corners-q.ok { color: #1d6b33; }
 .corners-q.no { color: #8e2b25; }
 .corners-note { font-size: 17px; }
+.corners-ok { pointer-events: auto; display: block; margin: 8px auto 0; padding: 8px 36px; font: inherit; font-size: 20px; font-weight: 700; color: #fff; background: #1b2347; border: 0; border-radius: 8px; cursor: pointer; }
 .corners-time { font-size: 18px; font-weight: 700; margin-top: 6px !important; }
 .corners-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; padding: 0; list-style: none; }
 .corners-list li { padding: 6px 10px; border-radius: 8px; color: #fff; font-size: 18px; font-weight: 700; display: flex; flex-direction: column; }

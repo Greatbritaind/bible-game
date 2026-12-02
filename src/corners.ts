@@ -14,10 +14,13 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
   const paid = new Set<string>();
   let spoken = "";
   let wasAlive = true;
+  let closed = "";          // the game id whose "game over" box the student closed (or that timed out)
+  let closeTimer = 0;
+  const close = (id: string) => { closed = id; box.hidden = true; $<HTMLCanvasElement>("screen").focus(); };
 
   const render = () => {
     const c = play.corners;
-    if (!c || !play.joined) { box.hidden = true; return; }
+    if (!c || !play.joined || (c.state === "done" && closed === c.id)) { box.hidden = true; return; }
     box.hidden = false;
     const me = play.uid;
     const alive = play.cornersAlive();
@@ -67,6 +70,11 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
       if (c.winnerNames.length) lines.push(p("corners-note", `Winner${c.winnerNames.length > 1 ? "s" : ""}: ${c.winnerNames.join(", ")}`));
       if (won) pay(`${c.id}:win`, WIN_COINS);
       say(`done${c.id}`, won ? "You won Four Corners!" : "Four Corners is over!");
+      const ok = Object.assign(document.createElement("button"), { type: "button", className: "corners-ok", textContent: "OK" });
+      ok.onclick = () => close(c.id);
+      lines.push(ok);
+      // it goes away by itself too, so nobody is stuck with it
+      if (!closeTimer) closeTimer = window.setTimeout(() => { closeTimer = 0; if (play.corners?.state === "done") close(play.corners.id); }, 12000);
     }
     box.replaceChildren(...lines);
   };
@@ -82,6 +90,7 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
   };
   play.onCorners = () => {
     if (play.corners?.state === "lobby") wasAlive = true;
+    if (play.corners?.state !== "done" && closeTimer) { window.clearTimeout(closeTimer); closeTimer = 0; }
     render();
   };
   window.setInterval(() => { if (play.corners?.state === "ask") render(); }, 500);
