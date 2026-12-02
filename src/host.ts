@@ -446,6 +446,9 @@ $("gc-text").addEventListener("input", checkEditor);
 function openEditor(st: GCSet | null) {
   editing = st?.id ?? null;
   $<HTMLInputElement>("gc-title").value = st?.title ?? "";
+  const cs = $<HTMLSelectElement>("gc-cls");
+  cs.replaceChildren(...classes.map((c) => new Option(c, c)));
+  cs.value = st ? classOf(st) : curClass;
   $<HTMLTextAreaElement>("gc-text").value = st ? toText(st) : "";
   $("gc-editor").hidden = false;
   checkEditor();
@@ -461,12 +464,12 @@ $<HTMLFormElement>("gc-editor").onsubmit = (e) => {
   if (errors.length || badPictures(qs).length) { checkEditor(); return; }
   if (!qs.length) { $("gc-check").textContent = "Add at least one question."; return; }
   const id = editing ?? "s" + Date.now().toString(36);
-  const st = { id, title: title || "Questions", qs, cls: editing ? classOf(sets.find((x) => x.id === id) ?? { id, title, qs }) : curClass };
+  const st = { id, title: title || "Questions", qs, cls: $<HTMLSelectElement>("gc-cls").value || curClass };
   sets = editing ? sets.map((x) => (x.id === id ? st : x)) : [...sets, st];
   saveSets();
   $("gc-editor").hidden = true;
   renderSets(id);
-  flash("gc-msg", `Saved "${st.title}" ✔`);
+  flash("gc-msg", `Saved "${st.title}" in ${st.cls} ✔`);
 };
 $("gc-del").onclick = () => {
   const st = sets.find((x) => x.id === setSel.value);
@@ -502,8 +505,10 @@ $<HTMLInputElement>("gc-restore").onchange = async (e) => {
     const v = JSON.parse(await f.text());
     const add = (Array.isArray(v?.gameCornerSets) ? v.gameCornerSets : []) as GCSet[];
     const good = add.filter((st) => st && typeof st.title === "string" && Array.isArray(st.qs));
+    // one class's sets (like a lesson file): into the class you have picked; a full backup keeps its classes
+    const oneClass = new Set(good.map((st) => st.cls || "")).size <= 1;
     for (const st of good) {
-      st.cls = st.cls || curClass;   // a backup from before classes: goes in the class you're on
+      st.cls = oneClass ? curClass : (st.cls || curClass);
       if (!classes.includes(st.cls)) { classes.push(st.cls); try { localStorage.setItem("gcClasses", JSON.stringify(classes)); } catch { /* ignore */ } }
       const i = sets.findIndex((x) => x.id === st.id);
       if (i >= 0) sets[i] = st; else sets.push(st);
