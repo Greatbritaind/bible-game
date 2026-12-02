@@ -365,8 +365,9 @@ async function entryGate(): Promise<Entry> {
           msg.textContent = "Couldn't reach the class. Check the internet and try again.";
           return;
         }
-        // too slow to answer: let them play now; the game joins the class when the connection comes
-        classHold = c.r === "ok" && !c.free;
+        // too slow to answer: let them in now and treat the class as waiting in the Game Corner; the
+        // game joins the class (and follows the teacher's buttons) as soon as the connection comes
+        classHold = c.r === "slow" || !c.free;
         msg.textContent = "";
         form.hidden = true;
         setStatus(`You're in class ${v}! The game opens as soon as it's ready.`);
