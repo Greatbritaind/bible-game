@@ -818,7 +818,7 @@ function setupSaveTools(title: string) {
 
   const write = async (data: Uint8Array) => {
     await saves.store(SAVE_KEY, SAVE_FILE, data);
-    toast("Save loaded ✔ Press Play, then Continue.");
+    toast($("play").hidden ? "Save loaded ✔ When the game opens, choose Continue." : "Save loaded ✔ Press Play, then Continue.");
     setStatus("Your save is on this computer.");
   };
 
