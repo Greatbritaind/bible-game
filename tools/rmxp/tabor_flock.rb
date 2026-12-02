@@ -11,7 +11,7 @@ MIRACLE, MOVED = 71, 78
 m = load_map(134)
 evs = iv(m, :events)
 evs.delete_if { |_, e| iv(e, :name).to_s =~ /\A(Flock|Shepherd|Helper)/ }
-proto_ev = evs.values.first or abort "no event to copy"   # a warp: we only borrow its shape
+proto_ev = iv(load_map(126), :events)[155] or abort "no event to copy"   # Nain's Carrier: we only borrow its shape
 proto_pg = iv(proto_ev, :pages)[0]
 
 def text(*boxes) = boxes.map { |b| cmd(101, 0, [b]) }
@@ -40,8 +40,11 @@ SCENE = text("\\bHelper: I was carrying my friend to his tomb.", "\\bNow he's wa
         [cmd(355, 0, ["pbFadeOutIn { $game_switches[#{MOVED}] = true; $game_map.need_refresh = true }"])]
 
 # the flock in the gap (gone once it has moved)
-[[27, 2, "MAREEP"], [29, 2, "MAREEP"], [30, 2, "FLAAFFY"], [27, 3, "MAREEP"], [30, 3, "MAREEP"]].each_with_index do |(x, y, sp), i|
-  add.("Flock #{i + 1} (gap)", x, y, [page(proto_pg, gfx: "Followers/#{sp}", dir: 2, list: ZAP, step: true), blank.(MOVED)])
+# [x, y, species, facing] (2 down, 4 left, 6 right, 8 up). (28,3) stays open: the way to the shepherd from the trail.
+GAP_FLOCK = [[27, 1, "MAREEP", 4], [30, 1, "MAREEP", 8], [27, 2, "MAREEP", 6], [29, 2, "MAREEP", 2], [30, 2, "FLAAFFY", 4],
+             [27, 3, "MAREEP", 2], [30, 3, "MAREEP", 6], [26, 4, "MAREEP", 8], [30, 4, "MAREEP", 4], [31, 4, "MAREEP", 2]]
+GAP_FLOCK.each_with_index do |(x, y, sp, dir), i|
+  add.("Flock #{i + 1} (gap)", x, y, [page(proto_pg, gfx: "Followers/#{sp}", dir: dir, list: ZAP, step: true), blank.(MOVED)])
 end
 # the shepherd in the gap: reachable from Route 2 (28,1) and from the trail (28,3)
 add.("Shepherd (gap)", 28, 2, [
@@ -52,8 +55,10 @@ add.("Shepherd (gap)", 28, 2, [
 add.("Helper (gap)", 29, 3, [blank.(), page(proto_pg, gfx: "aFarmer 2", dir: 4, sw: MIRACLE, list: SCENE), blank.(MOVED)])
 
 # after: grazing in the field east of the gap
-[[33, 6, "MAREEP"], [36, 8, "MAREEP"], [38, 5, "FLAAFFY"], [34, 10, "MAREEP"], [39, 10, "MAREEP"]].each_with_index do |(x, y, sp), i|
-  add.("Flock #{i + 1} (field)", x, y, [blank.(), page(proto_pg, gfx: "Followers/#{sp}", sw: MOVED, list: text("Zap! Its wool is full of static."),
+FIELD_FLOCK = [[33, 6, "MAREEP", 4], [36, 8, "MAREEP", 6], [38, 5, "FLAAFFY", 2], [34, 10, "MAREEP", 8], [39, 10, "MAREEP", 4],
+               [32, 12, "MAREEP", 6], [37, 13, "MAREEP", 2], [40, 7, "MAREEP", 4], [35, 4, "MAREEP", 6], [31, 8, "MAREEP", 2]]
+FIELD_FLOCK.each_with_index do |(x, y, sp, dir), i|
+  add.("Flock #{i + 1} (field)", x, y, [blank.(), page(proto_pg, gfx: "Followers/#{sp}", dir: dir, sw: MOVED, list: text("Zap! Its wool is full of static."),
                                                         move: 1, speed: 2, freq: 2, step: true)])
 end
 add.("Shepherd (field)", 35, 6, [blank.(), page(proto_pg, gfx: "Trainer_SHEPHERD", sw: MOVED,
