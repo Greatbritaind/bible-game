@@ -26,10 +26,10 @@ export async function checkClass(code: string, test: boolean): Promise<ClassChec
 
 async function check(code: string, test: boolean): Promise<ClassCheck> {
   try {
-    const db = await connectDB(test);
+    const db = await connectDB(test, code);
     if (test && code === "0000") return { r: "nocode" };
     const exp = Number(await db.get(`sessions/${code}/expires`)) || (test ? db.now() + 3600000 : 0);
-    if (!(exp > db.now())) return { r: "nocode" };
+    if (!(exp > db.now())) { db.setOnline(false); return { r: "nocode" }; }
     const free = !!(await db.get(`sessions/${code}/events/free`));
     try { localStorage.setItem("classCode", JSON.stringify({ code, at: Date.now() })); } catch { /* private window */ }
     return { r: "ok", free };

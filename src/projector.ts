@@ -9,7 +9,7 @@ import "./projector.css";
 import { initializeApp } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
 import { getDatabase, ref, onValue, type Unsubscribe } from "firebase/database";
-import { firebaseConfig } from "./firebase-config";
+import { configFor } from "./firebase-config";
 import { BOAT_NAMES } from "./mp";
 import { CORNER_LABELS, GC_MAP, answerText, cornerOf } from "./classgames";
 
@@ -18,7 +18,9 @@ const el = (tag: string, cls = "", text = "") => { const e = document.createElem
 const fmt = (n: number) => Math.round(n).toLocaleString();
 
 type Json = Record<string, any>;   // eslint-disable-line @typescript-eslint/no-explicit-any
-const app = initializeApp(firebaseConfig);
+// the server of the class the teacher's page has open (its code's first digit is the class hour)
+const startCode = (() => { try { return localStorage.getItem("hostCode") ?? ""; } catch { return ""; } })();
+const app = initializeApp(configFor(startCode), "projector");
 const db = getDatabase(app);
 let skew = 0;
 onValue(ref(db, ".info/serverTimeOffset"), (s) => (skew = Number(s.val()) || 0));
@@ -55,6 +57,8 @@ async function start() {
   await signInAnonymously(getAuth(app));
   const check = () => {
     const c = readCode();
+    if (c && c[0] !== (startCode[0] ?? c[0])) { location.reload(); return; }   // a class on another hour's server
+    if (!startCode && c) { location.reload(); return; }
     if (c !== lastCode) { lastCode = c; if (c) watch(c); else { stops.forEach((f) => f()); stops = []; code = ""; } }
     render();
   };

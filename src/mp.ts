@@ -36,14 +36,15 @@ export interface DB {
   onReconnect(cb: () => void): void;
 }
 
-async function firebaseDB(): Promise<DB> {
+async function firebaseDB(code: string): Promise<DB> {
   const [{ initializeApp }, auth, db, cfg] = await Promise.all([
     import("firebase/app"),
     import("firebase/auth"),
     import("firebase/database"),
     import("./firebase-config"),
   ]);
-  const app = initializeApp(cfg.firebaseConfig);
+  const conf = cfg.configFor(code);
+  const app = initializeApp(conf, conf.projectId);
   const cred = await auth.signInAnonymously(auth.getAuth(app));
   const d = db.getDatabase(app);
   let skew = 0;
@@ -153,12 +154,18 @@ function localDB(): DB {
   };
 }
 
-let sharedDB: Promise<DB> | null = null;
-/** One database connection per page, shared by the start-screen lobby and the class session. */
-export function connectDB(test: boolean): Promise<DB> {
-  sharedDB ??= test ? Promise.resolve(localDB()) : firebaseDB();
-  sharedDB.catch(() => (sharedDB = null));
-  return sharedDB;
+const sharedDB = new Map<string, Promise<DB>>();
+/** One database connection per page and class hour (the code's first digit picks the project),
+ *  shared by the start-screen lobby and the class session. */
+export function connectDB(test: boolean, code: string): Promise<DB> {
+  const key = test ? "test" : String(code)[0] ?? "";
+  let p = sharedDB.get(key);
+  if (!p) {
+    p = test ? Promise.resolve(localDB()) : firebaseDB(code);
+    sharedDB.set(key, p);
+    p.catch(() => sharedDB.delete(key));
+  }
+  return p;
 }
 
 const STALE_MS = 2 * 60 * 1000; // ignore anyone who hasn't been heard from in 2 minutes
@@ -268,9 +275,12 @@ export class ClassPlay {
   get myName() { return this.last?.n ?? "Player"; }
   now() { return this.db ? this.db.now() : Date.now(); }
 
-  private connect(): Promise<DB> {
+  private dbKey = "";
+  private connect(code = this.code): Promise<DB> {
+    const key = this.test ? "test" : String(code)[0] ?? "";
+    if (key !== this.dbKey) { this.db?.setOnline(false); this.db = null; this.connecting = null; this.dbKey = key; }
     if (this.db) return Promise.resolve(this.db);
-    this.connecting ??= connectDB(this.test).then((d) => {
+    this.connecting ??= connectDB(this.test, code).then((d) => {
       this.db = d;
       // back from the background: put this player back on the map (the server took them off)
       d.onReconnect(() => { if (this.code && this.lastState) { this.map = -1; this.gameState(this.lastState); } });
@@ -286,7 +296,7 @@ export class ClassPlay {
     if (code.length !== 4) return "nocode";
     let db: DB;
     try {
-      db = await this.connect();
+      db = await this.connect(code);
     } catch (e) {
       console.warn("class: could not connect", e);
       return "error";

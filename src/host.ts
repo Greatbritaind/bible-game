@@ -6,14 +6,20 @@ import "./host.css";
 import { initializeApp } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
 import { getDatabase, ref, get, set, push, remove, update, onValue, serverTimestamp, type Unsubscribe } from "firebase/database";
-import { firebaseConfig, SESSION_MS } from "./firebase-config";
+import { HOURS, configFor, SESSION_MS } from "./firebase-config";
 import { BOAT_NAMES } from "./mp";
 import { CORNER_LABELS, GC_MAP, answerText, cornerOf } from "./classgames";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = (t: string) => ($("status").textContent = t);
 
-const app = initializeApp(firebaseConfig);
+// Each class hour has its own Firebase project (firebase-config.ts). The page works with one at a
+// time: the hour of the session it has open, or else the hour picked on the start screen.
+const OTHER = "9";
+const savedHostCode = (() => { try { return localStorage.getItem("hostCode") ?? ""; } catch { return ""; } })();
+const pickedHour = (() => { try { return localStorage.getItem("hostHour") ?? "1"; } catch { return "1"; } })();
+const hourKey = savedHostCode ? savedHostCode[0] : pickedHour;
+const app = initializeApp(configFor(hourKey), `host-${hourKey}`);
 const db = getDatabase(app);
 let uid = "";
 let code = "";
@@ -126,6 +132,23 @@ function ended(msg: string) {
   status(msg);
 }
 
+// Which class hour: each has its own server (switching reloads the page onto that hour's server)
+{
+  const sel = $<HTMLSelectElement>("hour");
+  sel.replaceChildren(...HOURS.map((h) => new Option(`${h.label} · ${h.subject}`, String(h.hour))), new Option("Other (testing)", OTHER));
+  sel.value = HOURS.some((h) => String(h.hour) === hourKey) ? hourKey : OTHER;
+  sel.onchange = () => {
+    const h = HOURS.find((x) => String(x.hour) === sel.value);
+    try {
+      localStorage.setItem("hostHour", sel.value);
+      // the question sets follow the hour's subject, if that class exists
+      const classes = JSON.parse(localStorage.getItem("gcClasses") ?? "[]");
+      if (h && Array.isArray(classes) && classes.includes(h.subject)) localStorage.setItem("gcClass", h.subject);
+    } catch { /* ignore */ }
+    location.reload();
+  };
+}
+
 // Class end time: defaults to 50 minutes from now, rounded to 5 minutes
 const endInput = $<HTMLInputElement>("end-time");
 {
@@ -153,7 +176,9 @@ $("start").onclick = async () => {
   try {
     await signIn();
     for (let tries = 0; tries < 20; tries++) {
-      const c = String(1000 + Math.floor(Math.random() * 9000));
+      // the first digit is the class hour (it picks the hour's project); "other" uses 8 or 9
+      const first = HOURS.some((h) => String(h.hour) === hourKey) ? hourKey : String(8 + Math.floor(Math.random() * 2));
+      const c = first + String(Math.floor(Math.random() * 1000)).padStart(3, "0");
       const s = await get(ref(db, `sessions/${c}/expires`));
       if (s.exists() && Number(s.val()) > now()) continue; // in use by another class
       if (s.exists()) await remove(ref(db, `sessions/${c}`)).catch(() => {});
