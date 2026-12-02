@@ -1,6 +1,7 @@
 """Side stairs (going left and right) for the Outside tileset, from the Caves tileset's side stair,
 in the outside stairs' silver and in their brown. Placed in the empty row at y=20640 (tile ids
-5544-5547): silver up-right, silver up-left, brown up-right, brown up-left. Re-runnable.
+5544-5547): silver up-right, silver up-left, brown up-right, brown up-left. Then (5548-5551) the
+same four as full tiles: just the stripes, no slanted top, to make the stairs wider. Re-runnable.
 Usage: python3 tools/sprites/outside_side_stairs.py game"""
 import os, sys
 from PIL import Image
@@ -32,8 +33,17 @@ def brown(t):
 path = os.path.join(G, "Outside.png")
 out = Image.open(path).convert("RGBA")
 Y = 20640
-for i, tile in enumerate([up_right, up_left, brown(up_right), brown(up_left)]):
+def full(t):
+    """the stripes with no slant: the tile's bottom row, all the way up"""
+    row = t.crop((0, t.height - 1, t.width, t.height))
+    f = Image.new("RGBA", t.size)
+    for y in range(t.height):
+        f.paste(row, (0, y))
+    return f
+
+tiles = [up_right, up_left, brown(up_right), brown(up_left)]
+for i, tile in enumerate(tiles + [full(t) for t in tiles]):
     out.paste(Image.new("RGBA", (32, 32), (0, 0, 0, 0)), (i * 32, Y))
     out.paste(tile, (i * 32, Y))
 out.save(path)
-print("ids", [384 + (Y // 32) * 8 + i for i in range(4)])
+print("ids", [384 + (Y // 32) * 8 + i for i in range(8)])
