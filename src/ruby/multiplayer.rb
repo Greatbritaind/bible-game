@@ -868,8 +868,15 @@ module RTJMP
   GC_MAP = 124
   GC_SPOT = [10, 7]
 
+  # the teacher let everyone go, but they're still in the Game Corner: the door is open and takes
+  # them back to where they were (gc_return)
+  def self.gc_released = $PokemonGlobal.instance_variable_get(:@rtj_gc_released) == true
+  def self.gc_released=(v)
+    $PokemonGlobal.instance_variable_set(:@rtj_gc_released, v ? true : nil)
+  end
   def self.gc_return = $PokemonGlobal.instance_variable_get(:@rtj_gc_return)
   def self.gc_return=(v)
+    $PokemonGlobal.instance_variable_set(:@rtj_gc_released, nil)
     $PokemonGlobal.instance_variable_set(:@rtj_gc_return, v)
   end
 
@@ -896,7 +903,10 @@ module RTJMP
 
   def self.run_gc_go(m)
     mark_done(m["ev"])
-    return if $game_map.map_id == GC_MAP
+    if $game_map.map_id == GC_MAP
+      self.gc_released = false if gc_return   # still here after being let go: the door locks again
+      return
+    end
     self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction]
     pbMessage(_INTL("\\se[GUI sel decision]Your teacher is sending everyone to the Game Corner!"))
     teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
@@ -914,7 +924,10 @@ module RTJMP
   INTRO_START = -> { [$data_system.start_map_id, $data_system.start_x, $data_system.start_y, 2] }
 
   def self.run_hold
-    return if gc_return   # already waiting here (or sent here by the teacher)
+    if gc_return   # already waiting here (or sent here by the teacher): the door locks again
+      self.gc_released = false
+      return
+    end
     if $game_map.map_id == GC_MAP
       self.gc_return = GC_OUTSIDE
       return
@@ -930,9 +943,12 @@ module RTJMP
     pbMessage(_INTL("or sit at a parchment\nto earn coins!"))
   end
 
+  # Released: everyone stays put. Walking out the door takes them back to where they were.
   def self.run_free
     return unless gc_return && $game_map.map_id == GC_MAP
-    go_back_from_corner(_INTL("\\se[GUI sel decision]Your teacher let everyone go.\nHave fun exploring!"))
+    self.gc_released = true
+    pbMessage(_INTL("\\se[GUI sel decision]Your teacher let everyone go!\nYou can leave whenever you're ready."))
+    pbMessage(_INTL("Walk out the door to go\nback to where you were."))
   end
 
   def self.queue_note = @queue << { "k" => "new_note" }
@@ -1014,11 +1030,17 @@ module RTJMP
   end
 
   # the exit door: locked while the teacher has the class in the Game Corner
-  def self.gc_locked? = @active && !gc_return.nil?
+  # (true runs gc_locked_note in place of the door's own exit to Cana)
+  def self.gc_locked? = !gc_return.nil?
   def self.gc_locked_note
-    pbMessage(_INTL("The door won't open yet.\nYour teacher will send everyone back."))
-    $game_player.turn_up
-    $game_player.move_up rescue nil
+    if @active && !gc_released
+      pbMessage(_INTL("The door won't open yet.\nYour teacher will send everyone back."))
+      $game_player.turn_up
+      $game_player.move_up rescue nil
+      return
+    end
+    pbSEPlay("Door exit") rescue nil
+    go_back_from_corner
   end
 
   def self.gc_seller
