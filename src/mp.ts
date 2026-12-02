@@ -28,6 +28,12 @@ export interface DB {
   now(): number;
   stamp(): unknown; // server time when written
   newKey(path: string): string;
+  /** Keep the connection open (in a class) or let it go (no class). A tab in the background for a
+   *  minute also lets it go: the free plan only allows 100 connections at once, and tabs stay open
+   *  in a student's next class. */
+  setOnline(on: boolean): void;
+  /** Called when the connection comes back after being dropped. */
+  onReconnect(cb: () => void): void;
 }
 
 async function firebaseDB(): Promise<DB> {
@@ -43,6 +49,28 @@ async function firebaseDB(): Promise<DB> {
   let skew = 0;
   db.onValue(db.ref(d, ".info/serverTimeOffset"), (s) => (skew = Number(s.val()) || 0));
   const r = (p: string) => db.ref(d, p);
+  // online only while wanted (in a class) and the tab isn't sitting in the background
+  let wanted = true, away = false, online = true, awayTimer = 0;
+  const apply = () => {
+    const want = wanted && !away;
+    if (want === online) return;
+    online = want;
+    if (want) db.goOnline(d); else db.goOffline(d);
+  };
+  document.addEventListener("visibilitychange", () => {
+    clearTimeout(awayTimer);
+    if (document.hidden) awayTimer = window.setTimeout(() => { away = true; apply(); }, 60000);
+    else { away = false; apply(); }
+  });
+  // "remove when I disconnect" is used up by each disconnect: set it again on every reconnect
+  const onDrop = new Set<string>();
+  const reconnects: (() => void)[] = [];
+  let dropped = false;
+  db.onValue(db.ref(d, ".info/connected"), (s) => {
+    if (s.val() !== true) { dropped = true; return; }
+    for (const p of onDrop) void db.onDisconnect(r(p)).remove();
+    if (dropped) { dropped = false; reconnects.forEach((cb) => cb()); }
+  });
   return {
     uid: cred.user.uid,
     // (db.get gives up with "Client is offline" when the connection is slow to come up; a one-time
@@ -58,11 +86,13 @@ async function firebaseDB(): Promise<DB> {
       return res.committed;
     },
     onValue: (p, cb) => db.onValue(r(p), (s) => cb(s.val())),
-    removeOnDisconnect: (p) => void db.onDisconnect(r(p)).remove(),
-    keepOnDisconnect: (p) => void db.onDisconnect(r(p)).cancel(),
+    removeOnDisconnect: (p) => { onDrop.add(p); void db.onDisconnect(r(p)).remove(); },
+    keepOnDisconnect: (p) => { onDrop.delete(p); void db.onDisconnect(r(p)).cancel(); },
     now: () => Date.now() + skew,
     stamp: () => db.serverTimestamp(),
     newKey: (p) => db.push(r(p)).key!,
+    setOnline: (on) => { wanted = on; apply(); },
+    onReconnect: (cb) => { reconnects.push(cb); },
   };
 }
 
@@ -118,6 +148,8 @@ function localDB(): DB {
     now: () => Date.now(),
     stamp: () => Date.now(),
     newKey: () => "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    setOnline: () => {},
+    onReconnect: () => {},
   };
 }
 
@@ -240,6 +272,8 @@ export class ClassPlay {
     if (this.db) return Promise.resolve(this.db);
     this.connecting ??= connectDB(this.test).then((d) => {
       this.db = d;
+      // back from the background: put this player back on the map (the server took them off)
+      d.onReconnect(() => { if (this.code && this.lastState) { this.map = -1; this.gameState(this.lastState); } });
       this.watchInbox();
       return d;
     });
@@ -258,6 +292,7 @@ export class ClassPlay {
       return "error";
     }
     if (this.test && code === "0000") return "nocode";
+    db.setOnline(true);
     try {
       const exp = Number(this.test ? db.now() + 3600000 : await db.get(`sessions/${code}/expires`));
       if (!(exp > db.now())) return "nocode";
@@ -312,6 +347,8 @@ export class ClassPlay {
     this.write([]);
     try { localStorage.removeItem("classCode"); } catch { /* private window */ }
     this.onChange();
+    // out of the class: let the connection go (after the removals above reach the server)
+    if (db) window.setTimeout(() => { if (!this.code) db.setOnline(false); }, 3000);
   }
 
   /** The code from last time, if the player joined a class in the last 3 hours (reloads rejoin). */
@@ -325,8 +362,10 @@ export class ClassPlay {
 
   // ---------------------------------------------------------------- where everyone is
   /** From the game thread: "map|x|y|dir|graphic|name|place" */
+  private lastState = "";
   gameState(state: string) {
     const db = this.db;
+    this.lastState = state;
     if (!this.code || !db) return;
     const [m, x, y, d, s, n, place] = state.split("|");
     const map = Number(m);
