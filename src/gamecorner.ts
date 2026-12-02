@@ -7,7 +7,7 @@
 // into the game (public/gc_solo.json). No leaderboard; coins earned in the round turn into game coins.
 //
 // Keyboard: arrows move between answers, Enter / Space / Z picks, 1–4 pick directly.
-import type { ClassPlay, GCQuestion, GCRound } from "./mp";
+import { BOAT_NAMES, teamOf, type ClassPlay, type GCQuestion, type GCRound } from "./mp";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -23,6 +23,7 @@ interface State {
   coins: number;      // points: the score for this round (upgrades spend them)
   bank: number;       // game coins earned this round (kept, whatever happens)
   paid: number;       // of those, already handed to the game
+  storms?: number;    // boats: storms sent at the other boat
   lv: Record<Upgrade["key"], number>;
   streak: number;
   r: number;
@@ -54,7 +55,7 @@ function answerParts(text: string): { pic: string | null; label: string } {
   const name = m[1].toLowerCase();
   return { pic: name, label: m[2]?.trim() || pics[name] || name };
 }
-const label = (text: string) => answerParts(text).label;
+export const label = (text: string) => answerParts(text).label;
 
 // ---------------------------------------------------------------- spaced repetition
 // Each question has a box (Leitner): 0 = never seen, 1 = missed, up to 5 = known well. A right
@@ -133,16 +134,30 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     if (!saveTimer) {
       saveTimer = window.setTimeout(() => {
         saveTimer = 0;
-        if (st) void play.gcScore(roundId, { n: name().slice(0, 20), pts: Math.round(st.coins), r: st.r, w: st.w, qs: st.qs });
+        const r0 = round();
+        if (st) void play.gcScore(roundId, {
+          n: name().slice(0, 20), pts: Math.round(st.coins), r: st.r, w: st.w, qs: st.qs,
+          ...(r0?.mode === "boats" ? { team: teamOf(r0, play.uid), storms: st.storms ?? 0 } : {}),
+        });
       }, 500);
     }
   };
   const val = (u: Upgrade) => u.values[st!.lv[u.key]];
+  const mode = () => round()?.mode ?? "classic";
+  const myTeam = () => { const r0 = round(); return r0 ? teamOf(r0, play.uid) : 0; };
+  /** boats: my boat is in a storm right now (answers count half) */
+  const stormed = () => {
+    const b = play.gcBoard;
+    return mode() === "boats" && !!b?.storm && b.id === roundId && b.storm.team === myTeam() && play.now() < b.storm.until;
+  };
   const earn = () => {
+    if (mode() === "feed") return round()!.per;   // feeding: everyone's answers count the same
     const per = val(UPGRADES[0]);
     const bonus = val(UPGRADES[1]) * Math.min(st!.streak, 10);
-    return Math.round((per + bonus) * val(UPGRADES[2]));
+    const pts = Math.round((per + bonus) * val(UPGRADES[2]));
+    return stormed() ? Math.round(pts / 2) : pts;
   };
+  const STORM_COST = 300;
 
   // ---------------------------------------------------------------- the top bar
   const bar = () => {
@@ -159,7 +174,18 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     } else timeEl.textContent = "–:––";
     if (soloMode) { rankEl.textContent = "–"; return; }
     const b = play.gcBoard;
-    const r = b && b.id === roundId ? b.ranks[play.uid] : 0;
+    const here = b && b.id === roundId;
+    if (mode() === "feed") {
+      rankEl.textContent = `🍞 ${fmt(here ? b!.total : 0)} / ${fmt(round()!.goal)} fed`;
+      return;
+    }
+    if (mode() === "boats") {
+      const t = here ? b!.teamTotals : [0, 0];
+      const me = myTeam();
+      rankEl.textContent = `⛵ ${fmt(t[me])} vs ${fmt(t[1 - me])}${stormed() ? " ⛈️" : ""}`;
+      return;
+    }
+    const r = here ? b!.ranks[play.uid] : 0;
     rankEl.textContent = r ? `#${r} of ${b!.count}` : "–";
   };
 
@@ -224,12 +250,15 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
       grid.append(b);
     });
     const foot = el("div", "gc-foot");
-    foot.append(
-      button("gc-shop-btn", "🛒 Shop", showShop),
-      el("span", "gc-worth", `Right answer = ${COINS_PER_RIGHT} 🪙 + ${fmt(earn())} ⭐`),
-      button("gc-leave small", soloMode ? "Stop" : "Stand up", () => close(false)),
-    );
-    body.replaceChildren(head, grid, foot);
+    const m = mode();
+    if (m !== "feed") foot.append(button("gc-shop-btn", "🛒 Shop", showShop));
+    foot.append(el("span", "gc-worth", m === "feed"
+      ? `Right answer = ${COINS_PER_RIGHT} 🪙 + feeds ${fmt(earn())} people`
+      : `Right answer = ${COINS_PER_RIGHT} 🪙 + ${fmt(earn())} ⭐${stormed() ? " (storm!)" : ""}`));
+    // class games open by themselves for everyone and stay up until the round ends
+    if (soloMode || m === "classic") foot.append(button("gc-leave small", soloMode ? "Stop" : "Stand up", () => close(false)));
+    const banner = m === "boats" ? el("p", "gc-team", `⛵ You're on ${BOAT_NAMES[myTeam()]}${stormed() ? " · ⛈️ Storm! Your answers count half" : ""}`) : null;
+    body.replaceChildren(...(banner ? [banner] : []), head, grid, foot);
     voice.say(spoken());
     setTimeout(() => grid.querySelector<HTMLButtonElement>("button")?.focus(), 30);
   }
@@ -280,6 +309,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     msg.append(el("p", "gc-fb-big", right ? `✔ Right! +${COINS_PER_RIGHT + streakBonus} 🪙` : "✗ Not quite."));
     if (!right) msg.append(el("p", "gc-fb-small", `The answer was: ${label(q.c[q.a])}. It will come back soon!`));
     else if (justLearned) msg.append(el("p", "gc-fb-small", "📘 You've learned this one!"));
+    else if (mode() === "feed") msg.append(el("p", "gc-fb-small", `🍞🐟 You fed ${fmt(gained)} more people!`));
     else if (streakBonus) msg.append(el("p", "gc-fb-small", `🔥 ${st.streak} in a row! Streak bonus: +${streakBonus} 🪙`));
     else msg.append(el("p", "gc-fb-small", `+${fmt(gained)} ⭐ points${st.streak >= 2 ? ` · 🔥 ${st.streak} in a row` : ""}`));
     const go = button("gc-next", "Next question ▶", () => { if (!roundOver()) nextQuestion(); });
@@ -315,9 +345,31 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
       row.append(info, buy);
       list.append(row);
     }
+    if (mode() === "boats") {
+      // one gentle prank: slow the other boat for 10 seconds
+      const b = play.gcBoard;
+      const busy = !!b?.storm && b.id === roundId && play.now() < b.storm.until;
+      const row = el("div", "gc-up");
+      const info = el("div", "gc-up-info");
+      info.append(el("p", "gc-up-name", "⛈️ Storm the other boat"), el("p", "gc-up-now", "Their answers count half for 10 seconds."));
+      const go = button("gc-buy", busy ? "A storm is going" : `Send · ${STORM_COST} ⭐`, () => {
+        if (busy || st!.coins < STORM_COST) return;
+        st!.coins -= STORM_COST;
+        st!.storms = (st!.storms ?? 0) + 1;
+        keep();
+        bar();
+        voice.say("Storm sent!");
+        showShop();
+      });
+      go.disabled = busy || st!.coins < STORM_COST;
+      row.append(info, go);
+      list.append(row);
+    }
     body.replaceChildren(
       el("p", "gc-big", "🛒 Shop"),
-      el("p", "gc-note", "Upgrades get you more points (your score this round). They cost points, never your 🪙 coins."),
+      el("p", "gc-note", mode() === "boats"
+        ? "Upgrades get you more points for your boat. They cost points, never your 🪙 coins."
+        : "Upgrades get you more points (your score this round). They cost points, never your 🪙 coins."),
       list,
       button("gc-next", "◀ Back to questions", () => (cur && view === "shop" ? showQuestion() : nextQuestion())),
     );
@@ -350,7 +402,38 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
       return;
     }
     const b = play.gcBoard;
-    const r = b && b.id === roundId ? b.ranks[play.uid] : 0;
+    const here = !!b && b.id === roundId;
+    if (mode() === "feed") {
+      const total = here ? b!.total : 0;
+      const goal = round()!.goal;
+      const won = total >= goal;
+      body.replaceChildren(
+        el("p", "gc-big", won ? "🎉 The crowd is fed!" : "⏰ Time's up!"),
+        el("p", "gc-result", `The class fed ${fmt(total)} of ${fmt(goal)} people.${won ? " Everyone ate and was full!" : " So close!"}`),
+        el("p", "gc-result", `You fed ${fmt(st?.coins ?? 0)} people and earned ${st?.bank ?? 0} coins! 🪙`),
+        el("p", "gc-result", learnedLine()),
+        button("gc-next", "Back to the game ▶", () => close(true)),
+      );
+      voice.say(won ? "The crowd is fed! Great job, everyone." : `Time's up! The class fed ${total} people.`);
+      focusFirst();
+      return;
+    }
+    if (mode() === "boats") {
+      const t = here ? b!.teamTotals : [0, 0];
+      const me = myTeam();
+      const winner = t[0] === t[1] ? -1 : t[0] > t[1] ? 0 : 1;
+      body.replaceChildren(
+        el("p", "gc-big", winner < 0 ? "⛵ It's a tie!" : winner === me ? "🏆 Your boat wins!" : "⛵ Good try!"),
+        el("p", "gc-result", `${BOAT_NAMES[0]}: ${fmt(t[0])} · ${BOAT_NAMES[1]}: ${fmt(t[1])}`),
+        el("p", "gc-result", `You caught ${fmt(st?.coins ?? 0)} ⭐ for your boat and earned ${st?.bank ?? 0} coins! 🪙`),
+        el("p", "gc-result", learnedLine()),
+        button("gc-next", "Back to the game ▶", () => close(true)),
+      );
+      voice.say(winner < 0 ? "It's a tie!" : winner === me ? "Your boat wins!" : `${BOAT_NAMES[winner]} wins!`);
+      focusFirst();
+      return;
+    }
+    const r = here ? b!.ranks[play.uid] : 0;
     const top = el("ol", "gc-top");
     for (const t of (b && b.id === roundId ? b.top : []).slice(0, 5)) {
       const li = el("li");
@@ -405,7 +488,14 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     }
     sync();
     if (open && !soloMode && view === "over") showOver();   // final ranks arrive after the round ends
+    // Feed the 5,000 and Boats open by themselves for everyone in class (wherever they are)
+    const r0 = play.gcRound;
+    if (!open && play.joined && r0 && r0.state === "live" && r0.mode !== "classic" && r0.id !== autoOpened && play.now() < r0.ends) {
+      autoOpened = r0.id;
+      show();
+    }
   };
+  let autoOpened = "";
 
   // ---------------------------------------------------------------- opening and closing
   function show() {
@@ -451,7 +541,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
   }
   function startSolo(set: SoloSet) {
     const t = Date.now();
-    solo = { id: "solo" + t, state: "live", title: set.title, qs: set.qs, start: t, ends: t + SOLO_MS };
+    solo = { id: "solo" + t, state: "live", title: set.title, qs: set.qs, start: t, ends: t + SOLO_MS, mode: "classic", per: 0, goal: 0, teams: {} };
     roundId = solo.id;
     st = fresh(set.qs.length);
     cur = null;

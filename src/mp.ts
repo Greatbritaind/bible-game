@@ -131,9 +131,51 @@ export interface Announcement { text: string; save: boolean }
 // Game Corner quiz rounds. The teacher writes the round to events/gc and the leaderboard to
 // events/gcb (fixed keys, updated in place); each student writes their score to answers/gc_<round>/<uid>.
 export interface GCQuestion { q: string; c: string[]; a: number }
-export interface GCRound { id: string; state: "live" | "done"; title: string; qs: GCQuestion[]; start: number; ends: number }
-export interface GCBoard { id: string; top: { n: string; pts: number }[]; ranks: Record<string, number>; count: number }
-export interface GCScore { n: string; pts: number; r: number; w: number; qs: Record<string, [number, number]> }
+/** classic: everyone for themselves; feed: the whole class feeds 5,000 together; boats: two teams */
+export type GCMode = "classic" | "feed" | "boats";
+export interface GCRound {
+  id: string; state: "live" | "done"; title: string; qs: GCQuestion[]; start: number; ends: number;
+  mode: GCMode;
+  /** feed: people fed per right answer (the teacher's page sets it from the class size) */
+  per: number;
+  goal: number;
+  /** boats: uid -> team 0 or 1 (late arrivals: see teamOf) */
+  teams: Record<string, number>;
+}
+export interface GCBoard {
+  id: string; top: { n: string; pts: number }[]; ranks: Record<string, number>; count: number;
+  /** feed: people fed so far */
+  total: number;
+  /** boats: each boat's catch */
+  teamTotals: [number, number];
+  /** boats: a storm slowing one boat until a time */
+  storm: { team: number; until: number } | null;
+}
+export interface GCScore { n: string; pts: number; r: number; w: number; qs: Record<string, [number, number]>; team?: number; storms?: number }
+export const BOAT_NAMES = ["Peter & Andrew's boat", "James & John's boat"];
+/** a student's boat: what the teacher's page assigned, or (joined later) by their id */
+export function teamOf(r: GCRound, uid: string): number {
+  if (r.teams[uid] === 0 || r.teams[uid] === 1) return r.teams[uid];
+  let h = 0;
+  for (const ch of uid) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return Math.abs(h) % 2;
+}
+
+/** Four Corners: the teacher's question; students walk to a corner of the Game Corner. */
+export interface Corners {
+  id: string;
+  state: "lobby" | "ask" | "result" | "done";
+  qn: number;
+  q: string;
+  c: string[];
+  a: number;
+  ends: number;
+  /** still in (null: everyone) */
+  alive: Record<string, boolean> | null;
+  right: string[];
+  winners: string[];
+  winnerNames: string[];
+}
 
 export class ClassPlay {
   private ctl: Int32Array;
@@ -368,13 +410,14 @@ export class ClassPlay {
     const db = this.db;
     if (!db) return;
     this.gameCorner(all.gc ?? null, all.gcb ?? null);
+    this.cornersState(all.corners ?? null);
     const paused = !!all.pause?.on;
     if (paused !== this.paused) { this.paused = paused; this.onPause(paused); }
     // until the teacher releases the class, everyone waits in the Game Corner (ruby: hold / free)
     const free = !!all.free;
     if (free !== this.free) { this.free = free; this.send({ k: free ? "free" : "hold" }); }
     for (const [id, ev] of Object.entries(all)) {
-      if (id === "gc" || id === "gcb" || id === "free" || id === "pause") continue; // class state, handled above
+      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "corners") continue; // class state, handled above
       if (this.pushedEvents.has(id) || !ev) continue;
       this.pushedEvents.add(id);
       const rem = Number(ev.t) + Number(ev.dur ?? 0) - db.now();
@@ -394,17 +437,61 @@ export class ClassPlay {
         .filter((q) => q.q && q.c.length >= 2 && q.a >= 0 && q.a < q.c.length),
       start: Number(gc.start) || 0,
       ends: Number(gc.ends) || 0,
+      mode: gc.mode === "feed" || gc.mode === "boats" ? gc.mode : "classic",
+      per: Number(gc.per) || 10,
+      goal: Number(gc.goal) || 5000,
+      teams: (gc.teams && typeof gc.teams === "object" ? gc.teams : {}) as Record<string, number>,
     } : null;
     const board: GCBoard | null = gcb ? {
       id: String(gcb.id ?? ""),
       top: Array.isArray(gcb.top) ? (gcb.top as Json[]).map((t) => ({ n: String(t.n ?? ""), pts: Number(t.pts) | 0 })) : [],
       ranks: (gcb.ranks && typeof gcb.ranks === "object" ? gcb.ranks : {}) as Record<string, number>,
       count: Number(gcb.count) | 0,
+      total: Number(gcb.total) || 0,
+      teamTotals: Array.isArray(gcb.teamTotals) ? [Number(gcb.teamTotals[0]) || 0, Number(gcb.teamTotals[1]) || 0] : [0, 0],
+      storm: gcb.storm && typeof gcb.storm === "object" ? { team: Number((gcb.storm as Json).team) | 0, until: Number((gcb.storm as Json).until) || 0 } : null,
     } : null;
     const changed = JSON.stringify([round, board]) !== JSON.stringify([this.gcRound, this.gcBoard]);
     this.gcRound = round && round.qs.length ? round : null;
     this.gcBoard = board;
     if (changed) this.onGC();
+  }
+
+  // ---------------------------------------------------------------- Four Corners
+  corners: Corners | null = null;
+  onCorners: () => void = () => {};
+  private cornersShown = "";
+  private cornersState(v: Json | null) {
+    const c: Corners | null = v && v.id ? {
+      id: String(v.id),
+      state: (["lobby", "ask", "result", "done"].includes(String(v.state)) ? v.state : "lobby") as Corners["state"],
+      qn: Number(v.qn) | 0,
+      q: String(v.q ?? "").slice(0, 200),
+      c: Array.isArray(v.c) ? (v.c as unknown[]).map(String).slice(0, 4) : [],
+      a: Number(v.a) | 0,
+      ends: Number(v.ends) || 0,
+      alive: v.alive && typeof v.alive === "object" ? v.alive as Record<string, boolean> : null,
+      right: Array.isArray(v.right) ? (v.right as unknown[]).map(String) : [],
+      winners: Array.isArray(v.winners) ? (v.winners as unknown[]).map(String) : [],
+      winnerNames: Array.isArray(v.winnerNames) ? (v.winnerNames as unknown[]).map((x) => String(x).slice(0, 20)) : [],
+    } : null;
+    const key = JSON.stringify(c);
+    if (key === this.cornersShown) return;
+    this.cornersShown = key;
+    this.corners = c;
+    // the game draws the colored corners on the Game Corner floor while a question is up
+    this.send({ k: "zones", on: !!c && c.state === "ask", n: c ? c.c.length : 0 });
+    this.onCorners();
+  }
+  /** I'm still in this Four Corners game. */
+  cornersAlive(): boolean {
+    const c = this.corners;
+    return !!c && (!c.alive || !!c.alive[this.uid]);
+  }
+
+  /** Coins earned outside a parchment (class games): straight into the game's coins. */
+  payCoins(n: number) {
+    if (n > 0) this.send({ k: "coins", n: Math.min(1000, Math.round(n)) });
   }
 
   /** Saves this student's score for the current round (the teacher's page reads all of them). */

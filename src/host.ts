@@ -7,6 +7,8 @@ import { initializeApp } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
 import { getDatabase, ref, get, set, push, remove, update, onValue, serverTimestamp, type Unsubscribe } from "firebase/database";
 import { firebaseConfig, SESSION_MS } from "./firebase-config";
+import { BOAT_NAMES } from "./mp";
+import { CORNER_LABELS, GC_MAP, answerText, cornerOf } from "./classgames";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = (t: string) => ($("status").textContent = t);
@@ -41,6 +43,7 @@ function show(c: string, expires: number) {
   stops = [
     onValue(ref(db, `sessions/${c}/who`), (s) => {
       const who = (s.val() ?? {}) as Record<string, { n?: string; p?: string; b?: number; dx?: number; lv?: number }>;
+      whoNow = who;
       const list = Object.values(who).sort((a, b) => String(a.n).localeCompare(String(b.n)));
       $("count").textContent = String(list.length);
       const ul = $("roster");
@@ -81,6 +84,14 @@ function show(c: string, expires: number) {
 }
 
 let paused = false;
+/** who's in the class right now (uid -> name, place, ...) */
+let whoNow: Record<string, { n?: string }> = {};
+$("proj-open").onclick = () => openProjector();
+/** The projector window: its own page, so it can be dragged to the TV (projector.html). */
+function openProjector() {
+  const w = window.open("projector.html", "rtj-projector", "popup,width=1280,height=760");
+  if (!w) status("Your browser blocked the window. Allow pop-ups for this page, then try again.");
+}
 // Let everyone go: the class leaves the Game Corner for where they left off (late arrivals skip it)
 $("go").onclick = async () => {
   if (!code) return;
@@ -285,7 +296,9 @@ $<HTMLFormElement>("q-form").onsubmit = async (e) => {
 // leaderboard to events/gcb; students write their coins to answers/gc_<round>/<uid>.
 interface GCQ { q: string; c: string[]; a: number }
 interface GCSet { id: string; title: string; qs: GCQ[] }
-interface GCRec { n?: string; pts?: number; r?: number; w?: number; qs?: Record<string, [number, number]> }
+interface GCRec { n?: string; pts?: number; r?: number; w?: number; qs?: Record<string, [number, number]>; team?: number; storms?: number }
+type GCMode = "classic" | "feed" | "boats";
+const MODE_NAMES: Record<GCMode, string> = { classic: "🎰 Classic", feed: "🍞 Feed the 5,000", boats: "⛵ Boats on the Lake" };
 
 const loadSets = (): GCSet[] => {
   try {
@@ -433,7 +446,10 @@ $<HTMLInputElement>("gc-restore").onchange = async (e) => {
 renderSets();
 
 // ---- rounds
-let round: { id: string; title: string; qs: GCQ[]; ends: number; state: "live" | "done" } | null = null;
+let round: { id: string; title: string; qs: GCQ[]; ends: number; state: "live" | "done"; mode: GCMode; goal: number; teams: Record<string, number> } | null = null;
+/** boats: storms already counted per student, and the storm going now */
+let stormsSeen: Record<string, number> = {};
+let storm: { team: number; until: number } | null = null;
 let stopRound: Unsubscribe | null = null;
 let recs: Record<string, GCRec> = {};
 let boardTimer = 0;
@@ -441,13 +457,14 @@ let lastBoard = "";
 let clock = 0;
 
 function gcSession(c: string) {
+  fcSession(c);
   $("gc-play").hidden = !c;
   $("gc-play-off").hidden = !!c;
   if (!c) { stopRound?.(); stopRound = null; round = null; clearInterval(clock); $("gc-live").hidden = true; return; }
   // reopening the page during a round picks it back up
   void get(ref(db, `sessions/${c}/events/gc`)).then((s) => {
     const v = s.val();
-    if (v && v.id && Array.isArray(v.qs)) follow({ id: String(v.id), title: String(v.title ?? ""), qs: v.qs, ends: Number(v.ends), state: v.state === "done" ? "done" : "live" });
+    if (v && v.id && Array.isArray(v.qs)) follow({ id: String(v.id), title: String(v.title ?? ""), qs: v.qs, ends: Number(v.ends), state: v.state === "done" ? "done" : "live", mode: (v.mode ?? "classic") as GCMode, goal: Number(v.goal) || 5000, teams: v.teams ?? {} });
   }).catch(() => {});
 }
 
@@ -455,6 +472,8 @@ function follow(r: NonNullable<typeof round>) {
   round = r;
   recs = {};
   lastBoard = "";
+  stormsSeen = {};
+  storm = null;
   stopRound?.();
   stopRound = onValue(ref(db, `sessions/${code}/answers/gc_${r.id}`), (s) => {
     recs = (s.val() ?? {}) as Record<string, GCRec>;
@@ -462,7 +481,7 @@ function follow(r: NonNullable<typeof round>) {
     queueBoard();
   });
   $("gc-live").hidden = false;
-  $("gc-live-title").textContent = `Leaderboard · ${r.title}`;
+  $("gc-live-title").textContent = `${MODE_NAMES[r.mode]} · ${r.title}`;
   clearInterval(clock);
   clock = window.setInterval(tickRound, 500);
   tickRound();
@@ -475,6 +494,15 @@ function buttons() {
   $("gc-stop").hidden = !live;
 }
 
+function teamFor(uid: string, rec?: GCRec): number {
+  if (rec && (rec.team === 0 || rec.team === 1)) return rec.team;
+  const t = round?.teams[uid];
+  if (t === 0 || t === 1) return t;
+  let h = 0;
+  for (const ch of uid) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return Math.abs(h) % 2;
+}
+
 function ranked() {
   return Object.entries(recs)
     .map(([uid, r]) => ({ uid, n: String(r.n || "Player"), pts: Number(r.pts) || 0, r: Number(r.r) || 0, w: Number(r.w) || 0 }))
@@ -483,6 +511,13 @@ function ranked() {
 
 function renderBoard() {
   const list = ranked();
+  const sum = $("gc-summary");
+  if (round?.mode === "feed") sum.textContent = `🍞🐟 The class fed ${list.reduce((a, p) => a + p.pts, 0).toLocaleString()} of ${round.goal.toLocaleString()} people`;
+  else if (round?.mode === "boats") {
+    const t = [0, 0];
+    for (const [uid, rec] of Object.entries(recs)) t[teamFor(uid, rec)] += Number(rec.pts) || 0;
+    sum.textContent = `⛵ ${BOAT_NAMES[0]}: ${t[0].toLocaleString()} · ${BOAT_NAMES[1]}: ${t[1].toLocaleString()}`;
+  } else sum.textContent = "";
   $("gc-board").replaceChildren(...(list.length ? list.map((p) => {
     const li = document.createElement("li");
     const n = document.createElement("strong"); n.textContent = p.n;
@@ -519,7 +554,22 @@ async function writeBoard() {
   const list = ranked();
   const ranks: Record<string, number> = {};
   list.forEach((p, i) => (ranks[p.uid] = i + 1));
-  const board = { k: "gcb", id: round.id, top: list.slice(0, 5).map((p) => ({ n: p.n, pts: p.pts })), ranks, count: list.length };
+  // Feed: everyone's people fed; Boats: each boat's catch (and storms one boat sends at the other)
+  const total = list.reduce((a, p) => a + p.pts, 0);
+  const teamTotals = [0, 0];
+  for (const [uid, rec] of Object.entries(recs)) {
+    const t = teamFor(uid, rec);
+    teamTotals[t] += Number(rec.pts) || 0;
+    const sent = Number(rec.storms) || 0;
+    if (round.mode === "boats" && sent > (stormsSeen[uid] ?? 0)) {
+      stormsSeen[uid] = sent;
+      if (!storm || now() > storm.until) storm = { team: 1 - t, until: now() + 10000 };
+    }
+  }
+  const board = {
+    k: "gcb", id: round.id, top: list.slice(0, 5).map((p) => ({ n: p.n, pts: p.pts })), ranks, count: list.length,
+    total, teamTotals, storm: storm && now() < storm.until ? storm : null,
+  };
   const j = JSON.stringify(board);
   if (j === lastBoard) return;
   lastBoard = j;
@@ -541,11 +591,21 @@ $("gc-start").onclick = async () => {
   if (!st || !st.qs.length) return flash("gc-msg", "Pick a question set first (or make one with ➕ New set).");
   const min = Number(val("gc-min"));
   const id = Date.now().toString(36);
-  const r = { id, title: st.title, qs: st.qs, ends: now() + min * 60000, state: "live" as const };
+  const mode = ((document.querySelector<HTMLInputElement>('input[name="gc-mode"]:checked'))?.value ?? "classic") as GCMode;
+  const kids = Object.keys(whoNow);
+  // Feed the 5,000: a hard-but-possible goal for this class: about 3 right answers a minute each
+  const goal = 5000;
+  const per = Math.max(5, Math.ceil(goal / Math.max(1, kids.length * min * 3) / 5) * 5);
+  // Boats: alternate students between the two boats (late arrivals get a boat by their id)
+  const teams: Record<string, number> = {};
+  kids.sort((a, b) => String(whoNow[a].n).localeCompare(String(whoNow[b].n))).forEach((uid, i) => (teams[uid] = i % 2));
+  const r = { id, title: st.title, qs: st.qs, ends: now() + min * 60000, state: "live" as const, mode, goal, teams };
   try {
-    await set(ref(db, `sessions/${code}/events/gc`), { k: "gc", t: serverTimestamp(), dur: min * 60000 + 600000, ...r, start: now() });
+    await set(ref(db, `sessions/${code}/events/gc`), { k: "gc", t: serverTimestamp(), dur: min * 60000 + 600000, ...r, per, start: now() });
     follow(r);
-    flash("gc-msg", `The round is on for ${min} minutes ✔ Students: talk to the Game Corner host.`);
+    flash("gc-msg", mode === "classic"
+      ? `The round is on for ${min} minutes ✔ Students: sit at a parchment in the Game Corner.`
+      : `${MODE_NAMES[mode]} is on for ${min} minutes ✔ It opened for everyone in the class.`);
   } catch (e) {
     console.error(e);
     flash("gc-msg", "Couldn't start the round. Check the internet and try again.");
@@ -583,11 +643,153 @@ function renderProjector() {
     return li;
   }));
 }
-$("gc-proj").onclick = () => {
-  $("gc-projector").hidden = false;
-  renderProjector();
-  void document.documentElement.requestFullscreen?.().catch(() => {});
-};
+$("gc-proj").onclick = () => openProjector();
 const closeProj = () => { $("gc-projector").hidden = true; if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
 $("gc-projector").onclick = closeProj;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("gc-projector").hidden) closeProj(); });
+
+// ---------------------------------------------------------------- Four Corners
+// The teacher's page runs it: it writes events/corners (the question and who's still in), and when
+// time runs out reads where everyone stands in the Game Corner (maps/124) to see who picked right.
+interface FC {
+  id: string; qs: GCQ[]; order: number[]; qn: number;
+  alive: Record<string, boolean> | null;
+  state: "lobby" | "ask" | "result" | "done";
+  cur: GCQ | null; ends: number;
+}
+let fc: FC | null = null;
+let fcTimer = 0;
+let fcStop: Unsubscribe | null = null;
+let fcSpots: Record<string, { x?: number; y?: number }> = {};
+
+function fcSession(c: string) {
+  $("fc-play").hidden = !c;
+  $("fc-off").hidden = !!c;
+  if (!c) fcReset();
+}
+function fcReset() {
+  fc = null;
+  clearInterval(fcTimer);
+  fcStop?.();
+  fcStop = null;
+  fcButtons();
+  $("fc-live").hidden = true;
+}
+function fcButtons() {
+  $("fc-start").hidden = !!fc && fc.state !== "done";
+  $("fc-next").hidden = !fc || fc.state === "ask" || fc.state === "done";
+  $("fc-end").hidden = !fc || fc.state === "done";
+}
+const fcName = (uid: string) => String(whoNow[uid]?.n || "Player");
+/** Students on the Game Corner floor who are still in */
+function fcPlayers(): string[] {
+  return Object.keys(fcSpots).filter((uid) => !fc?.alive || fc.alive[uid]);
+}
+function fcRender() {
+  if (!fc) return;
+  $("fc-live").hidden = false;
+  const q = fc.cur;
+  const left = Math.max(0, Math.ceil((fc.ends - now()) / 1000));
+  $("fc-q").textContent = fc.state === "lobby" ? "Everyone is heading to the Game Corner. Press ❓ Next question when they're there."
+    : q ? `${fc.qn}. ${q.q}${fc.state === "ask" ? `  (⏱ ${left}s)` : ""}` : "";
+  const players = fcPlayers();
+  const counts = [0, 0, 0, 0];
+  let none = 0;
+  for (const uid of players) {
+    const p = fcSpots[uid];
+    const z = cornerOf(Number(p.x), Number(p.y));
+    if (z >= 0 && q && z < q.c.length) counts[z]++; else none++;
+  }
+  $("fc-counts").replaceChildren(...(q && fc.state !== "lobby" ? q.c.map((t, i) => {
+    const li = document.createElement("li");
+    li.className = `fc-c${i}` + (fc!.state !== "ask" && i === q.a ? " right" : "");
+    li.textContent = `${CORNER_LABELS[i]}: ${answerText(t)} · ${counts[i]} standing here${fc!.state !== "ask" && i === q.a ? " ✔" : ""}`;
+    return li;
+  }) : []));
+  const inCount = fc.alive ? Object.keys(fc.alive).length : players.length;
+  $("fc-status").textContent = fc.state === "done" ? "Game over." : `${inCount} still in · ${players.length} in the Game Corner${none && fc.state === "ask" ? ` · ${none} not in a corner yet` : ""}`;
+}
+async function fcWrite(extra: Record<string, unknown>) {
+  if (!fc || !code) return;
+  await set(ref(db, `sessions/${code}/events/corners`), {
+    k: "corners", t: serverTimestamp(), dur: 3 * 3600000, id: fc.id, state: fc.state, qn: fc.qn,
+    alive: fc.alive ?? null, ...extra,
+  });
+}
+
+$("fc-start").onclick = async () => {
+  const st = sets.find((x) => x.id === setSel.value);
+  if (!code) return;
+  const usable = st ? st.qs.filter((q) => q.c.length >= 2 && q.c.length <= 4) : [];
+  if (!usable.length) return flash("fc-msg", "Pick a question set first (in 🎰 Game Corner above).");
+  fc = { id: Date.now().toString(36), qs: usable, order: usable.map((_, i) => i).sort(() => Math.random() - 0.5), qn: 0, alive: null, state: "lobby", cur: null, ends: 0 };
+  fcStop?.();
+  fcStop = onValue(ref(db, `sessions/${code}/maps/${GC_MAP}`), (s) => { fcSpots = (s.val() ?? {}) as typeof fcSpots; fcRender(); });
+  clearInterval(fcTimer);
+  fcTimer = window.setInterval(fcTick, 500);
+  try {
+    await fcWrite({});
+    await sendEvent({ k: "gc_go" }, 10, "fc-msg", "Four Corners! Everyone is heading to the Game Corner ✔");
+  } catch (e) {
+    console.error(e);
+    flash("fc-msg", "Couldn't start. Check the internet and try again.");
+  }
+  fcButtons();
+  fcRender();
+};
+
+$("fc-next").onclick = async () => {
+  if (!fc || fc.state === "ask" || fc.state === "done") return;
+  if (fc.qn >= fc.order.length) return void fcFinish("Out of questions!");
+  const q = fc.qs[fc.order[fc.qn]];
+  fc.qn++;
+  fc.cur = q;
+  fc.state = "ask";
+  fc.ends = now() + Number(val("fc-secs")) * 1000;
+  // everyone in the Game Corner right now plays (from the second question on, only who's still in)
+  if (!fc.alive) {
+    const all: Record<string, boolean> = {};
+    for (const uid of Object.keys(fcSpots)) all[uid] = true;
+    fc.alive = Object.keys(all).length ? all : null;
+  }
+  fcButtons();
+  fcRender();
+  await fcWrite({ q: q.q, c: q.c, a: q.a, ends: fc.ends }).catch((e) => { console.error(e); flash("fc-msg", "Couldn't send the question."); });
+};
+
+function fcTick() {
+  if (!fc) return;
+  fcRender();
+  if (fc.state === "ask" && now() >= fc.ends + 1000) void fcResolve();
+}
+
+async function fcResolve() {
+  if (!fc || fc.state !== "ask" || !fc.cur || !code) return;
+  fc.state = "result";
+  // where everyone stands now (fresh from the server)
+  const spots = ((await get(ref(db, `sessions/${code}/maps/${GC_MAP}`)).catch(() => null))?.val() ?? fcSpots) as typeof fcSpots;
+  fcSpots = spots;
+  const players = fcPlayers();
+  const right = players.filter((uid) => cornerOf(Number(spots[uid].x), Number(spots[uid].y)) === fc!.cur!.a);
+  if (right.length) {
+    const alive: Record<string, boolean> = {};
+    for (const uid of right) alive[uid] = true;
+    fc.alive = alive;
+  }
+  fcButtons();
+  fcRender();
+  await fcWrite({ q: fc.cur.q, c: fc.cur.c, a: fc.cur.a, ends: fc.ends, right }).catch((e) => console.error(e));
+  flash("fc-msg", right.length ? `${right.length} got it right.` : "Nobody got it, so everyone stays in.");
+  if (right.length === 1) setTimeout(() => void fcFinish("We have a winner!"), 4000);
+}
+
+async function fcFinish(msg: string) {
+  if (!fc || fc.state === "done") return;
+  fc.state = "done";
+  const winners = fc.alive ? Object.keys(fc.alive) : [];
+  fcButtons();
+  fcRender();
+  await fcWrite({ q: fc.cur?.q ?? "", c: fc.cur?.c ?? [], a: fc.cur?.a ?? 0, winners, winnerNames: winners.map(fcName) }).catch((e) => console.error(e));
+  flash("fc-msg", `${msg} ${winners.length ? `Winner${winners.length > 1 ? "s" : ""}: ${winners.map(fcName).join(", ")}` : ""}`);
+}
+$("fc-end").onclick = () => void fcFinish("Game over.");

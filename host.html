@@ -21,6 +21,8 @@
         <p class="label">Class code</p>
         <p id="code" class="code">––––</p>
         <p class="note">Students: open the game and type this code.</p>
+        <button id="proj-open" type="button" class="proj-open">📺 Open the projector window</button>
+        <p class="note small">Drag that window to the TV and click ⛶ in it for full screen. It shows the class code, scores and games live.</p>
         <p id="ends" class="note"></p>
         <div class="class-ctl">
           <div id="hold-box">
@@ -86,6 +88,11 @@ Nazareth"></textarea>
         <div class="row-tool">
           <button id="gc-go" type="button">🚶 Send everyone to the Game Corner</button>
         </div>
+        <div class="row-tool mode-pick" role="radiogroup" aria-label="Game">
+          <label><input type="radio" name="gc-mode" value="classic" checked /> 🎰 <b>Classic</b>: everyone for themselves (students sit at a parchment)</label>
+          <label><input type="radio" name="gc-mode" value="feed" /> 🍞 <b>Feed the 5,000</b>: the whole class together (opens for everyone)</label>
+          <label><input type="radio" name="gc-mode" value="boats" /> ⛵ <b>Boats on the Lake</b>: two teams (opens for everyone)</label>
+        </div>
         <div class="row-tool">
           <label>Round length
             <select id="gc-min"><option value="3">3 minutes</option><option value="5" selected>5 minutes</option><option value="8">8 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option></select>
@@ -104,6 +111,7 @@ Nazareth"></textarea>
             <span id="gc-live-time" class="gc-time"></span>
             <button id="gc-proj" type="button">📽️ Projector view</button>
           </div>
+          <p id="gc-summary" class="gc-summary"></p>
           <ol id="gc-board" class="gc-board"></ol>
           <h3>Most missed</h3>
           <ol id="gc-missed" class="gc-missed"></ol>
@@ -116,6 +124,28 @@ Nazareth"></textarea>
         <ol id="gc-proj-board" class="gc-proj-board"></ol>
         <p class="gc-proj-hint">Press Esc or click to close</p>
       </div>
+
+      <section id="corners-tools" class="tools gc-tools">
+        <h2>🟥🟦 Four Corners</h2>
+        <p class="note">Everyone goes to the Game Corner. Each answer is a colored corner of the room: students walk to the one they think is right. Wrong corners sit out; the last ones standing win. Uses the question set picked above (questions with up to 4 answers).</p>
+        <p id="fc-off" class="note">Start a class session above to play.</p>
+        <div id="fc-play" hidden>
+          <div class="row-tool">
+            <label>Time to walk
+              <select id="fc-secs"><option value="15">15 seconds</option><option value="20" selected>20 seconds</option><option value="30">30 seconds</option></select>
+            </label>
+            <button id="fc-start" type="button" class="go">▶ Start Four Corners</button>
+            <button id="fc-next" type="button" hidden>❓ Next question</button>
+            <button id="fc-end" type="button" class="end" hidden>🏁 End game</button>
+          </div>
+          <div id="fc-live" class="gc-live" hidden>
+            <p id="fc-q" class="fc-q"></p>
+            <ol id="fc-counts" class="fc-counts"></ol>
+            <p id="fc-status" class="note"></p>
+          </div>
+          <p id="fc-msg" class="tool-msg" role="status"></p>
+        </div>
+      </section>
 
       <section id="tools" class="tools" hidden>
         <h2>📣 Announcement</h2>

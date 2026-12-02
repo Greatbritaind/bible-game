@@ -13,7 +13,8 @@ import { setupClass } from "./classui";
 import { checkClass, recentClassCode } from "./lobby";
 /** The class was still waiting in the Game Corner when this student came in. */
 let classHold = false;
-import { setupGameCorner } from "./gamecorner";
+import { setupGameCorner, label as answerLabel } from "./gamecorner";
+import { setupCorners } from "./corners";
 
 const SAVE_FILE = "Game.rxdata";
 /** The trade mailbox (a Cloudflare Worker). Students trade Pokémon through it with short codes. */
@@ -1263,6 +1264,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
   hudClick("hud-class", () => classPlay.toggle());
   hudClick("hud-emote", () => classPlay.toggleEmotes());
   setupGameCorner(classPlay.play, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, () => classPlay.play.myName);
+  setupCorners(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel);
   hudClick("hud-save", () => void downloadSave(title));
   hudClick("hud-full", () => {
     if (document.fullscreenElement) void document.exitFullscreen();

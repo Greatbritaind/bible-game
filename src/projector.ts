@@ -1,0 +1,207 @@
+// The projector window (opened from the teacher's page, dragged to the TV): live and big.
+//  - no game going: the class code, huge, so students can type it in;
+//  - a Game Corner round: Classic leaderboard / Feed the 5,000 basket / Boats race;
+//  - Four Corners: the question, the four corners with how many stand in each, results, winners.
+// Same browser as the teacher's page, so the same sign-in and the same class (hostCode).
+import "@fontsource/atkinson-hyperlegible/400.css";
+import "@fontsource/atkinson-hyperlegible/700.css";
+import "./projector.css";
+import { initializeApp } from "firebase/app";
+import { getAuth, signInAnonymously } from "firebase/auth";
+import { getDatabase, ref, onValue, type Unsubscribe } from "firebase/database";
+import { firebaseConfig } from "./firebase-config";
+import { BOAT_NAMES } from "./mp";
+import { CORNER_LABELS, GC_MAP, answerText, cornerOf } from "./classgames";
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const el = (tag: string, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const fmt = (n: number) => Math.round(n).toLocaleString();
+
+type Json = Record<string, any>;   // eslint-disable-line @typescript-eslint/no-explicit-any
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+let skew = 0;
+onValue(ref(db, ".info/serverTimeOffset"), (s) => (skew = Number(s.val()) || 0));
+const now = () => Date.now() + skew;
+
+let code = "";
+let gc: Json | null = null;
+let gcb: Json | null = null;
+let corners: Json | null = null;
+let spots: Record<string, Json> = {};
+let who: Record<string, Json> = {};
+let stops: Unsubscribe[] = [];
+
+$("pj-full").onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+
+function watch(c: string) {
+  stops.forEach((f) => f());
+  code = c;
+  const s = `sessions/${c}`;
+  stops = [
+    onValue(ref(db, `${s}/events/gc`), (v) => { gc = v.val(); render(); }),
+    onValue(ref(db, `${s}/events/gcb`), (v) => { gcb = v.val(); render(); }),
+    onValue(ref(db, `${s}/events/corners`), (v) => { corners = v.val(); render(); }),
+    onValue(ref(db, `${s}/maps/${GC_MAP}`), (v) => { spots = v.val() ?? {}; render(); }),
+    onValue(ref(db, `${s}/who`), (v) => { who = v.val() ?? {}; render(); }),
+    onValue(ref(db, `${s}/expires`), (v) => { if (!v.exists() || Number(v.val()) <= now()) { code = ""; render(); } }),
+  ];
+}
+
+// the class the teacher's page has open (same browser); checks again when it changes
+let lastCode = "";
+const readCode = () => { try { return localStorage.getItem("hostCode") ?? ""; } catch { return ""; } };
+async function start() {
+  await signInAnonymously(getAuth(app));
+  const check = () => {
+    const c = readCode();
+    if (c !== lastCode) { lastCode = c; if (c) watch(c); else { stops.forEach((f) => f()); stops = []; code = ""; } }
+    render();
+  };
+  check();
+  window.addEventListener("storage", check);
+  setInterval(check, 1000);   // the clock, and a new class code
+}
+
+const left = (ends: number) => {
+  const ms = Math.max(0, ends - now());
+  return `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
+};
+
+function render() {
+  const body = $("pj-body");
+  const title = $("pj-title");
+  const time = $("pj-time");
+  time.textContent = "";
+  if (!code) {
+    title.textContent = "Road to Jerusalem";
+    body.replaceChildren(el("p", "pj-big", "No class session right now."), el("p", "pj-note", "Start one on the teacher's page."));
+    return;
+  }
+  // Four Corners comes first while it's going
+  const cornersOn = !!corners && (corners.state !== "done" || now() - Number(corners.t ?? 0) < 60000);
+  const roundLive = !!gc && gc.state === "live" && now() < Number(gc.ends);
+  if (cornersOn && !(roundLive && corners!.state === "done")) {
+    renderCorners(body, title, time);
+    return;
+  }
+  if (gc && (gc.state === "live" || now() - Number(gc.ends ?? 0) < 5 * 60000)) {
+    renderRound(body, title, time);
+    return;
+  }
+  title.textContent = "Road to Jerusalem";
+  const n = Object.keys(who).length;
+  body.replaceChildren(
+    el("p", "pj-label", "Class code"),
+    el("p", "pj-code", code),
+    el("p", "pj-note", "Open the game and type this code."),
+    el("p", "pj-count", `👥 ${n} ${n === 1 ? "student" : "students"} in class`),
+  );
+}
+
+function renderRound(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
+  const live = gc!.state === "live" && now() < Number(gc!.ends);
+  time.textContent = live ? `⏱ ${left(Number(gc!.ends))}` : "Time's up!";
+  const b = gcb && gcb.id === gc!.id ? gcb : null;
+  const mode = gc!.mode ?? "classic";
+  if (mode === "feed") {
+    title.textContent = `🍞 Feed the 5,000 · ${gc!.title}`;
+    const total = Number(b?.total) || 0;
+    const goal = Number(gc!.goal) || 5000;
+    const pct = Math.min(100, (total / goal) * 100);
+    const bar = el("div", "pj-bar");
+    const fill = el("div", "pj-fill");
+    fill.style.width = `${pct}%`;
+    bar.append(fill);
+    const crowd = el("p", "pj-crowd", "🧑".repeat(Math.max(0, 20 - Math.floor(pct / 5))) + "😋".repeat(Math.floor(pct / 5)));
+    body.replaceChildren(
+      el("p", "pj-big", total >= goal ? "🎉 Everyone ate and was full!" : `${fmt(total)} of ${fmt(goal)} people fed`),
+      bar, crowd,
+      el("p", "pj-note", "Every right answer feeds more people. Work together!"),
+    );
+    return;
+  }
+  if (mode === "boats") {
+    title.textContent = `⛵ Boats on the Lake · ${gc!.title}`;
+    const t: number[] = Array.isArray(b?.teamTotals) ? b!.teamTotals.map(Number) : [0, 0];
+    const max = Math.max(1, t[0], t[1]);
+    const storm = b?.storm && now() < Number(b.storm.until) ? Number(b.storm.team) : -1;
+    const lanes = el("div", "pj-lanes");
+    [0, 1].forEach((i) => {
+      const lane = el("div", `pj-lane pj-lane${i}`);
+      const boat = el("span", "pj-boat", storm === i ? "⛈️⛵" : "⛵");
+      boat.style.left = `calc(${(t[i] / max) * 85}% )`;
+      lane.append(el("span", "pj-lane-name", `${BOAT_NAMES[i]}: ${fmt(t[i])}`), boat);
+      lanes.append(lane);
+    });
+    const lead = t[0] === t[1] ? "It's tied!" : `${BOAT_NAMES[t[0] > t[1] ? 0 : 1]} is ahead!`;
+    body.replaceChildren(el("p", "pj-big", live ? lead : t[0] === t[1] ? "It's a tie!" : `🏆 ${BOAT_NAMES[t[0] > t[1] ? 0 : 1]} wins!`), lanes);
+    return;
+  }
+  title.textContent = `🎰 ${gc!.title}`;
+  const ol = el("ol", "pj-board");
+  for (const p of (Array.isArray(b?.top) ? b!.top : []).slice(0, 5)) {
+    const li = el("li");
+    li.append(el("span", "", String(p.n)), el("strong", "", `⭐ ${fmt(Number(p.pts))}`));
+    ol.append(li);
+  }
+  body.replaceChildren(el("p", "pj-big", live ? "Leaderboard" : "Final scores"), ol);
+}
+
+function renderCorners(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
+  const c = corners!;
+  title.textContent = "🟥🟦 Four Corners";
+  const alive: Record<string, boolean> | null = c.alive ?? null;
+  const players = Object.keys(spots).filter((uid) => !alive || alive[uid]);
+  if (c.state === "lobby") {
+    body.replaceChildren(el("p", "pj-big", "Everyone to the Game Corner!"), el("p", "pj-note", "Walk to the corner with your answer when the question comes."));
+    return;
+  }
+  if (c.state === "done") {
+    const names: string[] = Array.isArray(c.winnerNames) ? c.winnerNames : [];
+    body.replaceChildren(el("p", "pj-big", "🏆 Four Corners winner" + (names.length > 1 ? "s" : "")), el("p", "pj-winners", names.join(" · ") || "—"));
+    return;
+  }
+  if (c.state === "ask") time.textContent = `⏱ ${Math.max(0, Math.ceil((Number(c.ends) - now()) / 1000))}s`;
+  const choices: string[] = Array.isArray(c.c) ? c.c : [];
+  const counts = [0, 0, 0, 0];
+  for (const uid of players) {
+    const z = cornerOf(Number(spots[uid].x), Number(spots[uid].y));
+    if (z >= 0) counts[z]++;
+  }
+  const grid = el("div", "pj-corners");
+  choices.forEach((t, i) => {
+    const show = c.state === "result";
+    const box = el("div", `pj-corner pj-c${i}${show && i === c.a ? " right" : ""}${show && i !== c.a ? " wrong" : ""}`);
+    box.append(el("span", "pj-corner-name", CORNER_LABELS[i]), el("span", "pj-corner-text", answerText(t)), el("span", "pj-corner-count", `${counts[i]} 🧍`));
+    grid.append(box);
+  });
+  const stillIn = alive ? Object.keys(alive).length : players.length;
+  body.replaceChildren(
+    el("p", "pj-q", `${c.qn}. ${c.q}`),
+    grid,
+    el("p", "pj-note", c.state === "result" ? `✔ ${Array.isArray(c.right) ? c.right.length : 0} got it right · ${stillIn} still in` : `${stillIn} still in`),
+  );
+}
+
+// ?demo=code|classic|feed|boats|corners: shows made-up data, no class needed (to try it out on the TV)
+const demo = new URLSearchParams(location.search).get("demo");
+if (demo) {
+  code = "4827";
+  const t = Date.now();
+  who = { a: { n: "Zena" }, b: { n: "Eli" }, c: { n: "Miriam" }, d: { n: "Gad" } };
+  const qs = [{ q: "Who were the zealots?", c: ["[zealot|Jews who wanted to fight Rome]", "[soldier|Roman soldiers]", "[pharisee|Pharisees]", "[fisherman|Fishermen]"], a: 0 }];
+  if (demo === "feed" || demo === "boats" || demo === "classic") {
+    gc = { id: "d", state: "live", title: "The story so far", mode: demo, goal: 5000, ends: t + 150000, qs };
+    gcb = { id: "d", total: 3150, teamTotals: [1840, 2210], storm: { team: 0, until: t + 8000 }, top: [{ n: "Zena", pts: 1450 }, { n: "Eli", pts: 1210 }, { n: "Miriam", pts: 980 }, { n: "Gad", pts: 640 }] };
+  }
+  if (demo === "corners") {
+    corners = { id: "d", state: "ask", qn: 3, q: qs[0].q, c: qs[0].c, a: 0, ends: t + 14000, alive: null, t };
+    spots = { a: { x: 5, y: 7 }, b: { x: 12, y: 7 }, c: { x: 5, y: 10 }, d: { x: 6, y: 7 } };
+  }
+  render();
+  setInterval(render, 1000);
+} else void start().catch((e) => {
+  console.error(e);
+  $("pj-body").replaceChildren(el("p", "pj-big", "Couldn't reach the class server."), el("p", "pj-note", "Check the internet, then reload this window."));
+});

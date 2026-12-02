@@ -89,3 +89,12 @@ button.big-go { width: 100%; font-size: 24px; padding: 16px 28px; }
 .ready-list li { margin: 4px 0; }
 .ready-list button { font-size: 15px; padding: 6px 12px; }
 .pause-btn { margin-top: 10px; }
+.mode-pick { flex-direction: column; align-items: flex-start; gap: 6px; }
+.mode-pick label { font-size: 17px; cursor: pointer; }
+.fc-q { font-size: 20px; font-weight: 700; margin: 4px 0 8px; }
+.fc-counts { list-style: none; padding: 0; margin: 0 0 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fc-counts li { padding: 8px 12px; border-radius: 8px; color: #fff; font-weight: 700; }
+.fc-counts li.right { outline: 4px solid #1b2347; }
+.fc-c0 { background: #d6453b; } .fc-c1 { background: #2b66c9; } .fc-c2 { background: #2e9648; } .fc-c3 { background: #c98a1c; }
+.proj-open { width: 100%; margin: 6px 0 2px; font-weight: 700; }
+.gc-summary { font-size: 20px; font-weight: 700; margin: 6px 0; }

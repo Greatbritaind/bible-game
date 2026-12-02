@@ -109,6 +109,7 @@ module RTJMP
       update_sprites
     end
     update_emotes
+    update_zones
     return if @busy
     if !@checked_pending && pending && safe? && (@pending_retry_at.nil? || now > @pending_retry_at)
       @checked_pending = true
@@ -230,6 +231,46 @@ module RTJMP
     sp&.dispose
   end
 
+  # ---------------------------------------------------------------- Four Corners: the colored corners
+  # While the teacher has a question up, each answer is a corner of the Game Corner floor (the same
+  # corners the teacher's page reads: see src/host.ts CORNERS). Drawn over the map, under messages.
+  CORNERS = [[4, 6, 7, 8], [11, 6, 14, 8], [4, 9, 7, 12], [11, 9, 14, 12]]   # x1, y1, x2, y2
+  CORNER_COLORS = [[214, 69, 59], [43, 102, 201], [46, 150, 72], [214, 160, 28]]
+
+  def self.update_zones
+    want = @zones.to_i > 0 && on_map? && $game_map.map_id == GC_MAP ? @zones.to_i : 0
+    if want != @zones_drawn
+      (@zone_sprites || []).each { |sp| sp.bitmap&.dispose; sp.dispose }
+      @zone_sprites = []
+      @zones_drawn = want
+      if want > 0
+        @zone_vp ||= Viewport.new(0, 0, Graphics.width, Graphics.height).tap { |v| v.z = 50 }
+        want.times do |i|
+          x1, y1, x2, y2 = CORNERS[i]
+          w, h = (x2 - x1 + 1) * 32, (y2 - y1 + 1) * 32
+          bm = Bitmap.new(w, h)
+          c = CORNER_COLORS[i]
+          bm.fill_rect(0, 0, w, h, Color.new(c[0], c[1], c[2], 70))
+          4.times { |k| bm.fill_rect(k, k, w - 2 * k, 1, Color.new(*c, 230)); bm.fill_rect(k, h - 1 - k, w - 2 * k, 1, Color.new(*c, 230))
+                        bm.fill_rect(k, k, 1, h - 2 * k, Color.new(*c, 230)); bm.fill_rect(w - 1 - k, k, 1, h - 2 * k, Color.new(*c, 230)) }
+          bm.font.size = 40
+          bm.font.bold = true
+          bm.font.color = Color.new(255, 255, 255)
+          bm.draw_text(8, 4, 48, 44, (i + 1).to_s)
+          sp = Sprite.new(@zone_vp)
+          sp.bitmap = bm
+          sp.instance_variable_set(:@tile, [x1, y1])
+          @zone_sprites << sp
+        end
+      end
+    end
+    (@zone_sprites || []).each do |sp|
+      x, y = sp.instance_variable_get(:@tile)
+      sp.x = ((x * Game_Map::REAL_RES_X - $game_map.display_x) / Game_Map::X_SUBPIXELS).round
+      sp.y = ((y * Game_Map::REAL_RES_Y - $game_map.display_y) / Game_Map::Y_SUBPIXELS).round
+    end
+  end
+
   def self.update_emotes
     @emotes.keys.each do |who|
       sp, left = @emotes[who]
@@ -290,7 +331,15 @@ module RTJMP
     when "hold", "free"
       @queue.reject! { |q| q["k"] == "hold" || q["k"] == "free" }   # only the latest one counts
       @queue << m
-    when "gc_closed" then @gc_closed = m
+    when "gc_closed"
+      if @in_card
+        @gc_closed = m
+      else
+        # a class game card that opened by itself (Feed the 5,000, Boats) closed: its coins
+        add_coins(m["won"].to_i)
+      end
+    when "coins" then add_coins(m["n"].to_i)   # Four Corners
+    when "zones" then @zones = m["on"] ? m["n"].to_i.clamp(2, 4) : 0
     when "trade_started", "trade_state", "trade_error", "team" then @trade_msgs << m
     end
   end
@@ -908,6 +957,12 @@ module RTJMP
   GC_PRIZES = [[:SUPERPOTION, 15], [:GREATBALL, 20], [:REVIVE, 40], [:FULLHEAL, 25], [:ULTRABALL, 40], [:PPUP, 120], [:RARECANDY, 150], [:NUGGET, 250]]
 
   def self.coins = ($player.coins rescue 0).to_i
+  def self.add_coins(n)
+    n = n.to_i.clamp(0, GC_MAX_WIN)
+    return if n <= 0 || !$player
+    self.coins = coins + n
+    pbSEPlay("Mart buy item") rescue nil
+  end
   def self.coins=(v)
     max = (Settings::MAX_COINS rescue 99_999)
     $player.coins = v.to_i.clamp(0, max)
@@ -916,6 +971,7 @@ module RTJMP
   # the card on the page; returns what the page said when it closed
   def self.open_card(msg)
     @gc_closed = nil
+    @in_card = true
     RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump(msg))
     started = now
     loop do
@@ -928,6 +984,8 @@ module RTJMP
     res = @gc_closed || {}
     @gc_closed = nil
     res
+  ensure
+    @in_card = false
   end
 
   # the parchment at a seat
