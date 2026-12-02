@@ -14,7 +14,7 @@ cmd = lambda do |proto, code, indent, params|
   c.instance_variable_set(:@parameters, params)
   c
 end
-seller = evs.values.find { |e| iv(e, :name) =~ /Seller/ } or abort "no Seller"
+seller = evs.values.find { |e| iv(e, :name) =~ /Seller/ }   # gone since the Tailor took his spot (tools/rmxp/tailor.rb)
 trader = evs.values.find { |e| iv(e, :name) =~ /Trader/ } or abort "no Trader"
 exit_ev = evs.values.find { |e| iv(e, :name) == "Exit" } or abort "no Exit"
 proto = iv(iv(seller, :pages)[0], :list)[0]
@@ -22,7 +22,7 @@ proto = iv(iv(seller, :pages)[0], :list)[0]
 set_script = lambda do |e, script|
   iv(e, :pages).each { |pg| pg.instance_variable_set(:@list, [cmd.(proto, 355, 0, [script]), cmd.(proto, 0, 0, [])]) }
 end
-set_script.(seller, "RTJMP.gc_seller")
+set_script.(seller, "RTJMP.gc_seller") if seller
 set_script.(trader, "RTJMP.gc_trader")
 
 # the door: if the class is locked in, say so and step back; otherwise leave as before
@@ -66,4 +66,4 @@ sysf = File.join(game, "Data/System.rxdata")
 s = Marshal.load(File.binread(sysf))
 s.instance_variable_set(:@magic_number, iv(s, :magic_number) + 1)
 File.binwrite(sysf, Marshal.dump(s))
-puts "Seller ev#{iv(seller, :id)}, Trader ev#{iv(trader, :id)}, door ev#{iv(exit_ev, :id)}, #{seats.size} parchments"
+puts "Seller ev#{seller && iv(seller, :id)}, Trader ev#{iv(trader, :id)}, door ev#{iv(exit_ev, :id)}, #{seats.size} parchments"

@@ -49,9 +49,17 @@ module RTJOutfits
 
   def self.coins = ($player.coins rescue 0).to_i
 
+  # the outfit the player is saving up for (picked at the Tailor); the quiz parchments show a bar
+  def self.goal = ($player.rtj_goal rescue nil)
+  def self.goal_info
+    n = goal
+    return nil unless n && LIST[n] && LIST[n][1] && !owns?(n)
+    { "name" => LIST[n][0], "price" => LIST[n][1], "have" => coins }
+  end
+
   # The Tailor (Cana Game Corner)
   def self.tailor
-    pbMessage(_INTL("\\rTailor: I sew clothes for travelers.\nTrade coins for new clothes!"))
+    pbMessage(_INTL("\\rTailor: I sew clothes for travelers.\nEarn coins at the parchments!"))
     loop do
       choices = [_INTL("Buy clothes"), _INTL("Change clothes"), _INTL("No thanks")]
       pick = pbMessage(_INTL("\\rWhat would you like?\nYou have {1} coins.", coins), choices, choices.length)
@@ -82,12 +90,19 @@ module RTJOutfits
       return
     end
     if coins < cost
-      pbMessage(_INTL("\\rThat one is {1} coins.\nPlay the quiz parchments to earn more.", cost))
+      pbMessage(_INTL("\\rThat one is {1} coins.\nYou have {2}.", cost, coins))
+      if goal == n
+        pbMessage(_INTL("\\rYou're saving for it already.\nKeep answering parchments!"))
+      elsif pbConfirmMessage(_INTL("\\rSave up for {1}?", fancy(n)))
+        $player.rtj_goal = n
+        pbMessage(_INTL("\\rI'll set it aside for you!\nThe parchments show how close you are."))
+      end
       return
     end
     return unless pbConfirmMessage(_INTL("\\rBuy {1} ({2})\nfor {3} coins?", fancy(n), rarity(n), cost))
     $player.coins = coins - cost
     $player.rtj_outfits.push(n)
+    $player.rtj_goal = nil if goal == n
     pbSEPlay("Mart buy item") rescue nil
     pbMessage(_INTL("\\r{1} is yours!", fancy(n)))
     wear(n) if pbConfirmMessage(_INTL("\\rPut it on now?"))
@@ -115,6 +130,8 @@ module RTJOutfits
 end
 
 class Player
+  attr_accessor :rtj_goal
+
   def rtj_outfits
     @rtj_outfits ||= []
   end
@@ -187,6 +204,7 @@ class RTJTailorShop
       end
       nm, cost, = RTJOutfits::LIST[n]
       if RTJOutfits.owns?(n) then _INTL("{1} (yours)", nm)
+      elsif RTJOutfits.goal == n then _INTL("{1}: {2} (saving)", nm, cost)
       elsif cost.nil? then _INTL("{1}: ???", nm)
       else _INTL("{1}: {2}", nm, cost)
       end

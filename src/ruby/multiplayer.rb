@@ -903,8 +903,7 @@ module RTJMP
   # Seats: a quiz parchment on the table in front of each chair. In class it opens the teacher's round
   # (and the room stays locked until the teacher sends everyone back). Solo, a round costs coins and
   # good play wins coins back. The Seller sells coins; the Trader swaps coins for prizes.
-  GC_SOLO_COST = 10
-  GC_SOLO_MAX_WIN = 200
+  GC_MAX_WIN = 1000   # most coins one sitting can bring (a safety limit, not a goal)
   GC_COIN_DEALS = [[50, 1000], [500, 10000]]
   GC_PRIZES = [[:SUPERPOTION, 15], [:GREATBALL, 20], [:REVIVE, 40], [:FULLHEAL, 25], [:ULTRABALL, 40], [:PPUP, 120], [:RARECANDY, 150], [:NUGGET, 250]]
 
@@ -932,41 +931,28 @@ module RTJMP
   end
 
   # the parchment at a seat
+  # the parchment at a seat. Free to read; every right answer earns coins (kept even if you stop
+  # early). In class it's the teacher's round when one is going, practice when not.
   def self.gc_seat
-    if @active
-      res = open_card({ "k" => "gc_open" })
-      if res.key?("won")
-        # no round going: the page gave free practice (real coins, nothing to pay)
-        won = res["won"].to_i.clamp(0, GC_SOLO_MAX_WIN)
-        if won > 0
-          self.coins = coins + won
-          pbMessage(_INTL("\\se[Mart buy item]You won {1} coins!\nYou have {2} now.", won, coins))
-        elsif res["played"]
-          pbMessage(_INTL("No coins this time.\nKeep practicing!"))
-        end
-        return
-      end
-      go_back_from_corner if res["back"] && gc_return
-      return
+    goal = defined?(RTJOutfits) ? RTJOutfits.goal_info : nil
+    unless @active
+      pbMessage(_INTL("A quiz parchment!\nRight answers earn coins."))
+      return unless pbConfirmMessage(_INTL("Read it?\nYou have {1} coins.", coins))
     end
-    pbMessage(_INTL("A quiz parchment!\nA round costs {1} coins.", GC_SOLO_COST))
-    if coins < GC_SOLO_COST
-      pbMessage(_INTL("You have {1} coins.\nThe Seller at the counter has more.", coins))
-      return
-    end
-    return unless pbConfirmMessage(_INTL("Play a round?\nYou have {1} coins.", coins))
-    self.coins = coins - GC_SOLO_COST
-    res = open_card({ "k" => "gc_open", "solo" => true })
-    won = res["won"].to_i.clamp(0, GC_SOLO_MAX_WIN)
-    if res["played"].nil?
-      self.coins = coins + GC_SOLO_COST   # closed before it started: give the coins back
-      pbMessage(_INTL("You put the parchment down.\nYour coins are back."))
-    elsif won > 0
+    msg = { "k" => "gc_open" }
+    msg["solo"] = true unless @active
+    msg["goal"] = goal if goal
+    res = open_card(msg)
+    won = res["won"].to_i.clamp(0, GC_MAX_WIN)
+    if won > 0
       self.coins = coins + won
-      pbMessage(_INTL("\\se[Mart buy item]You won {1} coins!\nYou have {2} now.", won, coins))
-    else
+      pbMessage(_INTL("\\se[Mart buy item]You earned {1} coins!\nYou have {2} now.", won, coins))
+    elsif res["played"]
       pbMessage(_INTL("No coins this time.\nKeep practicing!"))
+    elsif !@active
+      pbMessage(_INTL("You put the parchment down."))
     end
+    go_back_from_corner if @active && res["back"] && gc_return
   end
 
   # the exit door: locked while the teacher has the class in the Game Corner

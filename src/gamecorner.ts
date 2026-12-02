@@ -14,13 +14,15 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 // ---------------------------------------------------------------- upgrades (levels and prices)
 interface Upgrade { key: "per" | "streak" | "mult"; icon: string; name: string; what: (v: number) => string; values: number[]; costs: number[] }
 const UPGRADES: Upgrade[] = [
-  { key: "per", icon: "🪙", name: "Coins per answer", what: (v) => `${v} coins for each right answer`, values: [10, 20, 35, 55, 80], costs: [0, 60, 180, 450, 1000] },
+  { key: "per", icon: "⭐", name: "Points per answer", what: (v) => `${v} points for each right answer`, values: [10, 20, 35, 55, 80], costs: [0, 60, 180, 450, 1000] },
   { key: "streak", icon: "🔥", name: "Streak bonus", what: (v) => v ? `+${v} more for every answer in a row` : "No bonus yet", values: [0, 3, 6, 10, 15], costs: [0, 50, 150, 400, 900] },
   { key: "mult", icon: "✖️", name: "Multiplier", what: (v) => `Everything × ${v}`, values: [1, 1.5, 2, 3], costs: [0, 250, 700, 1600] },
 ];
 
 interface State {
-  coins: number;
+  coins: number;      // points: the score for this round (upgrades spend them)
+  bank: number;       // game coins earned this round (kept, whatever happens)
+  paid: number;       // of those, already handed to the game
   lv: Record<Upgrade["key"], number>;
   streak: number;
   r: number;
@@ -29,7 +31,7 @@ interface State {
   order: number[];
   at: number;
 }
-const fresh = (n: number): State => ({ coins: 0, lv: { per: 0, streak: 0, mult: 0 }, streak: 0, r: 0, w: 0, qs: {}, order: shuffle([...Array(n).keys()]), at: 0 });
+const fresh = (n: number): State => ({ coins: 0, bank: 0, paid: 0, lv: { per: 0, streak: 0, mult: 0 }, streak: 0, r: 0, w: 0, qs: {}, order: shuffle([...Array(n).keys()]), at: 0 });
 
 function shuffle<T>(a: T[]): T[] {
   for (let i = a.length - 1; i > 0; i--) {
@@ -40,8 +42,11 @@ function shuffle<T>(a: T[]): T[] {
 }
 const fmt = (n: number) => Math.round(n).toLocaleString();
 const SOLO_MS = 3 * 60000;
-const SOLO_RATE = 50;          // round coins per game coin won
-const SOLO_MAX = 200;
+// Game coins (what the Tailor takes) come straight from right answers, like Gimkit's XP: kept the
+// moment they're earned, never spent by upgrades. Points are only this round's score.
+const COINS_PER_RIGHT = 3;
+const STREAK_EVERY = 5;        // every 5 right in a row...
+const STREAK_COINS = 5;        // ...earns this many extra coins
 interface SoloSet { title: string; qs: GCQuestion[] }
 
 export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => void; read: (t: string) => void }, name: () => string) {
@@ -62,13 +67,24 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
   let soloMode = false;
   const round = () => (soloMode ? solo : play.gcRound);
   const clock = () => (soloMode ? Date.now() : play.now());
-  const soloWon = () => Math.min(SOLO_MAX, Math.floor((st?.coins ?? 0) / SOLO_RATE));
+  /** coins earned that the game hasn't been given yet */
+  const unpaid = () => Math.max(0, (st?.bank ?? 0) - (st?.paid ?? 0));
+  const goalEl = $("gc-goal");
+  const showGoal = () => {
+    const g = play.gcGoal;
+    goalEl.hidden = !g;
+    if (!g) return;
+    const have = g.have + unpaid();
+    const pct = Math.min(100, Math.floor((have / g.price) * 100));
+    $("gc-goal-text").textContent = have >= g.price ? `🎉 You can buy ${g.name}!` : `Saving for ${g.name}: ${fmt(have)} / ${fmt(g.price)} 🪙`;
+    $("gc-goal-fill").style.width = `${pct}%`;
+  };
 
   const storeKey = () => `gc:${play.classCode}:${roundId}`;
   const load = (round: GCRound): State => {
     try {
       const v = JSON.parse(localStorage.getItem(`gc:${play.classCode}:${round.id}`) ?? "null") as State | null;
-      if (v && Array.isArray(v.order) && v.order.length === round.qs.length) return v;
+      if (v && Array.isArray(v.order) && v.order.length === round.qs.length) return { ...v, bank: v.bank ?? 0, paid: v.paid ?? 0 };
     } catch { /* new round */ }
     return fresh(round.qs.length);
   };
@@ -94,6 +110,8 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
   const bar = () => {
     const r0 = round();
     coinsEl.textContent = st ? fmt(st.coins) : "0";
+    $("gc-bank").textContent = fmt(unpaid());
+    showGoal();
     streakEl.textContent = st ? String(st.streak) : "0";
     if (r0 && r0.state === "live") {
       const left = Math.max(0, r0.ends - clock());
@@ -101,7 +119,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
       const s = Math.floor((left % 60000) / 1000);
       timeEl.textContent = `${m}:${String(s).padStart(2, "0")}`;
     } else timeEl.textContent = "–:––";
-    if (soloMode) { rankEl.textContent = `+${soloWon()} 🪙`; return; }
+    if (soloMode) { rankEl.textContent = "–"; return; }
     const b = play.gcBoard;
     const r = b && b.id === roundId ? b.ranks[play.uid] : 0;
     rankEl.textContent = r ? `#${r} of ${b!.count}` : "–";
@@ -165,7 +183,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     const foot = el("div", "gc-foot");
     foot.append(
       button("gc-shop-btn", "🛒 Shop", showShop),
-      el("span", "gc-worth", `Right answer = ${fmt(earn())} coins`),
+      el("span", "gc-worth", `Right answer = ${COINS_PER_RIGHT} 🪙 + ${fmt(earn())} ⭐`),
       button("gc-leave small", soloMode ? "Stop" : "Stand up", () => close(false)),
     );
     body.replaceChildren(head, grid, foot);
@@ -181,10 +199,13 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     const key = "q" + qi;
     const tally = st.qs[key] ?? [0, 0];
     let gained = 0;
+    let streakBonus = 0;
     if (right) {
       st.streak++;
       gained = earn();
       st.coins += gained;
+      streakBonus = st.streak % STREAK_EVERY === 0 ? STREAK_COINS : 0;
+      st.bank += COINS_PER_RIGHT + streakBonus;
       st.r++;
       tally[0]++;
     } else {
@@ -206,9 +227,10 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
       else if (j === i) b.classList.add("gc-wrong");
     });
     const msg = el("div", `gc-fb ${right ? "ok" : "no"}`);
-    msg.append(el("p", "gc-fb-big", right ? `✔ Right! +${fmt(gained)} coins` : "✗ Not quite."));
+    msg.append(el("p", "gc-fb-big", right ? `✔ Right! +${COINS_PER_RIGHT + streakBonus} 🪙` : "✗ Not quite."));
     if (!right) msg.append(el("p", "gc-fb-small", `The answer was: ${q.c[q.a]}`));
-    else if (st.streak >= 3) msg.append(el("p", "gc-fb-small", `🔥 ${st.streak} in a row!`));
+    else if (streakBonus) msg.append(el("p", "gc-fb-small", `🔥 ${st.streak} in a row! Streak bonus: +${streakBonus} 🪙`));
+    else msg.append(el("p", "gc-fb-small", `+${fmt(gained)} ⭐ points${st.streak >= 2 ? ` · 🔥 ${st.streak} in a row` : ""}`));
     const go = button("gc-next", "Next question ▶", () => { if (!roundOver()) nextQuestion(); });
     msg.append(go);
     body.querySelector(".gc-foot")?.replaceWith(msg);
@@ -230,7 +252,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
       const pips = el("p", "gc-pips", u.values.map((_, j) => (j <= lv ? "●" : "○")).join(" "));
       info.append(pips);
       const cost = max ? 0 : u.costs[lv + 1];
-      const buy = button("gc-buy", max ? "Maxed!" : `Buy · ${fmt(cost)} 🪙`, () => {
+      const buy = button("gc-buy", max ? "Maxed!" : `Buy · ${fmt(cost)} ⭐`, () => {
         if (max || st!.coins < cost) return;
         st!.coins -= cost;
         st!.lv[u.key]++;
@@ -244,7 +266,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     }
     body.replaceChildren(
       el("p", "gc-big", "🛒 Shop"),
-      el("p", "gc-note", "Upgrades help you earn coins faster. Spending lowers your coins for now!"),
+      el("p", "gc-note", "Upgrades get you more points (your score this round). They cost points, never your 🪙 coins."),
       list,
       button("gc-next", "◀ Back to questions", () => (cur && view === "shop" ? showQuestion() : nextQuestion())),
     );
@@ -255,15 +277,14 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     view = "over";
     body.dataset.view = "over";
     if (soloMode) {
-      const won = soloWon();
+      const won = st?.bank ?? 0;
       body.replaceChildren(
         el("p", "gc-big", "⏰ Time's up!"),
-        el("p", "gc-result", `You finished with ${fmt(st?.coins ?? 0)} points.`),
-        el("p", "gc-result", won ? `You won ${won} game coins! 🪙` : "No game coins this time."),
-        el("p", "gc-note", `${st?.r ?? 0} right, ${st?.w ?? 0} not yet. Every ${SOLO_RATE} points = 1 game coin.`),
+        el("p", "gc-result", won ? `You earned ${won} coins! 🪙` : "No coins this time. Keep practicing!"),
+        el("p", "gc-note", `${st?.r ?? 0} right, ${st?.w ?? 0} not yet · ${fmt(st?.coins ?? 0)} ⭐ points.`),
         button("gc-next", "Back to the game ▶", () => close(true)),
       );
-      voice.say(won ? `Time's up! You won ${won} game coins.` : "Time's up!");
+      voice.say(won ? `Time's up! You earned ${won} coins.` : "Time's up!");
       focusFirst();
       return;
     }
@@ -277,12 +298,13 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     }
     body.replaceChildren(
       el("p", "gc-big", "⏰ Time's up!"),
-      el("p", "gc-result", `You finished with ${fmt(st?.coins ?? 0)} coins${r ? ` · #${r} of ${b!.count}` : ""}.`),
+      el("p", "gc-result", `You finished with ${fmt(st?.coins ?? 0)} ⭐ points${r ? ` · #${r} of ${b!.count}` : ""}.`),
+      el("p", "gc-result", `You earned ${st?.bank ?? 0} coins! 🪙`),
       el("p", "gc-note", `${st?.r ?? 0} right, ${st?.w ?? 0} not yet.`),
       top,
       button("gc-next", "Back to the game ▶", () => close(true)),
     );
-    voice.say(`Time's up! You finished with ${Math.round(st?.coins ?? 0)} coins.`);
+    voice.say(`Time's up! You finished with ${Math.round(st?.coins ?? 0)} points, and earned ${st?.bank ?? 0} coins.`);
     focusFirst();
   }
 
@@ -345,8 +367,10 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     root.hidden = true;
     clearInterval(tick);
     speechSynthesis.cancel();
-    if (soloMode) play.gcClosed(back, { won: soloWon(), played: !!st && st.r + st.w > 0 });
-    else play.gcClosed(back);
+    // hand the game the coins earned (a class round can be reopened: only what wasn't paid yet)
+    const won = unpaid();
+    if (st) { st.paid = st.bank; if (!soloMode) keep(); }
+    play.gcClosed(back, { won, played: !!st && st.r + st.w > 0 });
     soloMode = false;
     $<HTMLCanvasElement>("screen").focus();
   }
@@ -398,7 +422,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     for (const s of sets) list.append(button("gc-buy", `📜 ${s.title}`, () => startSolo(s)));
     body.replaceChildren(
       el("p", "gc-big", "Pick a parchment"),
-      el("p", "gc-note", `You get ${SOLO_MS / 60000} minutes. Every ${SOLO_RATE} points = 1 game coin.`),
+      el("p", "gc-note", `You get ${SOLO_MS / 60000} minutes. Every right answer earns ${COINS_PER_RIGHT} 🪙, and you keep them even if you stop early.`),
       list,
       button("gc-leave", "Put it down", () => close(false)),
     );

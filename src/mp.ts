@@ -171,6 +171,8 @@ export class ClassPlay {
   gcBoard: GCBoard | null = null;
   onGC: () => void = () => {};
   onGCOpen: () => void = () => {};
+  /** the outfit the player is saving for (from the game, when a parchment opens) */
+  gcGoal: { name: string; price: number; have: number } | null = null;
   onGCSolo: () => void = () => this.gcClosed(false, { won: 0, played: false });
 
   constructor(shared: SharedBuffers, private test: boolean) {
@@ -423,6 +425,8 @@ export class ClassPlay {
     try { m = JSON.parse(json); } catch { return; }
     const k = String(m.k);
     if (k === "gc_open") {
+      const g = m.goal as Json | undefined;
+      this.gcGoal = g && Number(g.price) > 0 ? { name: String(g.name ?? "").slice(0, 40), price: Number(g.price) | 0, have: Number(g.have) | 0 } : null;
       if (m.solo) this.onGCSolo();
       // in class: the teacher's round, or free practice for real coins while there isn't one
       else if (this.code) { if (this.gcRound?.state === "live") this.onGCOpen(); else this.onGCSolo(); }

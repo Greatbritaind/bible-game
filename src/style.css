@@ -836,6 +836,10 @@ kbd {
 .gc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 12px 20px; background: #8a4b1c; color: #fff8e6; font-size: 24px; }
 .gc-title { font-weight: 700; margin-right: auto; }
 .gc-stat b { font-variant-numeric: tabular-nums; }
+.gc-keep { background: #f2b33d; color: #1b2347; padding: 2px 12px; border-radius: 999px; font-weight: 700; }
+.gc-goal { display: flex; align-items: center; gap: 12px; padding: 8px 20px; background: #fff1cc; color: #1b2347; font-size: 18px; font-weight: 700; }
+.gc-goal-bar { flex: 1; min-width: 120px; height: 16px; background: #e8d9b5; border: 2px solid #1b2347; border-radius: 999px; overflow: hidden; }
+#gc-goal-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #5fbf6a, #f2b33d); transition: width 0.4s; }
 .gc-body { flex: 1; min-height: 0; padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
 .gc-body[data-view="wait"], .gc-body[data-view="over"], .gc-body[data-view="shop"] { justify-content: center; }
 .gc-body button { font-family: inherit; cursor: pointer; }
