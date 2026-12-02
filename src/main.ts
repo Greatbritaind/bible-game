@@ -362,7 +362,7 @@ async function entryGate(): Promise<Entry> {
           return;
         }
         if (c.r === "error") {
-          msg.textContent = "Couldn't reach the class. Check the internet and try again.";
+          msg.textContent = `Couldn't reach the class. Try again, or reload the page. (${c.why})`;
           return;
         }
         // too slow to answer: let them in now and treat the class as waiting in the Game Corner; the
@@ -478,7 +478,7 @@ function setupRelock(opts: {
         location.reload();
         return;
       }
-      msg.textContent = c.r === "nocode" ? "No class with that code. Check the code and try again." : "Couldn't reach the class. Check the internet and try again.";
+      msg.textContent = c.r === "nocode" ? "No class with that code. Check the code and try again." : `Couldn't reach the class. Try again, or reload the page. (${c.r === "error" ? c.why : ""})`;
       input.select();
       return;
     }

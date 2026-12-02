@@ -3,7 +3,7 @@
 // everyone waits in the Cana Game Corner inside the game (see ruby/multiplayer.rb: hold and free).
 import { connectDB } from "./mp";
 
-export type ClassCheck = { r: "ok"; free: boolean } | { r: "nocode" } | { r: "error" } | { r: "slow" };
+export type ClassCheck = { r: "ok"; free: boolean } | { r: "nocode" } | { r: "error"; why: string } | { r: "slow" };
 
 /** How long the start screen waits for the class database before letting the student in anyway */
 const CHECK_MS = 8000;
@@ -35,7 +35,18 @@ async function check(code: string, test: boolean): Promise<ClassCheck> {
     return { r: "ok", free };
   } catch (e) {
     console.warn("class check failed", e);
-    return { r: "error" };
+    const err = e as { code?: string; message?: string };
+    const why = String(err?.code || err?.message || e).slice(0, 80);
+    // an old copy of the page asking for a file a newer version replaced: load the new version once
+    if (/dynamically imported module|Importing a module script failed|Failed to fetch/i.test(why)) {
+      try {
+        if (!sessionStorage.getItem("reloadedForUpdate")) {
+          sessionStorage.setItem("reloadedForUpdate", "1");
+          location.reload();
+        }
+      } catch { /* ignore */ }
+    }
+    return { r: "error", why };
   }
 }
 
