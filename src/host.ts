@@ -921,7 +921,7 @@ function renderReport() {
   avg.className = "avg";
   avg.append(Object.assign(document.createElement("td"), { className: "name", textContent: "Class average" }));
   for (const t of titles) {
-    const ps = kids.map((k) => (k.sets ?? []).find((x) => x.title === t)).filter((p): p is ProgSet => !!p && p.total > 0);
+    const ps = kids.map((k) => (k.sets ?? []).find((x) => x.title === t)).filter((p): p is ProgSet => !!p && p.total > 0 && (p.plays > 0 || p.learned > 0));
     const pct = ps.length ? Math.round((ps.reduce((a, p) => a + p.learned / p.total, 0) / ps.length) * 100) : 0;
     avg.append(Object.assign(document.createElement("td"), { textContent: ps.length ? `${pct}% learned` : "–" }));
   }
