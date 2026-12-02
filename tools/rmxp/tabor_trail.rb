@@ -1,15 +1,15 @@
-# Nain's north forest gap (17,1)/(18,1) <-> the bottom of Tabor Trail (map 134).
-# Walking onto either gap tile takes you to the open ground at the bottom of the trail (y 55), facing
-# north; the trail's own forest gap (y 57) takes you back to Nain, just below the gap, facing south. Re-runnable.
+# Tabor Trail (map 134) connections, both ways. Re-runnable.
+#  - Nain's north forest gap (17,1)/(18,1) <-> the trail's bottom gap (24,51)/(25,51); you arrive just
+#    above the gap (y 50) facing north, and back in Nain just below its gap (y 3) facing south.
+#  - The trail's top gap (27..30, y 0) <-> the fence gap at the bottom of Route 2 (18..21, y 43); you
+#    arrive one tile in from the edge (trail y 1 facing south, Route 2 y 42 facing north).
 # Usage: ruby tools/rmxp/tabor_trail.rb game/Data
 require_relative "stubs.rb"
 dir = ARGV[0] || "game/Data"
-NAIN, TRAIL = 126, 134
+NAIN, TRAIL, ROUTE2 = 126, 134, 85
 path = ->(id) { File.join(dir, format("Map%03d.rxdata", id)) }
 tmpl = iv(Marshal.load(File.binread(path.(113))), :events)[1] # fade out, transfer, fade in
-nain = Marshal.load(File.binread(path.(NAIN)))
-trail = Marshal.load(File.binread(path.(TRAIL)))
-th = iv(trail, :height)
+maps = { NAIN => nil, TRAIL => nil, ROUTE2 => nil }.to_h { |id, _| [id, Marshal.load(File.binread(path.(id)))] }
 
 def place(map, tmpl, name, x, y, dest)
   evs = iv(map, :events)
@@ -24,12 +24,15 @@ def place(map, tmpl, name, x, y, dest)
   pg.instance_variable_set(:@list, list)
   evs[id] = e
 end
-# Nain gap x => trail gap x. The trail's forest gap is (16,56)-(17,57); the open ground starts at y 55.
-iv(trail, :events).delete_if { |_, e| iv(e, :name).to_s.start_with?("To Nain") }
-{ 17 => 16, 18 => 17 }.each do |nx, tx|
-  place(nain, tmpl, "To Tabor Trail #{nx}", nx, 1, [0, TRAIL, tx, 55, 8, 1])
-  place(trail, tmpl, "To Nain #{tx}", tx, 57, [0, NAIN, nx, 3, 2, 1])
+clear = ->(map, prefix) { iv(map, :events).delete_if { |_, e| iv(e, :name).to_s.start_with?(prefix) } }
+clear.(maps[TRAIL], "To Nain"); clear.(maps[TRAIL], "To Route 2"); clear.(maps[ROUTE2], "To Tabor Trail")
+{ 17 => 24, 18 => 25 }.each do |nx, tx|
+  place(maps[NAIN], tmpl, "To Tabor Trail #{nx}", nx, 1, [0, TRAIL, tx, 50, 8, 1])
+  place(maps[TRAIL], tmpl, "To Nain #{tx}", tx, 51, [0, NAIN, nx, 3, 2, 1])
 end
-File.binwrite(path.(NAIN), Marshal.dump(nain))
-File.binwrite(path.(TRAIL), Marshal.dump(trail))
-puts "done (trail #{iv(trail, :width)}x#{th})"
+{ 27 => 18, 28 => 19, 29 => 20, 30 => 21 }.each do |tx, rx|
+  place(maps[TRAIL], tmpl, "To Route 2 #{tx}", tx, 0, [0, ROUTE2, rx, 42, 8, 1])
+  place(maps[ROUTE2], tmpl, "To Tabor Trail #{rx}", rx, 43, [0, TRAIL, tx, 1, 2, 1])
+end
+maps.each { |id, m| File.binwrite(path.(id), Marshal.dump(m)) }
+puts "done (trail #{iv(maps[TRAIL], :width)}x#{iv(maps[TRAIL], :height)})"
