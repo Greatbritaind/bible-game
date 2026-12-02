@@ -437,8 +437,7 @@ export class ClassPlay {
     // let go, the door is open right away and takes them back to where their save was.
     if (this.free === null) {
       this.free = free;
-      this.send({ k: "hold", free });
-      if (free) this.send({ k: "free" });
+      this.send({ k: "hold", free });   // one message: the game keeps only the latest hold/free
     } else if (free !== this.free) { this.free = free; this.send({ k: free ? "free" : "hold" }); }
     // A class game is on (a quiz round, the boat race, Feed the 5,000, Four Corners): anyone who
     // joined after the teacher's "send everyone" (or missed it) goes to the Game Corner too. Once

@@ -923,7 +923,7 @@ module RTJMP
   GC_OUTSIDE = [86, 21, 18, 2]   # in Cana, just outside the Game Corner door
   INTRO_START = -> { [$data_system.start_map_id, $data_system.start_x, $data_system.start_y, 2] }
 
-  # free: joining a class that was already let go (they'll get the "free" note right after)
+  # free: joining a class that was already let go: start in the Game Corner with the door open
   def self.run_hold(free = false)
     if $game_map.map_id == GC_MAP
       if gc_return   # already waiting here (or sent here by the teacher): the door locks again
@@ -931,12 +931,14 @@ module RTJMP
       else
         self.gc_return = GC_OUTSIDE
       end
+      run_free if free
       return
     end
     self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction]
     if free
       pbMessage(_INTL("\\se[GUI sel decision]You're in class!\nEveryone starts in the Game Corner."))
       teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
+      run_free
     else
       pbMessage(_INTL("\\se[GUI sel decision]Class is starting!\nEveryone meets in the Game Corner."))
       teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
