@@ -855,6 +855,11 @@ kbd {
 .gc-c0 { background: #c8413a; } .gc-c1 { background: #2f68c7; } .gc-c2 { background: #2f8f47; } .gc-c3 { background: #c98a12; }
 .gc-ans:focus-visible, .gc-ans:hover:not(:disabled) { outline: 5px solid #2b2418; outline-offset: 3px; filter: brightness(1.08); }
 .gc-ans-text { overflow-wrap: anywhere; }
+/* picture answers: the picture big, its label under it */
+.gc-answers.gc-pics { grid-auto-rows: minmax(170px, 1fr); }
+.gc-pics .gc-ans { flex-direction: column; justify-content: center; gap: 6px; text-align: center; }
+.gc-pics .gc-key { position: absolute; left: 12px; top: 12px; }
+.gc-pic { width: 112px; height: 112px; image-rendering: pixelated; background: rgba(255, 248, 230, 0.92); border-radius: 12px; padding: 4px; }
 .gc-key { flex: none; width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,.9); color: #2b2418; text-shadow: none; display: grid; place-items: center; font-size: 26px; }
 .gc-ans:disabled { cursor: default; opacity: .45; }
 .gc-ans.gc-right { opacity: 1; background: #2f8f47; outline: 6px solid #1d5c2c; outline-offset: 2px; }

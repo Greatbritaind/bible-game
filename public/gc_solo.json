@@ -1,30 +1,219 @@
 {
-  "note": "Question sets for solo play at the Capernaum Game Corner. Same as the teacher page: q = question, c = answers, a = which answer is right (0 = first).",
-  "sets": [
+ "note": "Question sets for solo play at the Capernaum Game Corner. Same as the teacher page: q = question, c = answers, a = which answer is right (0 = first).",
+ "sets": [
+  {
+   "title": "The story so far",
+   "qs": [
     {
-      "title": "The story so far",
-      "qs": [
-        { "q": "Where did the teacher grow up?", "c": ["Nazareth", "Capernaum", "Cana", "Jericho"], "a": 0 },
-        { "q": "At the wedding in Cana, what ran out?", "c": ["Wine", "Bread", "Water", "Oil"], "a": 0 },
-        { "q": "What did the teacher turn into wine?", "c": ["Water", "Milk", "Juice", "Oil"], "a": 0 },
-        { "q": "How many stone jars held the water?", "c": ["Six", "Two", "Ten", "Twelve"], "a": 0 },
-        { "q": "At the wedding, who said, \"Do whatever he tells you\"?", "c": ["His mother, Mary", "Peter", "The bride", "The master of the feast"], "a": 0 },
-        { "q": "What surprised the master of the feast?", "c": ["The best wine came last", "There was no food", "The bride was late", "It started to rain"], "a": 0 },
-        { "q": "The wedding at Cana was the teacher's first what?", "c": ["Sign (miracle)", "Sermon", "Trip", "Meal"], "a": 0 },
-        { "q": "What job did Peter and Andrew have?", "c": ["Fishermen", "Shepherds", "Farmers", "Tax collectors"], "a": 0 },
-        { "q": "Which lake did Peter and Andrew fish in?", "c": ["The Sea of Galilee", "The Dead Sea", "The Red Sea", "The Great Sea"], "a": 0 },
-        { "q": "Which town did the teacher make his home base?", "c": ["Capernaum", "Nazareth", "Jerusalem", "Bethlehem"], "a": 0 },
-        { "q": "What was Joseph's job?", "c": ["Builder (carpenter)", "Fisherman", "Soldier", "Priest"], "a": 0 },
-        { "q": "In the story of the lost sheep, how many sheep did the shepherd have?", "c": ["100", "10", "50", "12"], "a": 0 },
-        { "q": "What did the shepherd leave to look for the lost sheep?", "c": ["The other 99 sheep", "His house", "His staff", "His family"], "a": 0 },
-        { "q": "What did the shepherd do when he found the lost sheep?", "c": ["Threw a party with friends", "Sold it", "Scolded it", "Left it there"], "a": 0 },
-        { "q": "What was the weekly day of rest called?", "c": ["The Sabbath", "Passover", "Pentecost", "Harvest Day"], "a": 0 },
-        { "q": "Where did Jewish people gather each Sabbath to pray and read Scripture?", "c": ["The synagogue", "The market", "The well", "The palace"], "a": 0 },
-        { "q": "Who ruled over Judea in the first century?", "c": ["Rome", "Egypt", "Greece", "Babylon"], "a": 0 },
-        { "q": "Who were the zealots?", "c": ["Jews who wanted to fight Rome", "Roman soldiers", "Temple priests", "Fishermen"], "a": 0 },
-        { "q": "Which town was Nathanael from?", "c": ["Cana", "Nazareth", "Jericho", "Bethany"], "a": 0 },
-        { "q": "Nathanael asked, \"Can anything good come from ___?\"", "c": ["Nazareth", "Cana", "Rome", "Egypt"], "a": 0 }
-      ]
+     "q": "Where did the teacher grow up?",
+     "c": [
+      "Nazareth",
+      "Capernaum",
+      "Cana",
+      "Jericho"
+     ],
+     "a": 0
+    },
+    {
+     "q": "At the wedding in Cana, what ran out?",
+     "c": [
+      "[wine]",
+      "[bread]",
+      "[water]",
+      "[honey]"
+     ],
+     "a": 0
+    },
+    {
+     "q": "What did the teacher turn into wine?",
+     "c": [
+      "[water]",
+      "[bread]",
+      "[honey]",
+      "[salt]"
+     ],
+     "a": 0
+    },
+    {
+     "q": "How many stone jars held the water?",
+     "c": [
+      "Six",
+      "Two",
+      "Ten",
+      "Twelve"
+     ],
+     "a": 0
+    },
+    {
+     "q": "At the wedding, who said, \"Do whatever he tells you\"?",
+     "c": [
+      "His mother, Mary",
+      "Peter",
+      "The bride",
+      "The master of the feast"
+     ],
+     "a": 0
+    },
+    {
+     "q": "What surprised the master of the feast?",
+     "c": [
+      "The best wine came last",
+      "There was no food",
+      "The bride was late",
+      "It started to rain"
+     ],
+     "a": 0
+    },
+    {
+     "q": "The wedding at Cana was the teacher's first what?",
+     "c": [
+      "Sign (miracle)",
+      "Sermon",
+      "Trip",
+      "Meal"
+     ],
+     "a": 0
+    },
+    {
+     "q": "What job did Peter and Andrew have?",
+     "c": [
+      "[fisherman|Fishermen]",
+      "[shepherd|Shepherds]",
+      "[farmer|Farmers]",
+      "[soldier|Soldiers]"
+     ],
+     "a": 0
+    },
+    {
+     "q": "Which lake did Peter and Andrew fish in?",
+     "c": [
+      "The Sea of Galilee",
+      "The Dead Sea",
+      "The Red Sea",
+      "The Great Sea"
+     ],
+     "a": 0
+    },
+    {
+     "q": "Which town did the teacher make his home base?",
+     "c": [
+      "Capernaum",
+      "Nazareth",
+      "Jerusalem",
+      "Bethlehem"
+     ],
+     "a": 0
+    },
+    {
+     "q": "What was Joseph's job?",
+     "c": [
+      "[builder|Builder (carpenter)]",
+      "[fisherman|Fisherman]",
+      "[soldier|Soldier]",
+      "[baker|Baker]"
+     ],
+     "a": 0
+    },
+    {
+     "q": "In the teacher's story, what animal did the shepherd lose?",
+     "c": [
+      "[sheep]",
+      "[fish]",
+      "[dove]"
+     ],
+     "a": 0
+    },
+    {
+     "q": "In the story of the lost sheep, how many sheep did the shepherd have?",
+     "c": [
+      "100",
+      "10",
+      "50",
+      "12"
+     ],
+     "a": 0
+    },
+    {
+     "q": "What did the shepherd leave to look for the lost sheep?",
+     "c": [
+      "The other 99 sheep",
+      "His house",
+      "His staff",
+      "His family"
+     ],
+     "a": 0
+    },
+    {
+     "q": "What did the shepherd do when he found the lost sheep?",
+     "c": [
+      "Threw a party with friends",
+      "Sold it",
+      "Scolded it",
+      "Left it there"
+     ],
+     "a": 0
+    },
+    {
+     "q": "What was the weekly day of rest called?",
+     "c": [
+      "The Sabbath",
+      "Passover",
+      "Pentecost",
+      "Harvest Day"
+     ],
+     "a": 0
+    },
+    {
+     "q": "Where did Jewish people gather each Sabbath to pray and read Scripture?",
+     "c": [
+      "The synagogue",
+      "The market",
+      "The well",
+      "The palace"
+     ],
+     "a": 0
+    },
+    {
+     "q": "Who ruled over Judea in the first century?",
+     "c": [
+      "Rome",
+      "Egypt",
+      "Greece",
+      "Babylon"
+     ],
+     "a": 0
+    },
+    {
+     "q": "Who were the zealots?",
+     "c": [
+      "[zealot|Jews who wanted to fight Rome]",
+      "[soldier|Roman soldiers]",
+      "[pharisee|Pharisees]",
+      "[fisherman|Fishermen]"
+     ],
+     "a": 0
+    },
+    {
+     "q": "Which town was Nathanael from?",
+     "c": [
+      "Cana",
+      "Nazareth",
+      "Jericho",
+      "Bethany"
+     ],
+     "a": 0
+    },
+    {
+     "q": "Nathanael asked, \"Can anything good come from ___?\"",
+     "c": [
+      "Nazareth",
+      "Cana",
+      "Rome",
+      "Egypt"
+     ],
+     "a": 0
     }
-  ]
+   ]
+  }
+ ]
 }

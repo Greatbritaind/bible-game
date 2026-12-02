@@ -335,8 +335,25 @@ function parseSets(text: string): { qs: GCQ[]; errors: string[] } {
 }
 const toText = (st: GCSet) => st.qs.map((q) => [q.q, ...q.c.map((c, i) => (i === q.a ? "* " : "") + c)].join("\n")).join("\n\n");
 
+// picture answers ([name] or [name|label]) use the game's picture list (public/gcpics)
+let picNames: Record<string, string> = {};
+void fetch("gcpics/index.json").then((r) => r.json()).then((j) => {
+  picNames = j;
+  $("gc-pic-list").textContent = Object.keys(j).join(", ");
+}).catch(() => ($("gc-pic-list").textContent = "(couldn't load the list)"));
+const badPictures = (qs: GCQ[]) => {
+  const bad = new Set<string>();
+  for (const q of qs) for (const c of q.c) {
+    const m = /^\[([a-z0-9_]+)(?:\|[^\]]+)?\]$/i.exec(c.trim());
+    if (m && Object.keys(picNames).length && !picNames[m[1].toLowerCase()]) bad.add(m[1]);
+  }
+  return [...bad].map((n) => `There's no picture called [${n}]. Check the list under the box.`);
+};
+
 function checkEditor() {
-  const { qs, errors } = parseSets($<HTMLTextAreaElement>("gc-text").value);
+  const parsed = parseSets($<HTMLTextAreaElement>("gc-text").value);
+  const qs = parsed.qs;
+  const errors = [...parsed.errors, ...badPictures(parsed.qs)];
   const el = $("gc-check");
   el.className = "gc-check " + (errors.length ? "bad" : qs.length ? "good" : "");
   el.textContent = errors.length ? errors.slice(0, 5).join("\n") + (errors.length > 5 ? `\n…and ${errors.length - 5} more.` : "") : qs.length ? `✔ ${qs.length} questions look good.` : "";
@@ -357,7 +374,7 @@ $<HTMLFormElement>("gc-editor").onsubmit = (e) => {
   e.preventDefault();
   const title = $<HTMLInputElement>("gc-title").value.trim();
   const { qs, errors } = parseSets($<HTMLTextAreaElement>("gc-text").value);
-  if (errors.length) { checkEditor(); return; }
+  if (errors.length || badPictures(qs).length) { checkEditor(); return; }
   if (!qs.length) { $("gc-check").textContent = "Add at least one question."; return; }
   const id = editing ?? "s" + Date.now().toString(36);
   const st = { id, title: title || "Questions", qs };

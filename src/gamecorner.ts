@@ -41,6 +41,44 @@ function shuffle<T>(a: T[]): T[] {
   return a;
 }
 const fmt = (n: number) => Math.round(n).toLocaleString();
+
+// ---------------------------------------------------------------- picture answers
+// An answer written as [name] or [name|label] shows a picture from public/gcpics (built by
+// tools/sprites/gc_pictures.py) with its label under it; the label is what gets read aloud.
+let pics: Record<string, string> = {};
+void fetch("gcpics/index.json").then((r) => r.json()).then((j) => (pics = j)).catch(() => {});
+const PIC = /^\[([a-z0-9_]+)(?:\|([^\]]+))?\]$/i;
+function answerParts(text: string): { pic: string | null; label: string } {
+  const m = PIC.exec(text.trim());
+  if (!m) return { pic: null, label: text };
+  const name = m[1].toLowerCase();
+  return { pic: name, label: m[2]?.trim() || pics[name] || name };
+}
+const label = (text: string) => answerParts(text).label;
+
+// ---------------------------------------------------------------- spaced repetition
+// Each question has a box (Leitner): 0 = never seen, 1 = missed, up to 5 = known well. A right
+// answer moves it up one box, a wrong one back to box 1. Lower boxes come up more often, so the
+// questions a student misses come back soon and the ones they know show up less.
+const BOX_WEIGHT = [6, 8, 4, 2, 1, 0.5];
+const LEARNED_BOX = 4;
+type Boxes = Record<string, number>;
+const qKey = (q: GCQuestion) => {
+  let h = 0;
+  for (const ch of q.q + "|" + q.c[q.a]) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return "q" + (h >>> 0).toString(36);
+};
+const loadBoxes = (): Boxes => { try { return JSON.parse(localStorage.getItem("gcBoxes") ?? "{}") ?? {}; } catch { return {}; } };
+const saveBoxes = (b: Boxes) => { try { localStorage.setItem("gcBoxes", JSON.stringify(b)); } catch { /* full or private */ } };
+/** Picks the next question: weighted by box, never one of the last two shown. */
+function pickQuestion(qs: GCQuestion[], boxes: Boxes, recent: number[]): number {
+  const avoid = qs.length > 3 ? recent.slice(-2) : recent.slice(-1);
+  const pool = qs.map((q, i) => ({ i, w: avoid.includes(i) && qs.length > 1 ? 0 : BOX_WEIGHT[boxes[qKey(q)] ?? 0] }));
+  const total = pool.reduce((a, p) => a + p.w, 0);
+  let r = Math.random() * total;
+  for (const p of pool) { r -= p.w; if (r <= 0 && p.w > 0) return p.i; }
+  return pool.find((p) => p.w > 0)?.i ?? 0;
+}
 const SOLO_MS = 3 * 60000;
 // Game coins (what the Tailor takes) come straight from right answers, like Gimkit's XP: kept the
 // moment they're earned, never spent by upgrades. Points are only this round's score.
@@ -152,16 +190,11 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     focusFirst();
   }
 
+  let recent: number[] = [];
   function nextQuestion() {
     const r0 = round()!;
-    if (st!.at >= st!.order.length) {
-      // went through them all: shuffle again, without repeating the last one first
-      const last = st!.order[st!.order.length - 1];
-      st!.order = shuffle([...Array(r0.qs.length).keys()]);
-      if (st!.order.length > 1 && st!.order[0] === last) st!.order.push(st!.order.shift()!);
-      st!.at = 0;
-    }
-    const qi = st!.order[st!.at];
+    const qi = pickQuestion(r0.qs, loadBoxes(), recent);
+    recent = [...recent.slice(-4), qi];
     const q = r0.qs[qi];
     cur = { qi, q, order: shuffle([...q.c.keys()]) };
     showQuestion();
@@ -175,9 +208,19 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     head.append(el("p", "gc-q", q.q), button("gc-read", "🔊", () => voice.read(spoken())));
     head.lastElementChild!.setAttribute("aria-label", "Read the question out loud");
     const grid = el("div", "gc-answers");
+    const anyPic = order.some((ci) => answerParts(q.c[ci]).pic);
+    grid.classList.toggle("gc-pics", anyPic);
     order.forEach((ci, i) => {
       const b = button(`gc-ans gc-c${i}`, "", () => answer(i));
-      b.append(el("span", "gc-key", String(i + 1)), el("span", "gc-ans-text", q.c[ci]));
+      const { pic, label: text } = answerParts(q.c[ci]);
+      b.append(el("span", "gc-key", String(i + 1)));
+      if (pic) {
+        const img = el("img", "gc-pic");
+        img.src = `gcpics/${pic}.png`;
+        img.alt = "";
+        b.append(img);
+      }
+      b.append(el("span", "gc-ans-text", text));
       grid.append(b);
     });
     const foot = el("div", "gc-foot");
@@ -190,7 +233,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     voice.say(spoken());
     setTimeout(() => grid.querySelector<HTMLButtonElement>("button")?.focus(), 30);
   }
-  const spoken = () => cur ? `${cur.q.q} ... ${cur.order.map((ci, i) => `${i + 1}: ${cur!.q.c[ci]}`).join(". ")}` : "";
+  const spoken = () => cur ? `${cur.q.q} ... ${cur.order.map((ci, i) => `${i + 1}: ${label(cur!.q.c[ci])}`).join(". ")}` : "";
 
   function answer(i: number) {
     if (view !== "q" || !cur || !st) return;
@@ -215,6 +258,13 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     }
     st.qs[key] = tally;
     st.at++;
+    // spaced repetition: move this question up a box, or back to box 1
+    const boxes = loadBoxes();
+    const bk = qKey(q);
+    const before = boxes[bk] ?? 0;
+    boxes[bk] = right ? Math.min(5, Math.max(1, before) + 1) : 1;
+    saveBoxes(boxes);
+    const justLearned = right && before < LEARNED_BOX && boxes[bk] >= LEARNED_BOX;
     keep();
     bar();
     // feedback: the right one turns green, a wrong pick turns red
@@ -228,13 +278,14 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     });
     const msg = el("div", `gc-fb ${right ? "ok" : "no"}`);
     msg.append(el("p", "gc-fb-big", right ? `✔ Right! +${COINS_PER_RIGHT + streakBonus} 🪙` : "✗ Not quite."));
-    if (!right) msg.append(el("p", "gc-fb-small", `The answer was: ${q.c[q.a]}`));
+    if (!right) msg.append(el("p", "gc-fb-small", `The answer was: ${label(q.c[q.a])}. It will come back soon!`));
+    else if (justLearned) msg.append(el("p", "gc-fb-small", "📘 You've learned this one!"));
     else if (streakBonus) msg.append(el("p", "gc-fb-small", `🔥 ${st.streak} in a row! Streak bonus: +${streakBonus} 🪙`));
     else msg.append(el("p", "gc-fb-small", `+${fmt(gained)} ⭐ points${st.streak >= 2 ? ` · 🔥 ${st.streak} in a row` : ""}`));
     const go = button("gc-next", "Next question ▶", () => { if (!roundOver()) nextQuestion(); });
     msg.append(go);
     body.querySelector(".gc-foot")?.replaceWith(msg);
-    voice.say(right ? "Right!" : `Not quite. The answer was ${q.c[q.a]}.`);
+    voice.say(right ? "Right!" : `Not quite. The answer was ${label(q.c[q.a])}.`);
     setTimeout(() => go.focus(), 30);
   }
 
@@ -273,6 +324,15 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     focusFirst();
   }
 
+  /** "You've learned 8 of 20 questions in this set." */
+  const learnedLine = () => {
+    const r0 = round();
+    if (!r0) return "";
+    const boxes = loadBoxes();
+    const n = r0.qs.filter((q) => (boxes[qKey(q)] ?? 0) >= LEARNED_BOX).length;
+    return `📘 You've learned ${n} of ${r0.qs.length} questions in this set.`;
+  };
+
   function showOver() {
     view = "over";
     body.dataset.view = "over";
@@ -282,6 +342,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
         el("p", "gc-big", "⏰ Time's up!"),
         el("p", "gc-result", won ? `You earned ${won} coins! 🪙` : "No coins this time. Keep practicing!"),
         el("p", "gc-note", `${st?.r ?? 0} right, ${st?.w ?? 0} not yet · ${fmt(st?.coins ?? 0)} ⭐ points.`),
+        el("p", "gc-result", learnedLine()),
         button("gc-next", "Back to the game ▶", () => close(true)),
       );
       voice.say(won ? `Time's up! You earned ${won} coins.` : "Time's up!");
