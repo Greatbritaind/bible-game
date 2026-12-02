@@ -322,6 +322,9 @@ module RTJMP
     when "gc_back" then run_gc_back(m)
     when "hold" then run_hold
     when "free" then run_free
+    when "new_note"
+      pbMessage(_INTL("Welcome to class!\nYour adventure starts soon."))
+      waiting_note
     end
   ensure
     @busy = false
@@ -883,6 +886,8 @@ module RTJMP
     go_back_from_corner(_INTL("\\se[GUI sel decision]Your teacher let everyone go.\nHave fun exploring!"))
   end
 
+  def self.queue_note = @queue << { "k" => "new_note" }
+
   # a new game while the class waits: start in the Game Corner, the intro comes after
   def self.hold_new_game? = $__class_hold == true
 
@@ -1075,6 +1080,7 @@ module RTJMP
           pbChangePlayer(1) if $player.character_ID < 1
           $player.name = "New player" if $player.name.to_s.empty? || $player.name == "Unnamed"
           RTJMP.gc_return = intro
+          RTJMP.queue_note
           $game_player.turn_up
         end
       end
