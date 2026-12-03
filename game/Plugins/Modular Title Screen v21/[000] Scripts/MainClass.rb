@@ -223,15 +223,11 @@ class ModularTitleScreen
   #-----------------------------------------------------------------------------
   # Restart title screen when BGM ends
   #-----------------------------------------------------------------------------
+  # (RTJ: the web player can't do a soft reset, which crashed students who left the title screen
+  # sitting until the song ended. Now the song just starts over.)
   def restart
+    @currentFrame = 0
     pbBGMStop(0)
-    51.times do
-      @viewport.tone.red -= 5
-      @viewport.tone.green -= 5
-      @viewport. tone.blue -= 5
-      updateElements
-      Graphics.update
-    end
-    raise Reset. new
+    playBGM
   end
 end
