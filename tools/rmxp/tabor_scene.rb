@@ -148,6 +148,15 @@ setv(rival, pages: [page.(base_pg, gfx: "trainer_RIVAL1", dir: 8, list: say.("#{
 stone = find.(/\ABarak stone/)
 iv(stone, :pages).each { |pg| setv(iv(pg, :graphic), character_name: "Object rock grey") }
 
+# the rubble on the summit stairs (copied from Nain's tomb rubble, which clears with the Nain
+# quest): here it stays until the stairs are built (switch 83)
+STAIRS_BUILT = 83
+evs.values.select { |e| iv(e, :name) == "Rubble" }.each do |e|
+  pg = iv(e, :pages)[0]
+  setv(e, pages: [page.(pg, list: say.("Loose rocks from the new stairs.", "The stonecutters haven't cleared them yet.")),
+                  page.(pg, gfx: "", sw: STAIRS_BUILT, through: true)])
+end
+
 # ---- what Jael dropped: in front of you, where she stood (8,8)
 e = deep(rival)
 id = evs.keys.max + 1
