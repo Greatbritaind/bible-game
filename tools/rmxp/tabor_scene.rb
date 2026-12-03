@@ -144,6 +144,10 @@ setv(jael, pages: [page.(base_pg, gfx: "NPC Zealot Woman", dir: 2, list: say.("\
                    blank.(base_pg, DONE)])
 setv(rival, pages: [page.(base_pg, gfx: "trainer_RIVAL1", dir: 8, list: say.("#{RIVAL}: Not now. I'm busy.")), blank.(base_pg, DONE)])
 
+# the Barak stone's picture (it pointed at a file that doesn't exist, so it was invisible)
+stone = find.(/\ABarak stone/)
+iv(stone, :pages).each { |pg| setv(iv(pg, :graphic), character_name: "Object rock grey") }
+
 # ---- what Jael dropped: in front of you, where she stood (8,8)
 e = deep(rival)
 id = evs.keys.max + 1

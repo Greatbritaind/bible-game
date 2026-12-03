@@ -93,7 +93,7 @@ trainer.(12, 26, 2, 3, :ZEALOTW, "Jael", "NPC Zealot Woman", "r",
          ["\\rZealot: The Son of the Father says", "\\rthe day is almost here."],
          [cmd(121, 1, [JAEL_BEATEN, JAEL_BEATEN, 0])])
 
-add.("Barak stone", 10, 28, [page.(gfx: "Object_rock", list: say.("Barak led ten thousand men", "down from Mount Tabor. (Judges 4:14)"))])
+add.("Barak stone", 10, 28, [page.(gfx: "Object rock grey", list: say.("Barak led ten thousand men", "down from Mount Tabor. (Judges 4:14)"))])
 
 # the rival: training by the stone; after Jael, he comes over and battles (once you've won, he's gone)
 RIVAL = "\\b\\v[12]"
