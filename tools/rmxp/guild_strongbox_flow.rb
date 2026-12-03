@@ -68,7 +68,7 @@ id = evs.keys.max + 1
 setv(door, id: id, name: "Nahum (door)", x: DOOR[0], y: DOOR[1])
 # when you walk in he spots you (!) and calls you over; you walk to him and talk to hear the rest
 call_over = ->(sw_ch, *boxes) {
-  [cmd(355, 0, ["pbExclaim(get_self)"]), cmd(106, 0, [20])] + say.(*boxes) + [cmd(123, 0, [sw_ch, 0])]
+  [cmd(106, 0, [16]), cmd(355, 0, ["pbExclaim(get_self)"]), cmd(106, 0, [20])]   # wait for the fade-in first + say.(*boxes) + [cmd(123, 0, [sw_ch, 0])]
 }
 setv(door, pages: [
   page.(old[0], trigger: 3, list: call_over.("B", "\\bNahum: You there! Over here!", "\\bI have bad news.")),
