@@ -32,3 +32,25 @@ for y in range(32):
 dst.paste(left, (6 * 32, 157 * 32))
 dst.save(T + "Gyms interior.png")
 print("left dock edge at row 157, col 6")
+
+# The three under-dock shadow tiles (row 156, cols 5-7: left leg, right leg, plain shadow), redrawn
+# clean: the dark underside line on top, then one even shadow down to the same depth on every tile
+# (the cut from FireRed had holes where its water ripples were), and the posts in their own spots.
+LIP, SHADOW = (58, 44, 27, 255), (24, 32, 56, 120)
+POST, FILL = (58, 44, 27, 255), (88, 67, 41, 255)
+def shadow_tile(post_x):
+    t = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    for y in range(32):
+        for x in range(32):
+            if y < 2: t.putpixel((x, y), LIP)
+            elif y < 16: t.putpixel((x, y), SHADOW)
+    if post_x is not None:
+        for y in range(2, 8):
+            for x in range(post_x, post_x + 10):
+                inner = 2 <= x - post_x < 8 and y < 6
+                t.putpixel((x, y), FILL if inner else POST)
+    return t
+for col, px in ((5, 2), (6, 20), (7, None)):
+    dst.paste(shadow_tile(px), (col * 32, 156 * 32))
+dst.save(T + "Gyms interior.png")
+print("dock shadow tiles redrawn")
