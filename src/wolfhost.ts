@@ -2,7 +2,7 @@
 // It hands out the sealed roles, counts tasks, checks scatters, runs meetings and votes, and
 // decides who wins. The database calls come in through HostDB so this can be tested on its own.
 import type { GCQuestion as GCQ } from "./mp";
-import { SCATTER_COOLDOWN_MS, TASKS_EACH, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
+import { QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
 
 export interface HostDB {
   set(path: string, v: unknown): Promise<void>;
@@ -10,7 +10,7 @@ export interface HostDB {
   on(path: string, cb: (v: unknown) => void): () => void;
   now(): number;
 }
-type Spot = { x?: number; y?: number; s?: string; n?: string; t?: number };
+type Spot = { m?: number; x?: number; y?: number; s?: string; n?: string; t?: number };
 export interface WolfOpts {
   map: number;
   qs: GCQ[];
@@ -34,9 +34,11 @@ export class WolfHost {
   private keys: Record<string, string> = {};
   private seen: Record<string, { tag: number; report: number; alarm: number; tasks: Set<string> }> = {};
   private votes: Record<string, string> = {};
-  private alarmsUsed = new Set<string>();
+  private alarmsUsed = new Map<string, number>();
   private lastScatter: Record<string, number> = {};
+  /** where each student is (the village and each house are separate maps) */
   private spots: Record<string, Spot> = {};
+  private byMap: Record<number, Record<string, Spot>> = {};
   private stops: (() => void)[] = [];
   private timer = 0;
   private busy = false;
@@ -58,7 +60,14 @@ export class WolfHost {
       this.onChange();
     }));
     this.stops.push(this.db.on(`${this.base()}/answers/wa_${this.g.id}`, (v) => { void this.onActs((v ?? {}) as Record<string, WolfActs>); }));
-    this.stops.push(this.db.on(`${this.base()}/maps/${this.o.map}`, (v) => { this.spots = (v ?? {}) as Record<string, Spot>; this.onChange(); }));
+    const maps = WOLF_MAPS.includes(this.o.map) ? WOLF_MAPS : [this.o.map];
+    for (const m of maps) this.stops.push(this.db.on(`${this.base()}/maps/${m}`, (v) => {
+      this.byMap[m] = (v ?? {}) as Record<string, Spot>;
+      const all: Record<string, Spot> = {};
+      for (const [mm, list] of Object.entries(this.byMap)) for (const [u, p] of Object.entries(list)) if (p && (!all[u] || (Number(p.t) || 0) >= (Number(all[u].t) || 0))) all[u] = { ...p, m: Number(mm) };
+      this.spots = all;
+      this.onChange();
+    }));
     this.timer = window.setInterval(() => void this.tick(), 500);
     await this.write();
   }
@@ -70,12 +79,12 @@ export class WolfHost {
   count(role: "sheep" | "wolf") { return Object.keys(this.roles).filter((u) => this.roles[u] === role && this.awake(u)).length; }
   private near(a: string, b: string, d: number) {
     const p = this.spots[a], q = this.spots[b];
-    if (!p || !q) return false;
+    if (!p || !q || p.m !== q.m) return false;
     return Math.abs(Number(p.x) - Number(q.x)) + Math.abs(Number(p.y) - Number(q.y)) <= d;
   }
-  private nearSpot(a: string, x: number, y: number, d: number) {
+  private nearSpot(a: string, m: number, x: number, y: number, d: number) {
     const p = this.spots[a];
-    return !!p && Math.abs(Number(p.x) - x) + Math.abs(Number(p.y) - y) <= d;
+    return !!p && p.m === m && Math.abs(Number(p.x) - x) + Math.abs(Number(p.y) - y) <= d;
   }
 
   // ---- the clock
@@ -144,10 +153,10 @@ export class WolfHost {
           const to = String(a.tag.to);
           const now = this.db.now();
           if (this.roles[u] === "wolf" && this.awake(u) && this.roles[to] === "sheep" && this.awake(to) && now >= g.calm
-              && now - (this.lastScatter[u] ?? 0) >= SCATTER_COOLDOWN_MS - 2000 && this.near(u, to, 2)) {
+              && now - (this.lastScatter[u] ?? 0) >= (a.quick ? QUICK_COOLDOWN_MS : SCATTER_COOLDOWN_MS) - 2000 && this.near(u, to, 2)) {
             this.lastScatter[u] = now;
             const p = this.spots[to] ?? {};
-            g.asleep[to] = { n: this.nm(to), x: Number(p.x) | 0, y: Number(p.y) | 0, s: String(p.s ?? SPRITE), body: true } as Sleeper;
+            g.asleep[to] = { n: this.nm(to), m: Number(p.m) | 0, x: Number(p.x) | 0, y: Number(p.y) | 0, s: String(p.s ?? SPRITE), body: true } as Sleeper;
             this.say(`🐺 ${this.nm(u)} scattered ${this.nm(to)}.`);
             changed = true;
           }
@@ -156,12 +165,13 @@ export class WolfHost {
         if ((a.report?.seq ?? 0) > s.report) {
           s.report = a.report.seq;
           const b = g.asleep[String(a.report.body)];
-          if (this.awake(u) && b?.body && this.nearSpot(u, b.x, b.y, 2)) { await this.meeting(`${this.nm(u)} found ${b.n} asleep!`); return; }
+          if (this.awake(u) && b?.body && this.nearSpot(u, b.m, b.x, b.y, 2)) { await this.meeting(`${this.nm(u)} found ${b.n} asleep!`); return; }
         }
         // the alarm
         if ((a.alarm?.seq ?? 0) > s.alarm) {
           s.alarm = a.alarm.seq;
-          if (this.awake(u) && !this.alarmsUsed.has(u)) { this.alarmsUsed.add(u); await this.meeting(`${this.nm(u)} rang the alarm!`); return; }
+          const used = this.alarmsUsed.get(u) ?? 0;
+          if (this.awake(u) && used < 1 + Math.min(3, Number(a.bells) | 0)) { this.alarmsUsed.set(u, used + 1); await this.meeting(`${this.nm(u)} rang the alarm!`); return; }
         }
       } else {
         s.tag = Math.max(s.tag, a.tag?.seq ?? 0);
@@ -201,7 +211,7 @@ export class WolfHost {
     } else {
       const out = top[0];
       const p = this.spots[out] ?? {};
-      g.asleep[out] = { n: this.nm(out), x: Number(p.x) | 0, y: Number(p.y) | 0, s: String(p.s ?? ""), body: false };
+      g.asleep[out] = { n: this.nm(out), m: Number(p.m) | 0, x: Number(p.x) | 0, y: Number(p.y) | 0, s: String(p.s ?? ""), body: false };
       g.result = { out, name: this.nm(out), wolf: this.roles[out] === "wolf", skipped: false };
       this.say(`🗳️ ${this.nm(out)} was sent out (${top[1]} votes). ${this.roles[out] === "wolf" ? "A wolf!" : "Not a wolf."}`);
     }

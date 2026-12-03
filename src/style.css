@@ -957,3 +957,7 @@ kbd {
 .wolf-ans:disabled { opacity: .55; } .wolf-ans.right { opacity: 1; outline: 4px solid #1d6b33; } .wolf-ans.wrong { opacity: 1; outline: 4px solid #8e2b25; }
 .wolf-card-msg { margin: 10px 0 0; font-size: 17px; font-weight: 700; }
 .wolf-card-x { position: absolute; top: 8px; right: 10px; border: 0; background: transparent; font-size: 20px; cursor: pointer; }
+.wolf-shop { display: grid; gap: 8px; }
+.wolf-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 12px; font: inherit; text-align: left; color: #1b2347; background: #fff; border: 3px solid #1b2347; border-radius: 8px; cursor: pointer; }
+.wolf-item b { font-size: 18px; } .wolf-item span { grid-column: 1; font-size: 15px; } .wolf-item em { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-style: normal; font-weight: 700; font-size: 18px; }
+.wolf-item:disabled { opacity: .5; cursor: default; } .wolf-item:not(:disabled):hover { background: #fff3d6; }

@@ -271,6 +271,28 @@ export class Engine {
           bm.ctx.fillRect(x, y, w, h);
         }
       },
+      // the wolves' night (src/ruby/multiplayer.rb): fill dark, then soft round holes for the lights
+      bmp_dark: (id: number, a: number, lights: string) => {
+        const bm = this.bitmaps.get(id);
+        if (!bm) return;
+        bm.ver++;
+        const ctx = bm.ctx;
+        ctx.clearRect(0, 0, bm.w, bm.h);
+        ctx.fillStyle = `rgba(3,5,16,${Math.min(1, a / 255)})`;
+        ctx.fillRect(0, 0, bm.w, bm.h);
+        ctx.globalCompositeOperation = "destination-out";
+        for (const l of lights.split(";")) {
+          const [x, y, r] = l.split(",").map(Number);
+          if (!(r > 0)) continue;
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, "rgba(0,0,0,1)");
+          g.addColorStop(0.55, "rgba(0,0,0,1)");
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = g;
+          ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        ctx.globalCompositeOperation = "source-over";
+      },
       bmp_gradient: (id: number, x: number, y: number, w: number, h: number, c1: string, c2: string, vertical: number) => {
         const bm = this.bitmaps.get(id);
         if (!bm || w <= 0 || h <= 0) return;

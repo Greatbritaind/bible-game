@@ -12,7 +12,7 @@ import { CTL, MP_CAPACITY, MPI_CAPACITY, type SharedBuffers } from "./shared";
 
 export interface Other { id: string; n: string; x: number; y: number; d: number; s: string; e?: number; es?: number; t?: number }
 type Json = Record<string, unknown>;
-import type { WolfGame, WolfActs } from "./wolves";
+import { MEET_MAP, WOLF_MAPS, type WolfGame, type WolfActs } from "./wolves";
 
 /** The little database API both servers provide. */
 export interface DB {
@@ -388,7 +388,7 @@ export class ClassPlay {
     if (!this.code || !db) return;
     const [m, x, y, d, s, n, place] = state.split("|");
     const map = Number(m);
-    const me = { n: n ?? "", x: Number(x), y: Number(y), d: Number(d), s: s ?? "" };
+    const me = { n: this.disguised() || (n ?? ""), x: Number(x), y: Number(y), d: Number(d), s: s ?? "" };
     const base = `sessions/${this.code}`;
     if (map !== this.map) {
       if (this.map >= 0) { db.keepOnDisconnect(`${base}/maps/${this.map}/${db.uid}`); void db.remove(`${base}/maps/${this.map}/${db.uid}`).catch(() => {}); }
@@ -396,7 +396,7 @@ export class ClassPlay {
       const path = `${base}/maps/${map}/${db.uid}`;
       db.removeOnDisconnect(path);
       void db.set(path, { ...me, t: db.stamp() }).catch((e) => console.warn("class: could not share position", e));
-      void db.update(`${base}/who/${db.uid}`, { n: me.n, p: place ?? "", t: db.stamp(), ...(this.profile ?? {}) }).catch(() => {});
+      void db.update(`${base}/who/${db.uid}`, { n: n ?? "", p: place ?? "", t: db.stamp(), ...(this.profile ?? {}) }).catch(() => {});
       this.stopMap?.();
       this.stopMap = db.onValue(`${base}/maps/${map}`, (v) => {
         const all = (v ?? {}) as Record<string, Omit<Other, "id">>;
@@ -641,6 +641,20 @@ export class ClassPlay {
   }
 
   // ---------------------------------------------------------------- Wolves Among the Sheep
+  /** Sheep's clothing: classmates see this name instead of mine for a while */
+  private disguise = { n: "", until: 0, timer: 0 };
+  private disguised = () => (this.disguise.until > Date.now() ? this.disguise.n : "");
+  disguiseAs(name: string, ms: number) {
+    const db = this.db;
+    clearTimeout(this.disguise.timer);
+    this.disguise = { n: name.slice(0, 16), until: Date.now() + ms, timer: 0 };
+    const real = () => (this.lastState.split("|")[5] ?? this.myName);
+    const put = (nm: string) => { if (db && this.code && this.map >= 0) void db.update(`sessions/${this.code}/maps/${this.map}/${db.uid}`, { n: nm }).catch(() => {}); };
+    put(this.disguise.n);
+    this.disguise.timer = window.setTimeout(() => { this.disguise.until = 0; put(real()); }, ms);
+  }
+  /** the night on the wolves map: how far I can see (tiles; 0: no dark) and running shoes */
+  wolfLook(light: number, shoes: boolean) { this.send({ k: "wolf_light", r: light, shoes }); }
   wolves: WolfGame | null = null;
   onWolves: () => void = () => {};
   /** the game asks for a task question at a station (the card closes with gcClosed) */
@@ -648,6 +662,8 @@ export class ClassPlay {
   /** action button facing a classmate (uid) or a sleeping classmate (body: true) */
   onWolfAct: (target: string, body: boolean) => void = () => {};
   onWolfAlarm: () => void = () => {};
+  /** the market tent on the wolves map (the card closes with gcClosed) */
+  onWolfShop: () => void = () => {};
   private wolfIn = "";
   private wolfBackTimer = 0;
   private wolfSent = "";
@@ -677,9 +693,9 @@ export class ClassPlay {
     if (w && w.state !== "done" && w.map > 0) {
       clearTimeout(this.wolfBackTimer);
       this.wolfBackTimer = 0;
-      if (this.wolfIn !== w.id) { this.wolfIn = w.id; this.wolfSent = ""; this.send({ k: "wolf_go", map: w.map }); }
+      if (this.wolfIn !== w.id) { this.wolfIn = w.id; this.wolfSent = ""; this.send({ k: "wolf_go", map: w.map, maps: WOLF_MAPS.includes(w.map) ? WOLF_MAPS : [w.map], meet: WOLF_MAPS.includes(w.map) ? MEET_MAP : w.map }); }
       const me = w.asleep[this.uid];
-      const bodies = Object.entries(w.asleep).filter(([id, z]) => z.body && id !== this.uid).map(([id, z]) => ({ uid: id, n: z.n, x: z.x, y: z.y, s: z.s }));
+      const bodies = Object.entries(w.asleep).filter(([id, z]) => z.body && id !== this.uid).map(([id, z]) => ({ uid: id, n: z.n, m: Number(z.m) || w.map, x: z.x, y: z.y, s: z.s }));
       const frozen = w.state === "join" || w.state === "meeting" || w.state === "vote" || w.state === "result";
       const key = JSON.stringify([me ? 1 : 0, bodies, frozen, w.state === "meeting" ? w.meeting?.id : ""]);
       if (key !== this.wolfSent) {
@@ -766,6 +782,7 @@ export class ClassPlay {
     if (k === "wolf_task") { this.onWolfTask(String(m.station ?? "").slice(0, 60)); return; }
     if (k === "wolf_act") { this.onWolfAct(String(m.target ?? ""), !!m.body); return; }
     if (k === "wolf_alarm") { this.onWolfAlarm(); return; }
+    if (k === "wolf_shop") { this.onWolfShop(); return; }
     if (k === "ack") {
       const upto = Number(m.id);
       this.inbox = this.inbox.filter((x) => x.id > upto);

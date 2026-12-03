@@ -111,6 +111,7 @@ module RTJMP
     update_emotes
     update_zones
     update_bodies
+    update_dark
     @fc_stray = 0 unless $game_map.map_id == FC_MAP
     return if @busy
     check_fc_room if safe?
@@ -125,7 +126,7 @@ module RTJMP
     end
     run_queue if !@queue.empty? && safe?
     if @active && safe? && Input.trigger?(Input::USE)
-      @wolf_on && $game_map.map_id == @wolf_map ? wolf_action : talk_to_classmate
+      @wolf_on && wolf_here? ? wolf_action : talk_to_classmate
     end
   rescue StandardError => e
     puts "[mp] #{e.class}: #{e.message} #{e.backtrace&.first}" if $__debug
@@ -201,7 +202,11 @@ module RTJMP
       tag.x = g.screen_x - NAME_W / 2
       tag.y = g.screen_y - 70
       tag.z = 3500
-      tag.visible = sp.visible
+      # the wolves' night: classmates out of the light can't be seen
+      seen = lit(g.screen_x, g.screen_y - 16)
+      sp.opacity = (255 * seen).round
+      tag.visible = sp.visible && seen > 0.05
+      tag.opacity = (255 * seen).round
     end
   end
 
@@ -351,6 +356,8 @@ module RTJMP
     when "wolf_go"
       @wolf_on = true
       @wolf_map = m["map"].to_i
+      @wolf_maps = (m["maps"].is_a?(Array) ? m["maps"].map(&:to_i) : []) | [@wolf_map]
+      @meet_map = m["meet"].to_i > 0 ? m["meet"].to_i : @wolf_map
       @queue.reject! { |q| q["k"] == "wolf_back" }
       @queue << m
     when "wolf_back"
@@ -360,6 +367,9 @@ module RTJMP
     when "wolf_meet", "wolf_sleep" then @queue << m
     when "wolf_freeze" then @wolf_frozen = m["on"] ? true : false
     when "wolf_bodies" then @wolf_bodies = (m["list"].is_a?(Array) ? m["list"] : [])
+    when "wolf_light"
+      @wolf_light = m["r"].to_i.clamp(0, 12)
+      @wolf_shoes = m["shoes"] ? true : false
     when "hold", "free"
       # only the latest one counts, but a "free" right behind a "hold" that hasn't run yet still
       # starts them in the Game Corner (with the door open)
@@ -1000,9 +1010,12 @@ module RTJMP
     e ? [e.x, e.y] : [data.width / 2, data.height / 2]
   end
 
+  # the village and its houses (each house inside is its own map)
+  def self.wolf_here?(map = $game_map&.map_id) = !map.nil? && (@wolf_maps || [@wolf_map]).include?(map)
+
   def self.run_wolf_go
     return unless @wolf_on && @wolf_map.to_i > 0
-    return if $game_map.map_id == @wolf_map
+    return if wolf_here?
     unless [GC_MAP, FC_MAP].include?($game_map.map_id) && gc_return
       released = gc_released
       self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction] unless [GC_MAP, FC_MAP].include?($game_map.map_id)
@@ -1018,7 +1031,7 @@ module RTJMP
   def self.run_wolf_back
     return if @wolf_on
     wolf_wake
-    return unless $game_map.map_id == @wolf_map
+    return unless wolf_here?
     keep = gc_released
     self.gc_return ||= GC_OUTSIDE
     teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
@@ -1029,21 +1042,34 @@ module RTJMP
     @wolf_asleep = false
     @wolf_frozen = false
     @wolf_bodies = []
+    @wolf_light = 0
+    @wolf_shoes = false
     $game_player.opacity = 255
     $game_player.through = false
   end
 
   # everyone in a ring around the meeting spot, facing the middle
   def self.run_wolf_meet(i, of)
-    return unless $game_map.map_id == @wolf_map
-    cx, cy = wolf_spot(@wolf_map, "Meeting")
+    return unless wolf_here?
+    meet = @meet_map || @wolf_map
+    cx, cy = wolf_spot(meet, "Meeting")
     of = [of, 1].max
     r = of > 14 ? 4 : of > 8 ? 3 : 2
     a = 2 * Math::PI * i / of
     spots = [[cx + (r * Math.cos(a)).round, cy + (r * Math.sin(a)).round]]
     spots += (-1..1).flat_map { |dx| (-1..1).map { |dy| [spots[0][0] + dx, spots[0][1] + dy] } }
-    x, y = spots.find { |sx, sy| $game_map.valid?(sx, sy) && $game_map.passable?(sx, sy, 0) } || [cx, cy]
+    dx, dy = cx - spots[0][0], cy - spots[0][1]
+    dir = dx.abs > dy.abs ? (dx > 0 ? 6 : 4) : (dy > 0 ? 2 : 8)
     pbSEPlay("GUI sel decision") rescue nil
+    # everyone to the synagogue first (from a house or the village)
+    if $game_map.map_id != meet
+      teleport(meet, cx, cy, dir)
+      x, y = spots.find { |sx, sy| $game_map.valid?(sx, sy) && $game_map.passable?(sx, sy, 0) } || [cx, cy]
+      $game_player.moveto(x, y)
+      $game_player.center(x, y) rescue nil
+      return
+    end
+    x, y = spots.find { |sx, sy| $game_map.valid?(sx, sy) && $game_map.passable?(sx, sy, 0) } || [cx, cy]
     pbFadeOutIn do
       $game_player.moveto(x, y)
       $game_player.center(x, y) rescue nil
@@ -1065,12 +1091,27 @@ module RTJMP
     pbMessage(_INTL("You're a ghost now. Walk anywhere\nand keep doing tasks to help the sheep!"))
   end
 
-  def self.wolf_frozen? = @wolf_frozen == true && @wolf_on == true && $game_map&.map_id == @wolf_map
+  def self.wolf_frozen? = @wolf_frozen == true && @wolf_on == true && wolf_here?
+  def self.wolf_shoes? = @wolf_shoes == true && @wolf_on == true && wolf_here?
 
   # a task station (map event): the page asks a question
   def self.wolf_task(name)
-    return pbMessage(_INTL("A place to work.")) unless @active && @wolf_on && $game_map.map_id == @wolf_map
+    return pbMessage(_INTL("A place to work.")) unless @active && @wolf_on && wolf_here?
     open_card({ "k" => "wolf_task", "station" => name.to_s })
+  end
+
+  # the village well: draw water (a task) or ring the alarm
+  def self.wolf_well
+    return pbMessage(_INTL("A deep well. The water is cold.")) unless @active && @wolf_on && wolf_here?
+    c = pbMessage(_INTL("The village well."), [_INTL("Draw water"), _INTL("Ring the alarm!"), _INTL("Leave it")], 3)
+    wolf_task("Draw water") if c == 0
+    wolf_alarm if c == 1
+  end
+
+  # the market tent: spend stars (the page shows the shop)
+  def self.wolf_shop
+    return pbMessage(_INTL("The market tent is closed tonight.")) unless @active && @wolf_on && wolf_here?
+    open_card({ "k" => "wolf_shop" })
   end
 
   def self.wolf_alarm
@@ -1097,7 +1138,7 @@ module RTJMP
 
   # the sleeping ones, lying down where they fell (with Zzz)
   def self.update_bodies
-    want = on_map? && @wolf_on && $game_map.map_id == @wolf_map ? (@wolf_bodies || []) : []
+    want = on_map? && @wolf_on && wolf_here? ? (@wolf_bodies || []).select { |z| z["m"].to_i == $game_map.map_id } : []
     key = want.map { |z| [z["uid"], z["x"], z["y"]] }
     if key != @bodies_key
       @bodies_key = key
@@ -1130,7 +1171,66 @@ module RTJMP
       zz.x = ch.screen_x + 4
       zz.y = ch.screen_y - 46 + ((Graphics.frame_count / 20) % 2) * 3
       zz.z = sp.z + 1
+      seen = lit(ch.screen_x, ch.screen_y - 16)
+      sp.opacity = (255 * seen).round
+      zz.opacity = (255 * seen).round
     end
+  end
+
+  # ---------------------------------------------------------------- the wolves' night
+  # A dark night on the wolves map: each student sees a soft circle around them (@wolf_light tiles,
+  # set by the page: bigger with a Lantern or as a ghost); events named "Torch N" light N tiles
+  # around them. Classmates and sleeping students outside the light are hidden. The page draws the
+  # dark picture (bmp_dark in src/engine.ts: dark everywhere, soft holes for the lights).
+  DARK = 228        # how dark the dark is (0..255)
+  def self.dark_on? = on_map? && @wolf_on && wolf_here? && @wolf_light.to_i > 0
+
+  # the lights on screen: [x, y, radius in pixels]
+  def self.lights
+    out = [[$game_player.screen_x, $game_player.screen_y - 16, @wolf_light.to_i * 32 + 16]]
+    if @torch_map != $game_map.map_id
+      @torch_map = $game_map.map_id
+      @torches = $game_map.events.values.filter_map { |e| (t = e.name.to_s[/\ATorch\s*(\d+)/i, 1]) ? [e, t.to_i] : nil }
+    end
+    (@torches || []).each { |e, t| out << [e.screen_x, e.screen_y - 16, t * 32 + 16] }
+    out
+  end
+
+  # how well a spot on screen can be seen: 1 in the light, fading to 0 at the edge of it
+  def self.lit(x, y)
+    return 1.0 unless dark_on?
+    best = 0.0
+    (@lights_now || lights).each do |lx, ly, r|
+      d = Math.hypot(x - lx, y - ly)
+      v = d < r * 0.7 ? 1.0 : d > r ? 0.0 : (r - d) / (r * 0.3)
+      best = v if v > best
+    end
+    best
+  end
+
+  def self.update_dark
+    unless dark_on?
+      if @dark
+        @dark.bitmap&.dispose
+        @dark.dispose
+        @dark = nil
+        @lights_now = nil
+        @dark_key = nil
+      end
+      return
+    end
+    vp = Spriteset_Map.viewport
+    if @dark.nil? || @dark.disposed? || @dark.viewport != vp
+      @dark = Sprite.new(vp)
+      @dark.bitmap = Bitmap.new(Graphics.width, Graphics.height)
+      @dark.z = 3450
+      @dark_key = nil
+    end
+    @lights_now = lights
+    key = @lights_now.map { |x, y, r| [x.round, y.round, r] }
+    return if key == @dark_key
+    @dark_key = key
+    RGSSRuntime.call(:bmp_dark, @dark.bitmap.__id, DARK, key.map { |x, y, r| "#{x},#{y},#{r}" }.join(";"))
   end
 
   # Power-ups: slowed (half speed) or frozen (can't move) for a few seconds
@@ -1422,6 +1522,7 @@ module RTJMPFxPlayer
   end
 
   def move_speed=(val)
+    val = [val + 1, 5].min if RTJMP.wolf_shoes? && !@move_route_forcing   # running shoes (wolves market)
     val = [val, 2].min if RTJMP.fx?("slow") && !@move_route_forcing
     super(val)
   end

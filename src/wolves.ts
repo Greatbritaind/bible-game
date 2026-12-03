@@ -2,6 +2,8 @@
 // in sheep's clothing", Matthew 7:15). Shared by the teacher's page (host.ts runs the game) and the
 // students' page (wolfplay.ts).
 //
+//  - Everyone goes to the wolves village (map 137, with houses 138..143). It's night: each student
+//    sees only a small circle around them (torches light more).
 //  - Everyone goes to the wolves map. Each student is secretly a 🐑 sheep or a 🐺 wolf.
 //  - Sheep walk to task stations and answer a question to do the task; the class's task bar fills.
 //  - Wolves answer questions too (at stations, to look busy): right answers charge their next
@@ -19,17 +21,33 @@
 //  - answers/wa_<id>/<uid> {ok, tasks, tag, report, alarm, vote}: what the student did (the same).
 import type { GCQuestion as GCQ } from "./mp";
 
-/** The wolves map: set when the map is built (0: not ready yet) */
-export const WOLF_MAP = 0;
+/** The wolves village (map 137): everyone starts here (tools/rmxp/wolves_village.rb) */
+export const WOLF_MAP = 137;
+/** the village and its houses (each house inside is its own map) */
+export const WOLF_MAPS = [137, 138, 139, 140, 141, 142, 143];
+/** the synagogue: where meetings happen */
+export const MEET_MAP = 143;
 /** tasks each sheep does to fill their part of the task bar */
 export const TASKS_EACH = 4;
 /** right answers a wolf needs for one scatter */
 export const CHARGE_NEEDED = 2;
 /** a wolf can't scatter again for this long (also right after a meeting) */
 export const SCATTER_COOLDOWN_MS = 20000;
+/** ...or this long with Quick paws */
+export const QUICK_COOLDOWN_MS = 10000;
+
+/** The market tent: things to buy with ⭐ stars (one star for every right answer in this game). */
+export type ShopItem = "lantern" | "bell" | "shoes" | "cloak" | "paws";
+export const SHOP: { id: ShopItem; name: string; price: number; who: "sheep" | "wolf" | "all"; what: string }[] = [
+  { id: "shoes", name: "👟 Running shoes", price: 2, who: "all", what: "Walk faster for the rest of the game." },
+  { id: "lantern", name: "🏮 Lantern", price: 3, who: "sheep", what: "A bigger light: see farther in the dark." },
+  { id: "bell", name: "🔔 Bell", price: 4, who: "sheep", what: "Ring the alarm one more time." },
+  { id: "paws", name: "🐾 Quick paws", price: 3, who: "wolf", what: "Wait only 10 seconds between scatters." },
+  { id: "cloak", name: "🧥 Sheep's clothing", price: 4, who: "wolf", what: "For 20 seconds your name shows as someone else's." },
+];
 
 export type WolfPhase = "join" | "play" | "meeting" | "vote" | "result" | "done";
-export interface Sleeper { n: string; x: number; y: number; s: string; body: boolean }
+export interface Sleeper { n: string; m: number; x: number; y: number; s: string; body: boolean }
 export interface WolfGame {
   id: string;
   state: WolfPhase;
@@ -59,8 +77,11 @@ export interface WolfActs {
   report: { seq: number; body: string };
   alarm: { seq: number };
   vote: { meeting: string; to: string };
+  /** bought at the market: extra alarms (Bell), shorter wait between scatters (Quick paws) */
+  bells: number;
+  quick: boolean;
 }
-export const emptyActs = (n: string): WolfActs => ({ ok: true, n, tasks: {}, tag: { seq: 0, to: "" }, report: { seq: 0, body: "" }, alarm: { seq: 0 }, vote: { meeting: "", to: "" } });
+export const emptyActs = (n: string): WolfActs => ({ ok: true, n, tasks: {}, tag: { seq: 0, to: "" }, report: { seq: 0, body: "" }, alarm: { seq: 0 }, vote: { meeting: "", to: "" }, bells: 0, quick: false });
 
 // ---------------------------------------------------------------- sealing roles
 // A simple lock: the text XOR a stream made from SHA-256(key + counter). Good enough to keep a

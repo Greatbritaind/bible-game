@@ -1,7 +1,7 @@
 // Wolves Among the Sheep (students): the role card, the task questions, scattering, meetings and
 // voting. The rules and the database layout are in wolves.ts; the teacher's page runs the game.
 import type { ClassPlay } from "./mp";
-import { CHARGE_NEEDED, SCATTER_COOLDOWN_MS, TASKS_EACH, emptyActs, newKey, unseal, type WolfActs, type WolfGame } from "./wolves";
+import { CHARGE_NEEDED, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const RIGHT_COINS = 3;
@@ -28,7 +28,10 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let acts: WolfActs = emptyActs("");
   let charge = 0;
   let coolUntil = 0;
-  let alarmUsed = false;
+  let alarmsLeft = 1;
+  let stars = 0;                            // one for every right answer; spent at the market
+  let owned = new Set<ShopItem>();
+  let lookSent = "";
   let news = "";
   let newsTimer = 0;
   let spoken = "";
@@ -59,7 +62,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     acts = emptyActs(play.myName);
     charge = 0;
     coolUntil = 0;
-    alarmUsed = false;
+    alarmsLeft = 1;
+    stars = 0;
+    owned = new Set();
     await play.wolfKey(g.id, key);
   }
   let learning = false;
@@ -103,13 +108,14 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
         if (i === q.a) {
           b.classList.add("right");
           pay(`${gid}:${station}:${Date.now()}`, RIGHT_COINS);
+          stars++;
           if (role === "wolf") {
             charge = Math.min(CHARGE_NEEDED, charge + 1);
-            msg.textContent = charge >= CHARGE_NEEDED ? "✔ Right! ⚡ Fully charged. Find a sheep..." : `✔ Right! ⚡ ${charge}/${CHARGE_NEEDED}`;
+            msg.textContent = (charge >= CHARGE_NEEDED ? "✔ Right! ⚡ Fully charged. Find a sheep..." : `✔ Right! ⚡ ${charge}/${CHARGE_NEEDED}`) + " +1 ⭐";
           } else {
             acts.tasks[station] = true;
             save();
-            msg.textContent = `✔ Right! Task done (${myTasks()}/${TASKS_EACH}).`;
+            msg.textContent = `✔ Right! Task done (${myTasks()}/${TASKS_EACH}). +1 ⭐`;
           }
           voice.say("Right!");
           setTimeout(close, 1200);
@@ -149,7 +155,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (now < g.calm || now < coolUntil) { tell(`⏳ Wait ${Math.ceil((Math.max(g.calm, coolUntil) - now) / 1000)} seconds before you scatter again.`); return; }
     if (charge < CHARGE_NEEDED) { tell(`⚡ Not charged yet (${charge}/${CHARGE_NEEDED}). Answer questions at the work spots!`); return; }
     charge = 0;
-    coolUntil = now + SCATTER_COOLDOWN_MS;
+    coolUntil = now + (owned.has("paws") ? QUICK_COOLDOWN_MS : SCATTER_COOLDOWN_MS);
     acts.tag = { seq: acts.tag.seq + 1, to: target };
     save();
     tell(`🐺 You scattered ${name(target)}!`);
@@ -158,12 +164,72 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const g = w();
     if (!g || g.state !== "play" || !role || role === "late") return;
     if (g.asleep[me()]) { tell("👻 Ghosts can't ring the alarm."); return; }
-    if (alarmUsed) { tell("You already rang the alarm this game."); return; }
-    alarmUsed = true;
+    if (alarmsLeft <= 0) { tell(owned.has("bell") ? "You've used all your alarms this game." : "You already rang the alarm this game. (A 🔔 Bell from the market gives you one more.)"); return; }
+    alarmsLeft--;
     acts.alarm = { seq: acts.alarm.seq + 1 };
     save();
     tell("📢 You rang the alarm! Meeting!");
   };
+  // ---- the market tent: spend ⭐ stars
+  function shop() {
+    const g = w();
+    if (!g || g.state !== "play" || !role || role === "late") { tell("The market is closed right now."); play.gcClosed(false); return; }
+    cardOpen = true;
+    const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
+    const close = () => { cardOpen = false; card.hidden = true; play.gcClosed(false); $<HTMLCanvasElement>("screen")?.focus(); render(); };
+    const draw = () => {
+      const list = document.createElement("div");
+      list.className = "wolf-shop";
+      for (const it of SHOP.filter((x) => x.who === "all" || x.who === role)) {
+        const again = it.id === "cloak" || (it.id === "bell" && !owned.has("bell"));
+        const have = owned.has(it.id) && !again;
+        const b = Object.assign(document.createElement("button"), { type: "button", className: "wolf-item" });
+        b.append(Object.assign(document.createElement("b"), { textContent: it.name }), Object.assign(document.createElement("span"), { textContent: it.what }),
+          Object.assign(document.createElement("em"), { textContent: have ? "✔ Yours" : `${it.price} ⭐` }));
+        b.disabled = have || stars < it.price || (it.id === "cloak" && !!g.asleep[me()]);
+        b.onclick = () => buy(it.id, it.price);
+        list.append(b);
+      }
+      const x = Object.assign(document.createElement("button"), { type: "button", className: "wolf-card-x", textContent: "✕" });
+      x.onclick = close;
+      card.replaceChildren(x, p("wolf-card-title", "⛺ The market"), p("wolf-card-q", `You have ${stars} ⭐`), list,
+        p("wolf-card-msg", stars ? "Pick something to buy." : "Answer questions at the work spots to earn ⭐ stars."));
+    };
+    const buy = (id: ShopItem, price: number) => {
+      if (stars < price) return;
+      stars -= price;
+      if (id === "cloak") {
+        const gg = w();
+        const others = gg ? Object.keys(gg.sealed).filter((u) => u !== me() && awake(gg, u) && !mates.includes(u)) : [];
+        const who = others[Math.floor(Math.random() * others.length)];
+        if (who) { play.disguiseAs(name(who), 20000); tell(`🧥 For 20 seconds you look like ${name(who)}!`); }
+      } else {
+        if (id === "bell") { alarmsLeft++; acts.bells++; save(); }
+        if (id === "paws") { acts.quick = true; save(); }
+        owned.add(id);
+        tell(`Bought: ${SHOP.find((x) => x.id === id)?.name ?? ""}`);
+      }
+      look();
+      draw();
+    };
+    draw();
+    card.hidden = false;
+    voice.say("The market. Spend your stars.");
+  }
+  play.onWolfShop = () => shop();
+
+  // ---- the night: how far I can see (bigger with a lantern or as a ghost), running shoes
+  function look() {
+    const g = w();
+    const dark = !!g && g.state === "play" && !!role;
+    const r = !dark ? 0 : g!.asleep[me()] ? 6 : owned.has("lantern") ? 5 : 3;
+    const shoes = !!g && g.state !== "done" && owned.has("shoes");
+    const k = `${r}|${shoes}`;
+    if (k === lookSent) return;
+    lookSent = k;
+    play.wolfLook(r, shoes);
+  }
+
   function vote(to: string) {
     const g = w();
     if (!g || g.state !== "vote" || !g.meeting || !awake(g, me())) return;
@@ -175,7 +241,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   // ---- the box
   function render() {
     const g = w();
-    if (!g || !play.joined || !g.map) { box.hidden = true; card.hidden = true; return; }
+    if (!g || !play.joined || !g.map) { box.hidden = true; card.hidden = true; if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
     if (g.id !== gid) { void startGame(g); }
     if (g.state !== "join" && !role) void learnRole(g);
     if (g.state === "done" && cardOpen) { card.hidden = true; cardOpen = false; play.gcClosed(false); }
@@ -237,14 +303,14 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       say(`res${g.meeting?.id}`, r?.skipped ? "Nobody was sent out." : `${r?.name} was sent out. ${r?.wolf ? "They were a wolf!" : "They were not a wolf."}`);
     } else if (role === "sheep") {
       L.push(p("corners-q", ghost ? "👻 You're asleep (a ghost)" : "🐑 You're a SHEEP"));
-      L.push(p("corners-note", ghost ? "Keep doing tasks to help the sheep win!" : "Walk to the work spots and answer to do your tasks. Find someone asleep? Face them and press the action button."));
-      L.push(p("corners-time", `Your tasks: ${myTasks()}/${TASKS_EACH}`), bar());
+      L.push(p("corners-note", ghost ? "Keep doing tasks to help the sheep win!" : "Work spots are in the houses, at the well, the benches and the hedge maze. Find someone asleep? Face them and press the action button. Spend ⭐ at the market tent."));
+      L.push(p("corners-time", `Your tasks: ${myTasks()}/${TASKS_EACH} · ⭐ ${stars}`), bar());
     } else if (role === "wolf") {
       L.push(p("corners-q", ghost ? "🐺 You were sent out." : "🐺 You're a WOLF (secret!)"));
       if (!ghost) {
         const wait = Math.max(g.calm, coolUntil) - now;
         L.push(p("corners-note", "Answer questions at the work spots to charge up. Then face a sheep and press the action button. Don't get caught!"));
-        L.push(p("corners-time", `⚡ ${charge}/${CHARGE_NEEDED}${wait > 0 ? ` · ⏳ ${Math.ceil(wait / 1000)}s` : charge >= CHARGE_NEEDED ? " · Ready!" : ""}`));
+        L.push(p("corners-time", `⚡ ${charge}/${CHARGE_NEEDED} · ⭐ ${stars}${wait > 0 ? ` · ⏳ ${Math.ceil(wait / 1000)}s` : charge >= CHARGE_NEEDED ? " · Ready!" : ""}`));
         if (mates.length) L.push(p("corners-note", `Other wolves: ${mates.map(name).join(", ")}`));
       }
       L.push(bar());
@@ -253,6 +319,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     }
     if (news) L.push(p("corners-news", news));
     box.replaceChildren(...L);
+    look();
   }
   play.onWolves = render;
   window.setInterval(() => { if (w() && w()!.state !== "done") render(); }, 500);
