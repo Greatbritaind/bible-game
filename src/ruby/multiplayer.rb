@@ -110,6 +110,7 @@ module RTJMP
     end
     update_emotes
     update_zones
+    update_bodies
     @fc_stray = 0 unless $game_map.map_id == FC_MAP
     return if @busy
     check_fc_room if safe?
@@ -123,7 +124,9 @@ module RTJMP
       @queue << { "k" => "warp", "to" => w }
     end
     run_queue if !@queue.empty? && safe?
-    talk_to_classmate if @active && safe? && Input.trigger?(Input::USE)
+    if @active && safe? && Input.trigger?(Input::USE)
+      @wolf_on && $game_map.map_id == @wolf_map ? wolf_action : talk_to_classmate
+    end
   rescue StandardError => e
     puts "[mp] #{e.class}: #{e.message} #{e.backtrace&.first}" if $__debug
   end
@@ -344,6 +347,19 @@ module RTJMP
       @queue.reject! { |q| q["k"] == "fc_go" }
       @queue << m
     when "fx" then start_fx(m["kind"].to_s, m["s"].to_f)   # Four Corners power-ups (slow, freeze)
+    # Wolves Among the Sheep (src/wolves.ts)
+    when "wolf_go"
+      @wolf_on = true
+      @wolf_map = m["map"].to_i
+      @queue.reject! { |q| q["k"] == "wolf_back" }
+      @queue << m
+    when "wolf_back"
+      @wolf_on = false
+      @queue.reject! { |q| %w[wolf_go wolf_meet wolf_sleep].include?(q["k"]) }
+      @queue << m
+    when "wolf_meet", "wolf_sleep" then @queue << m
+    when "wolf_freeze" then @wolf_frozen = m["on"] ? true : false
+    when "wolf_bodies" then @wolf_bodies = (m["list"].is_a?(Array) ? m["list"] : [])
     when "hold", "free"
       # only the latest one counts, but a "free" right behind a "hold" that hasn't run yet still
       # starts them in the Game Corner (with the door open)
@@ -390,6 +406,10 @@ module RTJMP
     when "gc_back" then run_gc_back(m)
     when "fc_go" then run_fc_go
     when "fc_back" then run_fc_back
+    when "wolf_go" then run_wolf_go
+    when "wolf_back" then run_wolf_back
+    when "wolf_meet" then run_wolf_meet(m["i"].to_i, m["of"].to_i)
+    when "wolf_sleep" then run_wolf_sleep(m["body"] != false)
     when "hold" then run_hold(m["free"] == true)
     when "free" then run_free
     when "new_note"
@@ -967,6 +987,147 @@ module RTJMP
     @queue << { "k" => "fc_back" } if @fc_stray > 300
   end
 
+  # ---------------------------------------------------------------- Wolves Among the Sheep
+  # The page (src/wolfplay.ts) runs the game's screens; the game moves people around, freezes them
+  # for meetings, makes sleeping students ghosts, draws the sleeping ones lying down, and sends the
+  # action button (scatter / found someone asleep), task stations and the alarm to the page.
+  # The map: an event named "Start" (where everyone appears), "Meeting" (the middle of the meeting
+  # circle), "Alarm" (calls RTJMP.wolf_alarm) and task stations (call RTJMP.wolf_task("name")).
+  def self.wolf_spot(map, name)
+    data = load_data(format("Data/Map%03d.rxdata", map)) rescue nil
+    return nil unless data
+    e = data.events.values.find { |ev| ev.name.to_s.strip.casecmp?(name) }
+    e ? [e.x, e.y] : [data.width / 2, data.height / 2]
+  end
+
+  def self.run_wolf_go
+    return unless @wolf_on && @wolf_map.to_i > 0
+    return if $game_map.map_id == @wolf_map
+    unless [GC_MAP, FC_MAP].include?($game_map.map_id) && gc_return
+      released = gc_released
+      self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction] unless [GC_MAP, FC_MAP].include?($game_map.map_id)
+      self.gc_return ||= GC_OUTSIDE
+      self.gc_released = released if released
+    end
+    @wolf_asleep = false
+    pbMessage(_INTL("\\se[GUI sel decision]Wolves Among the Sheep!\nEveryone to the village!"))
+    x, y = wolf_spot(@wolf_map, "Start")
+    teleport(@wolf_map, x, y, 2)
+  end
+
+  def self.run_wolf_back
+    return if @wolf_on
+    wolf_wake
+    return unless $game_map.map_id == @wolf_map
+    keep = gc_released
+    self.gc_return ||= GC_OUTSIDE
+    teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
+    self.gc_released = keep
+  end
+
+  def self.wolf_wake
+    @wolf_asleep = false
+    @wolf_frozen = false
+    @wolf_bodies = []
+    $game_player.opacity = 255
+    $game_player.through = false
+  end
+
+  # everyone in a ring around the meeting spot, facing the middle
+  def self.run_wolf_meet(i, of)
+    return unless $game_map.map_id == @wolf_map
+    cx, cy = wolf_spot(@wolf_map, "Meeting")
+    of = [of, 1].max
+    r = of > 14 ? 4 : of > 8 ? 3 : 2
+    a = 2 * Math::PI * i / of
+    spots = [[cx + (r * Math.cos(a)).round, cy + (r * Math.sin(a)).round]]
+    spots += (-1..1).flat_map { |dx| (-1..1).map { |dy| [spots[0][0] + dx, spots[0][1] + dy] } }
+    x, y = spots.find { |sx, sy| $game_map.valid?(sx, sy) && $game_map.passable?(sx, sy, 0) } || [cx, cy]
+    pbSEPlay("GUI sel decision") rescue nil
+    pbFadeOutIn do
+      $game_player.moveto(x, y)
+      $game_player.center(x, y) rescue nil
+      dx, dy = cx - x, cy - y
+      dx.abs > dy.abs ? (dx > 0 ? $game_player.turn_right : $game_player.turn_left) : (dy > 0 ? $game_player.turn_down : $game_player.turn_up)
+    end
+  end
+
+  def self.run_wolf_sleep(body)
+    return if @wolf_asleep
+    @wolf_asleep = true
+    $game_player.opacity = 130
+    $game_player.through = true
+    if body
+      pbMessage(_INTL("\\se[Battle effect message]Zzz... A wolf got you!\nYou fell asleep."))
+    else
+      pbMessage(_INTL("You were sent out of the village."))
+    end
+    pbMessage(_INTL("You're a ghost now. Walk anywhere\nand keep doing tasks to help the sheep!"))
+  end
+
+  def self.wolf_frozen? = @wolf_frozen == true && @wolf_on == true && $game_map&.map_id == @wolf_map
+
+  # a task station (map event): the page asks a question
+  def self.wolf_task(name)
+    return pbMessage(_INTL("A place to work.")) unless @active && @wolf_on && $game_map.map_id == @wolf_map
+    open_card({ "k" => "wolf_task", "station" => name.to_s })
+  end
+
+  def self.wolf_alarm
+    return pbMessage(_INTL("An alarm for emergencies.")) unless @active && @wolf_on
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "wolf_alarm" }))
+  end
+
+  # action button on the wolves map: a sleeping classmate in front (found them), or an awake one
+  def self.wolf_action
+    dx = { 4 => -1, 6 => 1 }[$game_player.direction] || 0
+    dy = { 8 => -1, 2 => 1 }[$game_player.direction] || 0
+    fx = $game_player.x + dx
+    fy = $game_player.y + dy
+    b = (@wolf_bodies || []).find { |z| z["x"].to_i == fx && z["y"].to_i == fy }
+    if b
+      RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "wolf_act", "target" => b["uid"].to_s, "body" => true }))
+      return
+    end
+    g = @ghosts.values.find { |gh| gh.x == fx && gh.y == fy }
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "wolf_act", "target" => g.uid.to_s, "body" => false })) if g
+  end
+
+  # the sleeping ones, lying down where they fell (with Zzz)
+  def self.update_bodies
+    want = on_map? && @wolf_on && $game_map.map_id == @wolf_map ? (@wolf_bodies || []) : []
+    key = want.map { |z| [z["uid"], z["x"], z["y"]] }
+    if key != @bodies_key
+      @bodies_key = key
+      (@body_sprites || []).each { |sp, zz, _| sp.dispose; zz.bitmap&.dispose; zz.dispose }
+      @body_sprites = want.map do |z|
+        ch = Ghost.new($game_map)
+        ch.moveto(z["x"].to_i, z["y"].to_i)
+        ch.graphic = z["s"].to_s
+        ch.turn_down
+        sp = Sprite_Character.new(Spriteset_Map.viewport, ch)
+        zz = Sprite.new(Spriteset_Map.viewport)
+        zz.bitmap = Bitmap.new(64, 24)
+        zz.bitmap.font.size = 18
+        zz.bitmap.font.bold = true
+        zz.bitmap.font.color = Color.new(40, 40, 60)
+        zz.bitmap.draw_text(1, 1, 64, 22, "Zzz")
+        zz.bitmap.font.color = Color.new(255, 255, 255)
+        zz.bitmap.draw_text(0, 0, 64, 22, "Zzz")
+        [sp, zz, ch]
+      end
+    end
+    (@body_sprites || []).each do |sp, zz, ch|
+      sp.update
+      sp.angle = 90          # lying on their side
+      sp.y = ch.screen_y - 8
+      sp.x = ch.screen_x - 12
+      zz.x = ch.screen_x
+      zz.y = ch.screen_y - 44 + ((Graphics.frame_count / 20) % 2) * 3
+      zz.z = sp.z + 1
+    end
+  end
+
   # Power-ups: slowed (half speed) or frozen (can't move) for a few seconds
   def self.start_fx(kind, secs)
     return unless %w[slow freeze].include?(kind)
@@ -1251,7 +1412,7 @@ end
 # Four Corners power-ups on the player (RTJMP.start_fx): frozen can't walk, slowed walks at half speed
 module RTJMPFxPlayer
   def update_command_new
-    return if RTJMP.fx?("freeze") && !$PokemonGlobal.forced_movement?
+    return if (RTJMP.fx?("freeze") || RTJMP.wolf_frozen?) && !$PokemonGlobal.forced_movement?
     super
   end
 

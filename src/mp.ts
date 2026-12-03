@@ -12,6 +12,7 @@ import { CTL, MP_CAPACITY, MPI_CAPACITY, type SharedBuffers } from "./shared";
 
 export interface Other { id: string; n: string; x: number; y: number; d: number; s: string; e?: number; es?: number; t?: number }
 type Json = Record<string, unknown>;
+import type { WolfGame, WolfActs } from "./wolves";
 
 /** The little database API both servers provide. */
 export interface DB {
@@ -422,6 +423,9 @@ export class ClassPlay {
 
   /** Classmates on this map, one per line: uid|name|x|y|dir|emoteSeq|emote|graphic */
   private write(others: Other[]) {
+    // Wolves Among the Sheep: sleeping students are ghosts, only other ghosts see them walk
+    const w = this.wolves;
+    if (w && w.state !== "done" && !w.asleep[this.uid]) others = others.filter((o) => !w.asleep[o.id]);
     this.others = others;
     const clean = (v: unknown) => String(v ?? "").replace(/[|\n\r]/g, " ");
     const text = others.slice(0, 40)
@@ -477,6 +481,7 @@ export class ClassPlay {
     if (!db) return;
     this.gameCorner(all.gc ?? null, all.gcb ?? null);
     this.cornersState(all.corners ?? null);
+    this.wolvesState(all.wolves ?? null);
     // the teacher's question sets, for practicing at the parchments
     const sl = all.sets?.list;
     const setsKey = JSON.stringify(sl ?? null);
@@ -509,7 +514,7 @@ export class ClassPlay {
       this.send({ k: "gc_go", ev: go, rem: 0 });
     }
     for (const [id, ev] of Object.entries(all)) {
-      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "corners" || id === "sets") continue; // class state, handled above
+      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "corners" || id === "wolves" || id === "sets") continue; // class state, handled above
       if (this.pushedEvents.has(id) || !ev) continue;
       this.pushedEvents.add(id);
       const rem = Number(ev.t) + Number(ev.dur ?? 0) - db.now();
@@ -633,6 +638,83 @@ export class ClassPlay {
     }
   }
 
+  // ---------------------------------------------------------------- Wolves Among the Sheep
+  wolves: WolfGame | null = null;
+  onWolves: () => void = () => {};
+  /** the game asks for a task question at a station (the card closes with gcClosed) */
+  onWolfTask: (station: string) => void = () => {};
+  /** action button facing a classmate (uid) or a sleeping classmate (body: true) */
+  onWolfAct: (target: string, body: boolean) => void = () => {};
+  onWolfAlarm: () => void = () => {};
+  private wolfIn = "";
+  private wolfBackTimer = 0;
+  private wolfSent = "";
+  private wolvesState(v: Json | null) {
+    const w: WolfGame | null = v && v.id ? {
+      id: String(v.id),
+      state: (["join", "play", "meeting", "vote", "result", "done"].includes(String(v.state)) ? v.state : "join") as WolfGame["state"],
+      map: Number(v.map) | 0,
+      qs: (Array.isArray(v.qs) ? v.qs as Json[] : []).map((q) => ({ q: String(q.q ?? ""), c: Array.isArray(q.c) ? q.c.map(String).slice(0, 4) : [], a: Number(q.a) | 0 }))
+        .filter((q) => q.q && q.c.length >= 2 && q.a >= 0 && q.a < q.c.length),
+      sealed: (v.sealed && typeof v.sealed === "object" ? v.sealed : {}) as Record<string, string>,
+      names: (v.names && typeof v.names === "object" ? v.names : {}) as Record<string, string>,
+      asleep: (v.asleep && typeof v.asleep === "object" ? v.asleep : {}) as WolfGame["asleep"],
+      tasksDone: Number(v.tasksDone) | 0,
+      tasksGoal: Number(v.tasksGoal) | 0,
+      ends: Number(v.ends) || 0,
+      meeting: v.meeting && typeof v.meeting === "object" ? v.meeting as WolfGame["meeting"] : null,
+      result: v.result && typeof v.result === "object" ? v.result as WolfGame["result"] : null,
+      winner: v.winner === "sheep" || v.winner === "wolves" ? v.winner : "",
+      wolves: Array.isArray(v.wolves) ? (v.wolves as unknown[]).map(String) : [],
+      calm: Number(v.calm) || 0,
+    } : null;
+    this.wolves = w;
+    // the game: go to the map, sleep, gather for meetings, back to the Game Corner after
+    if (w && w.state !== "done" && w.map > 0) {
+      clearTimeout(this.wolfBackTimer);
+      this.wolfBackTimer = 0;
+      if (this.wolfIn !== w.id) { this.wolfIn = w.id; this.wolfSent = ""; this.send({ k: "wolf_go", map: w.map }); }
+      const me = w.asleep[this.uid];
+      const bodies = Object.entries(w.asleep).filter(([id, z]) => z.body && id !== this.uid).map(([id, z]) => ({ uid: id, n: z.n, x: z.x, y: z.y, s: z.s }));
+      const frozen = w.state === "join" || w.state === "meeting" || w.state === "vote" || w.state === "result";
+      const key = JSON.stringify([me ? 1 : 0, bodies, frozen, w.state === "meeting" ? w.meeting?.id : ""]);
+      if (key !== this.wolfSent) {
+        const was = this.wolfSent ? JSON.parse(this.wolfSent) : [0, [], false, ""];
+        this.wolfSent = key;
+        if (me && !was[0]) this.send({ k: "wolf_sleep", body: me.body });
+        this.send({ k: "wolf_bodies", list: bodies });
+        this.send({ k: "wolf_freeze", on: frozen });
+        if (w.state === "meeting" && w.meeting && was[3] !== w.meeting.id) {
+          const seats = Object.keys(w.sealed).sort();
+          this.send({ k: "wolf_meet", i: Math.max(0, seats.indexOf(this.uid)), of: seats.length });
+        }
+      }
+    } else if (this.wolfIn && !this.wolfBackTimer) {
+      this.wolfBackTimer = window.setTimeout(() => {
+        this.wolfBackTimer = 0;
+        if (this.wolves && this.wolves.state !== "done") return;
+        this.wolfIn = "";
+        this.wolfSent = "";
+        this.send({ k: "wolf_freeze", on: false });
+        this.send({ k: "wolf_bodies", list: [] });
+        this.send({ k: "wolf_back" });
+      }, w ? 12000 : 1000);
+    }
+    this.onWolves();
+  }
+  /** this student's secret key for the game (only they and the teacher can read it) */
+  async wolfKey(id: string, key: string) {
+    const db = this.db;
+    if (!db || !this.code) return;
+    await db.set(`sessions/${this.code}/answers/wk_${id}/${db.uid}`, { ok: true, key, n: this.myName.slice(0, 20), t: db.stamp() }).catch((e) => console.warn("wolves: key", e));
+  }
+  /** what this student did (tasks, scatter, report, alarm, vote): the teacher's page reads it */
+  async wolfActs(id: string, acts: WolfActs) {
+    const db = this.db;
+    if (!db || !this.code) return;
+    await db.set(`sessions/${this.code}/answers/wa_${id}/${db.uid}`, acts).catch((e) => console.warn("wolves: acts", e));
+  }
+
   /** I'm still in this Four Corners game. */
   cornersAlive(): boolean {
     const c = this.corners;
@@ -677,6 +759,9 @@ export class ClassPlay {
       else this.gcClosed(false);
       return;
     }
+    if (k === "wolf_task") { this.onWolfTask(String(m.station ?? "").slice(0, 60)); return; }
+    if (k === "wolf_act") { this.onWolfAct(String(m.target ?? ""), !!m.body); return; }
+    if (k === "wolf_alarm") { this.onWolfAlarm(); return; }
     if (k === "ack") {
       const upto = Number(m.id);
       this.inbox = this.inbox.filter((x) => x.id > upto);

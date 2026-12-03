@@ -337,6 +337,17 @@
                   <p id="fc-status" class="note small"></p>
                 </div>
               </div>
+              <div id="wolf-live" hidden>
+                <p id="wolf-status" class="fc-q"></p>
+                <div class="wolf-hbar"><span id="wolf-hfill"></span><b id="wolf-htext"></b></div>
+                <div class="btn-row">
+                  <button id="wolf-meet" type="button">📢 Call a meeting</button>
+                  <button id="wolf-end" type="button" class="end">🏁 End game</button>
+                </div>
+                <ul id="wolf-players" class="wolf-players"></ul>
+                <h3>What happened</h3>
+                <ol id="wolf-log" class="wolf-log"></ol>
+              </div>
               <button id="game-new" type="button" class="small-btn" hidden>＋ Set up another game</button>
             </div>
 
@@ -363,6 +374,13 @@
                     <span class="g-name">Four Corners</span>
                     <span class="g-tag">Stand on the color of your answer. Nobody is out: most right wins. Power-ups!</span>
                     <span class="chips"><i>⏱ Until you stop it</i><i>🧍 Solo</i><i>🏃 Moving around</i></span>
+                  </label>
+                  <label class="game-card g-wolves" data-game="wolves">
+                    <input type="radio" name="gc-mode" value="wolves" />
+                    <span class="g-art">🐺🐑</span>
+                    <span class="g-name">Wolves Among the Sheep</span>
+                    <span class="g-tag">Like Among Us: secret wolves, tasks, meetings and votes.</span>
+                    <span class="chips"><i>⏱ 10–20 min</i><i>🕵️ Secret roles</i><i>🏃 Moving around</i></span>
                   </label>
                   <label class="game-card g-feed" data-game="feed">
                     <input type="radio" name="gc-mode" value="feed" />
@@ -396,6 +414,13 @@
                   <label class="opt-row" data-for="corners"><span class="opt-ico">🚶</span><span class="opt-txt"><b>Time to walk</b><small>How long students have to get to their answer.</small></span>
                     <select id="fc-secs"><option value="15">15 seconds</option><option value="20" selected>20 seconds</option><option value="30">30 seconds</option></select>
                   </label>
+                  <label class="opt-row" data-for="wolves"><span class="opt-ico">🐺</span><span class="opt-txt"><b>Wolves</b><small>How many secret wolves. Auto: about 1 for every 7 students.</small></span>
+                    <select id="wolf-n"><option value="0" selected>Auto</option><option value="1">1 wolf</option><option value="2">2 wolves</option><option value="3">3 wolves</option></select>
+                  </label>
+                  <label class="opt-row" data-for="wolves"><span class="opt-ico">🗣️</span><span class="opt-txt"><b>Meeting talk time</b><small>Time to talk it over out loud before the 30-second vote.</small></span>
+                    <select id="wolf-talk"><option value="45">45 seconds</option><option value="60" selected>1 minute</option><option value="90">1½ minutes</option><option value="120">2 minutes</option></select>
+                  </label>
+                  <div class="opt-row" data-for="wolves"><span class="opt-ico">🏡</span><span class="opt-txt"><b>Where</b><small>Everyone goes to the village. Roles come once they're there. When it ends, everyone goes back to the Game Corner.</small></span></div>
                   <div class="opt-row" data-for="classic"><span class="opt-ico">🎰</span><span class="opt-txt"><b>Where</b><small>Everyone is sent to the Game Corner and sits at a parchment.</small></span></div>
                   <div class="opt-row" data-for="feed boats"><span class="opt-ico">📲</span><span class="opt-txt"><b>Where</b><small>Everyone is sent to the Game Corner and the game opens on their screen.</small></span></div>
                   <div class="opt-row" data-for="corners"><span class="opt-ico">🟥</span><span class="opt-txt"><b>Where</b><small>Everyone goes to the Four Corners room, then back to the Game Corner when it ends. The first question comes when they're all there.</small></span></div>
@@ -409,7 +434,7 @@
                 <button id="step-next" type="button" class="go">Next →</button>
                 <button id="game-start" type="button" class="go" hidden>▶ Start game</button>
               </div>
-              <div hidden><button id="gc-start" type="button"></button><button id="fc-start" type="button"></button></div>
+              <div hidden><button id="gc-start" type="button"></button><button id="fc-start" type="button"></button><button id="wolf-start" type="button"></button></div>
             </div>
           </div>
           <p id="gc-msg" class="tool-msg" role="status"></p>

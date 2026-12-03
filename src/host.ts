@@ -10,6 +10,8 @@ import { forceWebSockets, getDatabase, ref, get, set, push, remove, update, onVa
 import { HOURS, configFor, SESSION_MS } from "./firebase-config";
 import { BOAT_NAMES } from "./mp";
 import { CORNER_LABELS, FC_MAP, answerText, cornerOf } from "./classgames";
+import { WolfHost, type HostDB } from "./wolfhost";
+import { WOLF_MAP } from "./wolves";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = (t: string) => ($("status").textContent = t);
@@ -818,6 +820,7 @@ let fcStop: Unsubscribe | null = null;
 let fcSpots: Record<string, { x?: number; y?: number }> = {};
 
 function fcSession(c: string) {
+  if (!c && wolf) { wolf.stop(); wolf = null; wolfRender(); }
   $("fc-play").hidden = !c;
   $("fc-off").hidden = !!c;
   if (!c) fcReset();
@@ -973,6 +976,64 @@ async function fcFinish(msg: string) {
   flash("fc-msg", `${msg} ${winners.length ? `Winner${winners.length > 1 ? "s" : ""}: ${winners.map(fcName).join(", ")} (${best} right)` : ""}`);
 }
 $("fc-end").onclick = () => void fcFinish("Game over.");
+
+// ---------------------------------------------------------------- Wolves Among the Sheep
+// The game itself runs in wolfhost.ts; this is its panel on the teacher's page.
+let wolf: WolfHost | null = null;
+const hostDB: HostDB = {
+  set: (p, v) => set(ref(db, p), v),
+  get: async (p) => (await get(ref(db, p))).val(),
+  on: (p, cb) => onValue(ref(db, p), (s) => cb(s.val())),
+  now,
+};
+$("wolf-start").onclick = async () => {
+  if (!code) return;
+  if (!WOLF_MAP) return flash("fc-msg", "The village map for Wolves Among the Sheep isn't ready yet.");
+  const st = playSets();
+  const usable = st ? st.qs.filter((q) => q.c.length >= 2 && q.c.length <= 4) : [];
+  if (!usable.length) return flash("fc-msg", "Pick a question set first.");
+  wolf?.stop();
+  wolf = new WolfHost(hostDB, code, { map: WOLF_MAP, qs: usable, wolves: Number(val("wolf-n")), talkS: Number(val("wolf-talk")), voteS: 30, expected: fcExpected, name: fcName });
+  wolf.onChange = wolfRender;
+  try {
+    await wolf.start();
+    flash("fc-msg", "Wolves Among the Sheep! Everyone is heading to the village ✔");
+  } catch (e) {
+    console.error(e);
+    flash("fc-msg", "Couldn't start. Check the internet and try again.");
+  }
+  wolfRender();
+};
+$("wolf-meet").onclick = () => void wolf?.meeting("Your teacher called a meeting!");
+$("wolf-end").onclick = () => void wolf?.end();
+function wolfRender() {
+  const w = wolf;
+  $("wolf-live").hidden = !w;
+  if (!w) return;
+  const g = w.g;
+  const t = (ms: number) => Math.max(0, Math.ceil((ms - now()) / 1000));
+  $("wolf-status").textContent = g.state === "join" ? `Everyone is heading to the village · ${Object.keys(g.names).length} ready · roles in ${t(g.ends)}s (or when everyone is there)`
+    : g.state === "play" ? `Playing · 🐑 ${w.count("sheep")} sheep awake · 🐺 ${w.count("wolf")} wolves`
+    : g.state === "meeting" ? `📢 Meeting: ${g.meeting?.why} · voting in ${t(g.meeting?.talkEnds ?? 0)}s`
+    : g.state === "vote" ? `🗳️ Voting · ${t(g.meeting?.voteEnds ?? 0)}s left`
+    : g.state === "result" ? (g.result?.skipped ? "Nobody was sent out." : `${g.result?.name} was sent out: ${g.result?.wolf ? "a wolf!" : "not a wolf."}`)
+    : g.winner ? `Game over: the ${g.winner} win!` : "Game over.";
+  const pct = g.tasksGoal ? Math.min(100, Math.round((g.tasksDone / g.tasksGoal) * 100)) : 0;
+  $("wolf-hfill").style.width = `${pct}%`;
+  $("wolf-htext").textContent = `Sheep's tasks ${g.tasksDone}/${g.tasksGoal || "–"} (${pct}%)`;
+  $("wolf-meet").hidden = g.state !== "play";
+  $("wolf-end").hidden = g.state === "done";
+  const uids = Object.keys(w.roles).length ? Object.keys(w.roles) : Object.keys(g.names);
+  $("wolf-players").replaceChildren(...uids.sort((a, b) => w.nm(a).localeCompare(w.nm(b))).map((u) => {
+    const li = document.createElement("li");
+    const r = w.roles[u];
+    li.className = `${r ?? ""}${g.asleep[u] ? " asleep" : ""}`;
+    li.textContent = `${r === "wolf" ? "🐺" : r === "sheep" ? "🐑" : "⏳"} ${w.nm(u)}${g.asleep[u] ? (g.asleep[u].body ? " 💤" : " 🚪") : ""}`;
+    return li;
+  }));
+  $("wolf-log").replaceChildren(...w.log.map((x) => Object.assign(document.createElement("li"), { textContent: x })));
+}
+setInterval(() => { if (wolf && wolf.g.state !== "done") wolfRender(); }, 1000);
 
 // ---------------------------------------------------------------- class report
 // Students send their progress on this class's sets (answers/progress/<uid>: learned per set,

@@ -196,3 +196,13 @@ dialog.extra-dlg::backdrop { background: rgba(43,36,24,.55); }
   .set-list li { flex-direction: column; align-items: stretch; }
 }
 .extra-dlg button[type="submit"], .gc-editor button[type="submit"] { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 700; }
+/* Wolves Among the Sheep */
+.g-wolves { --c: #4a3a5e; }
+.wolf-hbar { position: relative; height: 28px; border-radius: 14px; background: #e4dccb; overflow: hidden; margin: 8px 0; }
+.wolf-hbar span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #4f9a4f, #79c36a); }
+.wolf-hbar b { position: relative; display: block; text-align: center; line-height: 28px; font-size: 15px; }
+.wolf-players { list-style: none; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.wolf-players li { background: #fff; border: 2px solid var(--line); border-radius: 10px; padding: 6px 10px; font-weight: 700; }
+.wolf-players li.wolf { border-color: #8a5aa8; background: #f4ecfa; }
+.wolf-players li.asleep { opacity: .55; }
+.wolf-log { margin: 0; padding-left: 22px; font-size: 16px; max-height: 220px; overflow: auto; }

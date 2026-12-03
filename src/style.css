@@ -939,3 +939,21 @@ kbd {
 .corners-power-icon { font-size: 20px; }
 .corners-power-cost { font-size: 15px; opacity: .9; }
 .corners-news { font-size: 17px; font-weight: 700; color: #8a4b1c; margin: 6px 0 0 !important; min-height: 1.2em; }
+/* Wolves Among the Sheep */
+.wolves .corners-title { color: #4a3a2a; }
+.wolf-bar { position: relative; height: 26px; border-radius: 13px; background: #e4dccb; overflow: hidden; margin-top: 8px; }
+.wolf-bar span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #4f9a4f, #79c36a); }
+.wolf-bar b { position: relative; display: block; text-align: center; line-height: 26px; font-size: 15px; color: #1b2347; }
+.wolf-votes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; margin: 8px 0; }
+.wolf-vote { pointer-events: auto; padding: 8px; font: inherit; font-size: 17px; font-weight: 700; border-radius: 8px; border: 3px solid #1b2347; background: #fff; color: #1b2347; cursor: pointer; }
+.wolf-vote.on { background: #1b2347; color: #fff; }
+.wolf-vote.skip { border-style: dashed; }
+.wolf-card { position: fixed; z-index: 45; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100% - 24px)); padding: 18px 20px; background: #fffaf0; color: #1b2347; border: 4px solid #1b2347; border-radius: 12px; box-shadow: 8px 8px 0 rgba(0,0,0,.35); }
+.wolf-card-title { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: #8a4b1c; text-transform: uppercase; letter-spacing: .04em; }
+.wolf-card-q { margin: 0 0 12px; font-size: 22px; font-weight: 700; }
+.wolf-card-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wolf-ans { padding: 12px; font: inherit; font-size: 19px; font-weight: 700; color: #fff; border: 0; border-radius: 8px; cursor: pointer; }
+.wolf-ans.wa0 { background: #d6453b; } .wolf-ans.wa1 { background: #2b66c9; } .wolf-ans.wa2 { background: #2e9648; } .wolf-ans.wa3 { background: #c98a1c; }
+.wolf-ans:disabled { opacity: .55; } .wolf-ans.right { opacity: 1; outline: 4px solid #1d6b33; } .wolf-ans.wrong { opacity: 1; outline: 4px solid #8e2b25; }
+.wolf-card-msg { margin: 10px 0 0; font-size: 17px; font-weight: 700; }
+.wolf-card-x { position: absolute; top: 8px; right: 10px; border: 0; background: transparent; font-size: 20px; cursor: pointer; }
