@@ -77,7 +77,8 @@ hannah = iv(cana, :events)[7]
 m = load_map(MAP); evs = iv(m, :events)
 evs.delete_if { |_, e| iv(e, :name) != "Exit" }
 say = ->(*boxes) { boxes.map { |b| cmd(101, 0, [b]) } }
-ind = ->(list, n) { list.map { |c| setv(deep(c), indent: n) } }
+with = ->(o, **h) { setv(o, **h); o }   # setv, returning the object
+ind = ->(list, n) { list.map { |c| with.(deep(c), indent: n) } }
 add = lambda do |e, name, x, y|
   id = (evs.keys.max || 0) + 1
   setv(e, id: id, name: name, x: x, y: y); evs[id] = e
@@ -108,11 +109,11 @@ end
     cmd(111, 0, [12, "TrainerBattle.start(:#{type}, \"#{name}\")"]), cmd(123, 1, ["A", 0]), cmd(0, 1, []),
     cmd(412, 0, []), cmd(355, 0, ["pbTrainerEnd"])])
   p1 = page.(iv(tpl_tr, :pages)[1], gfx: sprite, dir: dir, list: say.(*after.map { |b| "\\#{c}#{b}" }), self_sw: "A")
-  add.(setv(deep(tpl_tr), pages: [p0, p1]), "Trainer(#{sight}) #{name}", x, y)
+  add.(with.(deep(tpl_tr), pages: [p0, p1]), "Trainer(#{sight}) #{name}", x, y)
 end
 
 SIGN = say.("CAPERNAUM SEAL HOUSE", "Master: Nahum the Guild Master", "\"Many hands pull the net.\"")
-[[7, 16], [11, 16]].each { |x, y| add.(setv(deep(tpl_sign), pages: [page.(iv(tpl_sign, :pages)[0], list: SIGN)]), "Sign", x, y) }
+[[7, 16], [11, 16]].each { |x, y| add.(with.(deep(tpl_sign), pages: [page.(iv(tpl_sign, :pages)[0], list: SIGN)]), "Sign", x, y) }
 
 # Nahum
 N = "Trainer_OLD FISHERMAN"
@@ -128,7 +129,7 @@ battle = [cmd(355, 0, ["pbTrainerIntro(:LEADER_Nahum)"]),
           cmd(111, 0, [12, "TrainerBattle.start(:LEADER_Nahum, \"Nahum\")"]),
           *ind.(say.("\\bNahum: You fight like a full crew.", "\\bHere is the Capernaum Seal."), 1),
           cmd(355, 1, ["$player.badges[2] = true"]),
-          setv(deep(iv(hp, :list).find { |c| iv(c, :code) == 249 }), indent: 1),
+          with.(deep(iv(hp, :list).find { |c| iv(c, :code) == 249 }), indent: 1),
           cmd(101, 1, ["\\PN received the Capernaum Seal!"]),
           cmd(355, 1, ["pbReceiveItem(:HM03)"]),
           *ind.(say.("\\bNahum: With Surf, your Pokémon can carry you", "\\bacross the water."), 1),
@@ -141,7 +142,7 @@ returned = [*say.("\\bNahum: You found it!", "\\bEvery coin is still here.",
             cmd(121, 0, [RETURNED, RETURNED, 0]),
             *say.("\\bNahum: You've earned a real battle.", "\\bMany hands pull the net. Let's see yours!"), *battle]
 again = [*say.("\\bNahum: Ready for that battle?", "\\bMany hands pull the net. Let's see yours!"), *battle]
-nahum = setv(deep(hannah), pages: [
+nahum = with.(deep(hannah), pages: [
   page.(hp, gfx: N, dir: 2, list: refuse),
   page.(hp, gfx: N, dir: 2, sw: QUEST, list: say.("\\bNahum: Please, find that strongbox.", "\\bTry Arbel Forest.")),
   page.(hp, gfx: N, dir: 2, sw: FOUND, list: returned),
