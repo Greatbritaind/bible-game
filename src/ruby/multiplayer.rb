@@ -15,7 +15,7 @@ module RTJMP
   def self.define_ghost
     return if const_defined?(:Ghost, false)
     const_set(:Ghost, Class.new(Game_Character) do
-      attr_accessor :target, :tdir, :label, :uid, :emote_seq
+      attr_accessor :target, :tdir, :label, :uid, :emote_seq, :work
       def initialize(map)
         super(map)
         @through = true
@@ -153,7 +153,7 @@ module RTJMP
     return if text == "~"
     seen = {}
     text.each_line do |line|
-      uid, name, x, y, d, es, e, gfx = line.chomp.split("|", 8)
+      uid, name, x, y, d, es, e, gfx, work = line.chomp.split("|", 9)
       next if uid.nil? || uid.empty? || gfx.nil?
       seen[uid] = true
       g = @ghosts[uid]
@@ -168,6 +168,7 @@ module RTJMP
       g.target = [x.to_i, y.to_i]
       g.tdir = [2, 4, 6, 8].include?(d.to_i) ? d.to_i : 2
       g.label = name
+      g.work = work.to_i
       if es.to_i != g.emote_seq
         g.emote_seq = es.to_i
         show_emote(uid, e.to_i)
@@ -207,10 +208,44 @@ module RTJMP
       sp.opacity = (255 * seen).round
       tag.visible = sp.visible && seen > 0.05
       tag.opacity = (255 * seen).round
+      update_work_bar(uid, g, sp, seen)
     end
   end
 
+  # Wolves long jobs: a little bar over a classmate who's working (only in the light)
+  def self.update_work_bar(uid, g, sp, seen)
+    @work_bars ||= {}
+    bar = @work_bars[uid]
+    w = g.work.to_i
+    if w <= 0 || seen <= 0.05 || !sp.visible
+      bar.visible = false if bar
+      return
+    end
+    if bar.nil? || bar.disposed?
+      bar = Sprite.new(Spriteset_Map.viewport)
+      bar.bitmap = Bitmap.new(36, 8)
+      bar.z = 3500
+      @work_bars[uid] = bar
+    end
+    if bar.instance_variable_get(:@w) != w
+      bar.instance_variable_set(:@w, w)
+      b = bar.bitmap
+      b.fill_rect(0, 0, 36, 8, Color.new(27, 35, 71))
+      b.fill_rect(1, 1, 34, 6, Color.new(255, 248, 230))
+      b.fill_rect(1, 1, (34 * w / 100.0).round, 6, Color.new(70, 170, 90))
+    end
+    bar.visible = true
+    bar.opacity = (255 * seen).round
+    bar.x = g.screen_x - 18
+    bar.y = g.screen_y - 80
+  end
+
   def self.remove(uid)
+    bar = (@work_bars ||= {}).delete(uid)
+    if bar
+      bar.bitmap&.dispose
+      bar.dispose
+    end
     @ghosts.delete(uid)
     sp, tag = @sprites.delete(uid)
     sp&.dispose

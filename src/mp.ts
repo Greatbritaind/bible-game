@@ -10,7 +10,7 @@
 // the other's Pokémon until both are in (firebase-rules.json enforces this on the server).
 import { CTL, MP_CAPACITY, MPI_CAPACITY, type SharedBuffers } from "./shared";
 
-export interface Other { id: string; n: string; x: number; y: number; d: number; s: string; e?: number; es?: number; t?: number }
+export interface Other { id: string; n: string; x: number; y: number; d: number; s: string; e?: number; es?: number; t?: number; wk?: number }
 type Json = Record<string, unknown>;
 import { MEET_MAP, WOLF_MAPS, spawnFor, type WolfGame, type WolfActs } from "./wolves";
 
@@ -421,7 +421,7 @@ export class ClassPlay {
     }
   }
 
-  /** Classmates on this map, one per line: uid|name|x|y|dir|emoteSeq|emote|graphic */
+  /** Classmates on this map, one per line: uid|name|x|y|dir|emoteSeq|emote|graphic|work (0-100, Wolves long jobs) */
   private rawOthers: Other[] = [];
   private write(others: Other[]) {
     this.rawOthers = others;
@@ -431,7 +431,7 @@ export class ClassPlay {
     this.others = others;
     const clean = (v: unknown) => String(v ?? "").replace(/[|\n\r]/g, " ");
     const text = others.slice(0, 40)
-      .map((o) => [o.id, clean(o.n).slice(0, 16), o.x | 0, o.y | 0, o.d | 0, (o.es ?? 0) | 0, (o.e ?? 0) | 0, clean(o.s).slice(0, 64)].join("|"))
+      .map((o) => [o.id, clean(o.n).slice(0, 16), o.x | 0, o.y | 0, o.d | 0, (o.es ?? 0) | 0, (o.e ?? 0) | 0, clean(o.s).slice(0, 64), Math.max(0, Math.min(100, Number(o.wk) | 0))].join("|"))
       .join("\n");
     const n = Math.min(text.length, MP_CAPACITY);
     for (let i = 0; i < n; i++) this.buf[i] = text.charCodeAt(i);
@@ -655,6 +655,17 @@ export class ClassPlay {
   }
   /** the night on the wolves map: how far I can see (tiles; 0: no dark) and running shoes */
   wolfLook(light: number, shoes: boolean) { this.send({ k: "wolf_light", r: light, shoes }); }
+  /** Wolves long jobs: how far along my job is (0: not working), shown over my head */
+  private workSent = -1;
+  setWork(pct: number) {
+    const v = Math.max(0, Math.min(100, Math.round(pct)));
+    const db = this.db;
+    if (v === this.workSent || !db || !this.code || this.map < 0) return;
+    this.workSent = v;
+    void db.update(`sessions/${this.code}/maps/${this.map}/${db.uid}`, { wk: v || null }).catch(() => {});
+  }
+  /** where I am: "map,x,y" */
+  spot() { const [m, x, y] = this.lastState.split("|"); return `${m},${x},${y}`; }
   /** how I look in Wolves (a character picture from the game; "" = my own) */
   wolfSkin(s: string) { this.send({ k: "wolf_skin", s }); }
   /** the name I picked for a class game (Wolves): shown over my head instead of my save's name */

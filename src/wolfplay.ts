@@ -2,7 +2,7 @@
 // voting. The rules and the database layout are in wolves.ts; the teacher's page runs the game.
 import type { ClassPlay } from "./mp";
 import { WOLF_SKINS } from "./wolfskins";
-import { CHARGE_NEEDED, QUICK_COOLDOWN_MS, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
+import { CHARGE_NEEDED, LONG_QUESTION_MS, LONG_TASKS, LONG_WRONG_MS, QUICK_COOLDOWN_MS, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const RIGHT_COINS = 3;
@@ -74,6 +74,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     scatters = 0;
     owned = new Set();
     if (summaryFor && summaryFor !== g.id) { card.hidden = true; summaryFor = ""; }
+    for (const k of Object.keys(workDone)) delete workDone[k];
+    stopWork("");
     // the name from last game (this visit) goes in by itself; otherwise they pick one
     asked = (() => { try { return sessionStorage.getItem("wolfName") ?? ""; } catch { return ""; } })();
     skin = (() => { try { return sessionStorage.getItem("wolfSkin") ?? ""; } catch { return ""; } })();
@@ -140,11 +142,13 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
 
   // ---- the question card (task stations)
   let cardOpen = false;
-  function ask(station: string) {
+  /** inline: a question in the middle of a long job (the game keeps running; done(right) after) */
+  function ask(station: string, inline?: (right: boolean) => void) {
     const g = w();
     if (!g || g.state !== "play" || !role || role === "late" || play.now() < g.starts) { play.gcClosed(false); return; }
+    if (!inline && role === "sheep" && LONG_TASKS[station] && !acts.tasks[station] && myTasks() < TASKS_EACH) { play.gcClosed(false); startWork(station); return; }
     if (role === "wolf" && g.asleep[me()]) { tell("You were sent out. Watch the rest of the game!"); play.gcClosed(false); return; }
-    if (role === "sheep" && acts.tasks[station]) { tell("✔ You already did this one. Find another work spot!"); play.gcClosed(false); return; }
+    if (!inline && role === "sheep" && acts.tasks[station]) { tell("✔ You already did this one. Find another work spot!"); play.gcClosed(false); return; }
     if (role === "sheep" && myTasks() >= TASKS_EACH) { tell("✔ All your tasks are done! Keep watching for wolves."); play.gcClosed(false); return; }
     if (!g.qs.length) { play.gcClosed(false); return; }
     cardOpen = true;
@@ -154,8 +158,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const quest = p("wolf-card-q", q.q);
     const list = document.createElement("div");
     list.className = "wolf-card-answers";
-    const msg = p("wolf-card-msg", role === "wolf" ? "Look busy! A right answer charges you up." : "Answer right to finish this task.");
-    const close = () => { cardOpen = false; card.hidden = true; play.gcClosed(false); $<HTMLCanvasElement>("screen")?.focus(); render(); };
+    const msg = p("wolf-card-msg", inline ? "Answer to keep working." : role === "wolf" ? "Look busy! A right answer charges you up." : "Answer right to finish this task.");
+    let right = false;
+    const close = () => { cardOpen = false; card.hidden = true; if (inline) inline(right); else play.gcClosed(false); $<HTMLCanvasElement>("screen")?.focus(); render(); };
     q.c.forEach((c, i) => {
       const b = Object.assign(document.createElement("button"), { type: "button", className: `wolf-ans wa${i}`, textContent: label(c) });
       b.onclick = () => {
@@ -164,9 +169,11 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
         if (role === "wolf" || i !== q.a) save();
         if (i === q.a) {
           b.classList.add("right");
+          right = true;
           pay(`${gid}:${station}:${Date.now()}`, RIGHT_COINS);
           stars++;
-          if (role === "wolf") {
+          if (inline) msg.textContent = "✔ Right! Keep going. +1 ⭐";
+          else if (role === "wolf") {
             charge = Math.min(CHARGE_NEEDED, charge + 1);
             msg.textContent = (charge >= CHARGE_NEEDED ? "✔ Right! ⚡ Fully charged. Find a sheep..." : `✔ Right! ⚡ ${charge}/${CHARGE_NEEDED}`) + " +1 ⭐";
           } else {
@@ -178,7 +185,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
           setTimeout(close, 1200);
         } else {
           b.classList.add("wrong");
-          msg.textContent = "✗ Not quite. Try this spot again!";
+          msg.textContent = inline ? "✗ Not quite. Your work stops for a few seconds." : "✗ Not quite. Try this spot again!";
           voice.say("Not quite.");
           setTimeout(close, 1500);
         }
@@ -192,6 +199,66 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     voice.say(`${q.q} ... ${q.c.map((c) => label(c)).join(". ")}`);
   }
   play.onWolfTask = (station) => ask(station);
+
+  // ---- long jobs: stand still while the bar fills; a question now and then; walk away and it waits
+  const workDone: Record<string, number> = {};    // ms of work done on each long job (this game)
+  let work: { station: string; at: string; last: number; pause: number; asked: number } | null = null;
+  const workBar = document.createElement("div");
+  workBar.className = "wolf-work";
+  workBar.hidden = true;
+  document.body.append(workBar);
+  function startWork(station: string) {
+    workDone[station] ??= 0;
+    work = { station, at: play.spot(), last: play.now(), pause: 0, asked: Math.floor(workDone[station] / LONG_QUESTION_MS) };
+    tell(workDone[station] ? `🛠️ Back to work: ${station}` : `🛠️ ${station}: stay here while the bar fills.`);
+    drawWork();
+  }
+  function stopWork(why: string) {
+    if (!work) return;
+    work = null;
+    play.setWork(0);
+    workBar.hidden = true;
+    if (why) tell(why);
+  }
+  function drawWork() {
+    if (!work) return;
+    const total = LONG_TASKS[work.station] * 1000;
+    const pct = Math.min(100, (workDone[work.station] / total) * 100);
+    const t = document.createElement("b");
+    t.textContent = `🛠️ ${work.station} ${Math.floor(pct)}%${play.now() < work.pause ? " · ⏸️" : ""}`;
+    const f = document.createElement("span");
+    f.style.width = `${pct}%`;
+    workBar.replaceChildren(f, t);
+    workBar.hidden = false;
+    play.setWork(Math.max(1, Math.floor(pct / 5) * 5));
+  }
+  window.setInterval(() => {
+    if (!work) return;
+    const g = w();
+    const now = play.now();
+    const dt = Math.min(1000, now - work.last);
+    work.last = now;
+    if (!g || g.state !== "play") { stopWork(g?.state === "meeting" ? "" : ""); return; }
+    if (play.spot() !== work.at) { stopWork(`⏸️ You stopped: ${work.station}. Come back to finish it!`); return; }
+    if (cardOpen || now < work.pause) { drawWork(); return; }
+    const st = work.station;
+    const total = LONG_TASKS[st] * 1000;
+    workDone[st] = Math.min(total, workDone[st] + dt);
+    if (workDone[st] >= total) {
+      acts.tasks[st] = true;
+      save();
+      stopWork("");
+      tell(`✔ Done: ${st} (${myTasks()}/${TASKS_EACH})`);
+      voice.say("Task done!");
+      return;
+    }
+    const due = Math.floor(workDone[st] / LONG_QUESTION_MS);
+    if (due > work.asked) {
+      work.asked = due;
+      ask(st, (right) => { if (work && !right) work.pause = play.now() + LONG_WRONG_MS; if (work) work.at = play.spot(); });
+    }
+    drawWork();
+  }, 200);
 
   // ---- action button on a classmate (scatter / say hi) or on someone asleep (call a meeting)
   play.onWolfAct = (target, body) => {

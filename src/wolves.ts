@@ -45,6 +45,12 @@ export function spawnFor(gameId: string, uids: string[], uid: string): [number, 
 }
 /** tasks each sheep does to fill their part of the task bar */
 export const TASKS_EACH = 4;
+/** Long jobs: stand there while a bar fills (seconds of work); a question every LONG_QUESTION_MS.
+ *  Walk away and the progress waits for you. Everyone near you sees your bar (an alibi!). */
+export const LONG_TASKS: Record<string, number> = { "Grind the grain": 40, "Sweep the benches": 40, "Draw water": 40, "Put away the scrolls": 40 };
+export const LONG_QUESTION_MS = 15000;
+/** a wrong answer stops the work this long */
+export const LONG_WRONG_MS = 4000;
 /** right answers a wolf needs for one scatter */
 export const CHARGE_NEEDED = 2;
 /** a wolf can't scatter again for this long (also right after a meeting) */
