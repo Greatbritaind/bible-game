@@ -11,7 +11,7 @@ PASS = (1624..1636).to_h { |i| [i, 0] }.merge((1637..1639).to_h { |i| [i, 15] })
 # the plain middle dock tile (row 157, col 5 = 1645) can be walked on
 BOATS = [157, 158].flat_map { |r| (0..2).map { |c| 384 + r * 8 + c } } +
         (157..160).flat_map { |r| [3, 4].map { |c| 384 + r * 8 + c } }
-PASS.merge!(BOATS.to_h { |i| [i, 15] }).merge!(1645 => 0)
+PASS.merge!(BOATS.to_h { |i| [i, 15] }).merge!(1645 => 0, 1646 => 0)   # 1646: left dock edge
 { passages: PASS, priorities: {}, terrain_tags: {} }.each do |k, set|
   tab = iv(t, k)
   raw = iv(tab, :d)

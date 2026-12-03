@@ -22,3 +22,13 @@ mid.paste(mid.crop((0, 16, 32, 24)), (0, 0))
 dst.paste(mid, (5 * 32, 157 * 32))
 dst.save(T + "Gyms interior.png")
 print("middle dock tile at row 157, col 5")
+
+# The left dock edge (there was none): the middle tile with the top-left corner's left border
+# (its first 8 px columns, the same on every row below the corner) down its left side. -> row 157, col 6
+left = dst.crop((5 * 32, 157 * 32, 6 * 32, 158 * 32))
+strip = dst.crop((4 * 32, 155 * 32 + 31, 4 * 32 + 8, 155 * 32 + 32))
+for y in range(32):
+    left.paste(strip, (0, y))
+dst.paste(left, (6 * 32, 157 * 32))
+dst.save(T + "Gyms interior.png")
+print("left dock edge at row 157, col 6")
