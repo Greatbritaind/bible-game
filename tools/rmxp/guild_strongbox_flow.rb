@@ -45,6 +45,9 @@ else
 end
 refuse_list = iv(old[0], :list)[0...-1]
 battle_list = iv(old[3], :list)[0...-1].drop(2)     # drop "Ready for that battle?" boxes
+# after "Here is the Capernaum Seal" ... the quest is complete
+won = battle_list.index { |c| iv(c, :code) == 123 && iv(c, :parameters)[0] == "A" }
+battle_list.insert(won, cmd(355, 1, ["pbQuestComplete(:STRONGBOX)"])) if won && battle_list.none? { |c| iv(c, :parameters)[0].to_s.include?("STRONGBOX") }
 beaten_list = iv(old[4], :list)[0...-1]
 found_list = iv(old[2], :list)[0...-1]
 # the returned scene up to (and including) switch 82, then Nahum sends you through his crews
@@ -83,8 +86,12 @@ move = lambda do |who, *codes|
   [cmd(209, 0, [who, r])] + steps.map { |c| cmd(509, 0, [c]) } + [cmd(210, 0, [])]
 end
 turn = ->(who, code) { move.(who, code) }
-# the player walks from the door (9,19) up to Nahum (12,16): right 3, up 2, face up
-walk_up = move.(-1, 3, 3, 3, 4, 4, 19)
+# the quest banners (RTJ Quests): started when he tells you, updated when it's back,
+# complete when you earn the seal
+quest_start = [cmd(111, 0, [12, "$game_switches[#{QUEST}]"]), cmd(355, 1, ["pbQuestStart(:STRONGBOX)"]), cmd(0, 1, []), cmd(412, 0, [])]
+quest_step = [cmd(355, 0, ["pbQuestBanner(\"Quest updated\", \"The Stolen Strongbox\")"])]
+# the player walks from the doormat (9,20) up to Nahum (12,16): right 3, up 3, face up
+walk_up = move.(-1, 3, 3, 3, 4, 4, 4, 19)
 exclaim = [cmd(355, 0, ["pbExclaim(get_self)"]), cmd(106, 0, [20])]
 # you walk in on them talking; they notice you, Nahum calls you over
 walk_in = [cmd(106, 0, [16])] +
@@ -100,11 +107,11 @@ ask = say.("\\bNahum: Did you come to challenge the guild leader?", "\\bThat's m
 back = [cmd(106, 0, [16])] + exclaim + say.("\\bNahum: You're back!", "\\bCome here. Did you find it?") + walk_up
 setv(door, pages: [
   # you walk in on them talking, he calls you over, you walk up, he tells you the bad news
-  page.(old[0], trigger: 3, list: walk_in + ask + news + [cmd(123, 0, ["B", 0])]),
-  page.(old[0], self_sw: "B", list: ask + news),                           # talk again (not yet 2 seals)
+  page.(old[0], trigger: 3, list: walk_in + ask + news + quest_start + [cmd(123, 0, ["B", 0])]),
+  page.(old[0], self_sw: "B", list: ask + news + quest_start),             # talk again (not yet 2 seals)
   page.(old[1], sw: QUEST, list: iv(old[1], :list)[0...-1]),                # "Please, find that strongbox."
   # back with it: calls you over, you walk up, he takes it back and sends you in
-  page.(old[2], sw: FOUND, trigger: 3, list: back + take_back + [cmd(123, 0, ["C", 0])]),
+  page.(old[2], sw: FOUND, trigger: 3, list: back + take_back + quest_step + [cmd(123, 0, ["C", 0])]),
   page.(old[2], sw: FOUND, self_sw: "C", list: take_back),
   page.(old[0], sw: RETURNED, list: [], gfx: ""),                           # gone
 ])
