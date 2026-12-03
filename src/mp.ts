@@ -422,7 +422,9 @@ export class ClassPlay {
   }
 
   /** Classmates on this map, one per line: uid|name|x|y|dir|emoteSeq|emote|graphic */
+  private rawOthers: Other[] = [];
   private write(others: Other[]) {
+    this.rawOthers = others;
     // Wolves Among the Sheep: sleeping students are ghosts, only other ghosts see them walk
     const w = this.wolves;
     if (w && w.state !== "done" && !w.asleep[this.uid]) others = others.filter((o) => !w.asleep[o.id]);
@@ -668,7 +670,9 @@ export class ClassPlay {
       wolves: Array.isArray(v.wolves) ? (v.wolves as unknown[]).map(String) : [],
       calm: Number(v.calm) || 0,
     } : null;
+    const hideWas = JSON.stringify(Object.keys(this.wolves?.asleep ?? {}));
     this.wolves = w;
+    if (JSON.stringify(Object.keys(w?.asleep ?? {})) !== hideWas) this.write(this.rawOthers);   // hide (or show) the sleeping ones
     // the game: go to the map, sleep, gather for meetings, back to the Game Corner after
     if (w && w.state !== "done" && w.map > 0) {
       clearTimeout(this.wolfBackTimer);

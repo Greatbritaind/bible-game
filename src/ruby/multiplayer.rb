@@ -1084,7 +1084,9 @@ module RTJMP
     dy = { 8 => -1, 2 => 1 }[$game_player.direction] || 0
     fx = $game_player.x + dx
     fy = $game_player.y + dy
-    b = (@wolf_bodies || []).find { |z| z["x"].to_i == fx && z["y"].to_i == fy }
+    # (the sleeping ones don't block the way: right in front, or right where you're standing)
+    b = (@wolf_bodies || []).find { |z| z["x"].to_i == fx && z["y"].to_i == fy } ||
+        (@wolf_bodies || []).find { |z| z["x"].to_i == $game_player.x && z["y"].to_i == $game_player.y }
     if b
       RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "wolf_act", "target" => b["uid"].to_s, "body" => true }))
       return
