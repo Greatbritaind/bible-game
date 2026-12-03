@@ -444,15 +444,19 @@ const baseCv = [0, 1, 2].map(() => document.createElement("canvas"));
 const view = $("view"), vctx = view.getContext("2d");
 
 // ---------------------------------------------------------------- loading
+// pictures are asked for with the data's version, so a changed tileset isn't served from the browser's cache
+let IMGV = "";
+const vsrc = (src) => (src && IMGV ? src + (src.includes("?") ? "&" : "?") + "v=" + encodeURIComponent(IMGV) : src);
 async function loadImage(src) {
   if (IMG.has(src)) return IMG.get(src);
-  const p = new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+  const p = new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = vsrc(src); });
   IMG.set(src, p);
   return p;
 }
 async function boot() {
   try {
-    const [ix, mp] = await Promise.all([fetch("data/index.json").then((r) => r.json()), fetch("data/maps.json").then((r) => r.json())]);
+    const [ix, mp] = await Promise.all([fetch("data/index.json", { cache: "no-cache" }).then((r) => r.json()), fetch("data/maps.json", { cache: "no-cache" }).then((r) => r.json())]);
+    IMGV = String(ix.version ?? "");
     INDEX = ix; MAPS = mp;
   } catch (e) {
     $("sync").textContent = "Couldn't load the maps. Reload the page to try again.";
@@ -1551,7 +1555,7 @@ function openLookPicker(ev) {
   // tiles from this map's tileset
   const ts = TS[cur.ts];
   const img = $("look-tiles-img");
-  img.src = ts?.image ? "img/tilesets/" + encodeURIComponent(ts.image) : "";
+  img.src = ts?.image ? vsrc("img/tilesets/" + encodeURIComponent(ts.image)) : "";
   const hl = $("look-tiles-hl");
   const showHl = (id) => { if (id >= 384) { hl.hidden = false; hl.style.left = ((id - 384) % 8) * 32 + "px"; hl.style.top = Math.floor((id - 384) / 8) * 32 + "px"; } else hl.hidden = true; };
   showHl(ev.c ? 0 : ev.tile);
