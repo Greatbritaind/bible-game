@@ -73,33 +73,39 @@ setv(mate, id: mid, name: "Boatman", x: DOOR[0] + 1, y: DOOR[1])   # side by sid
 
 # a one-step move route (turn) for event `who` (0 = this event)
 route_proto = iv(old[0], :move_route)
-turn = lambda do |who, code|
+# a move route for event `who` (0 = this event, -1 = the player), waiting until it's done
+move = lambda do |who, *codes|
   r = deep(route_proto)
   mc = iv(r, :list).first || RPG::MoveCommand.new
-  c1 = deep(mc); setv(c1, code: code, parameters: [])
+  steps = codes.map { |code| c = deep(mc); setv(c, code: code, parameters: []); c }
   c0 = deep(mc); setv(c0, code: 0, parameters: [])
-  setv(r, list: [c1, c0], repeat: false, skippable: true)
-  [cmd(209, 0, [who, r]), cmd(509, 0, [c1]), cmd(210, 0, [])]
+  setv(r, list: steps + [c0], repeat: false, skippable: false)
+  [cmd(209, 0, [who, r])] + steps.map { |c| cmd(509, 0, [c]) } + [cmd(210, 0, [])]
 end
+turn = ->(who, code) { move.(who, code) }
+# the player walks from the door (9,19) up to Nahum (12,16): right 3, up 2, face up
+walk_up = move.(-1, 3, 3, 3, 4, 4, 19)
 exclaim = [cmd(355, 0, ["pbExclaim(get_self)"]), cmd(106, 0, [20])]
 # you walk in on them talking; they notice you, Nahum calls you over
 walk_in = [cmd(106, 0, [16])] +
   say.("\\bBoatman: We searched every boat, Master Nahum.", "\\bIt isn't there.",
        "\\bNahum: Then search them again.", "\\bThat strongbox has to be somewhere!") +
   turn.(0, 16) + turn.(mid, 16) + exclaim +
-  say.("\\bNahum: Oh! You there!", "\\bPlease, come here.") + [cmd(123, 0, ["B", 0])]
+  say.("\\bNahum: Oh! You there!", "\\bPlease, come here.") + walk_up
 # talk to him: has you come to challenge him? then the bad news (the theft, from the old sheet)
 news = deep(refuse_list)
 first = news.find { |c| iv(c, :code) == 101 }
 iv(first, :parameters)[0] = iv(first, :parameters)[0].sub("Nahum: ", "")
 ask = say.("\\bNahum: Did you come to challenge the guild leader?", "\\bThat's me. I'm Nahum.", "\\bI'm sorry. I have bad news.")
-back = [cmd(106, 0, [16])] + exclaim + say.("\\bNahum: You're back!", "\\bCome here. Did you find it?") + [cmd(123, 0, ["C", 0])]
+back = [cmd(106, 0, [16])] + exclaim + say.("\\bNahum: You're back!", "\\bCome here. Did you find it?") + walk_up
 setv(door, pages: [
-  page.(old[0], trigger: 3, list: walk_in),                                 # you walk in on them talking
-  page.(old[0], self_sw: "B", list: ask + news),                           # talk to him: the theft
+  # you walk in on them talking, he calls you over, you walk up, he tells you the bad news
+  page.(old[0], trigger: 3, list: walk_in + ask + news + [cmd(123, 0, ["B", 0])]),
+  page.(old[0], self_sw: "B", list: ask + news),                           # talk again (not yet 2 seals)
   page.(old[1], sw: QUEST, list: iv(old[1], :list)[0...-1]),                # "Please, find that strongbox."
-  page.(old[2], sw: FOUND, trigger: 3, list: back),                         # back with it: calls you over
-  page.(old[2], sw: FOUND, self_sw: "C", list: take_back),                 # talk to him: takes it, sends you in
+  # back with it: calls you over, you walk up, he takes it back and sends you in
+  page.(old[2], sw: FOUND, trigger: 3, list: back + take_back + [cmd(123, 0, ["C", 0])]),
+  page.(old[2], sw: FOUND, self_sw: "C", list: take_back),
   page.(old[0], sw: RETURNED, list: [], gfx: ""),                           # gone
 ])
 iv(door, :pages).each { |pg| setv(iv(pg, :graphic), direction: 2) }
