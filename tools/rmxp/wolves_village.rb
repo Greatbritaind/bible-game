@@ -69,6 +69,9 @@ def door_ev(id, name, x, y, map, to_x, to_y)
     setv(iv(pg, :graphic), character_name: "", tile_id: 0)
     iv(pg, :list).each { |c| setv(c, parameters: [0, map, to_x, to_y, 8, 1]) if iv(c, :code) == 201 }
   end
+  # coming out: the door tile can't be walked off, so the step out goes "through"
+  step = iv(iv(e, :pages)[1], :list).find { |c| iv(c, :code) == 209 && iv(c, :parameters)[0] == -1 }
+  setv(iv(step, :parameters)[1], list: [mc(37), mc(1), mc(38), mc(0)])
   e
 end
 
