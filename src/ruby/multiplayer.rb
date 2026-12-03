@@ -237,7 +237,7 @@ module RTJMP
     bar.visible = true
     bar.opacity = (255 * seen).round
     bar.x = g.screen_x - 18
-    bar.y = g.screen_y - 80
+    bar.y = g.screen_y - 84
   end
 
   def self.remove(uid)

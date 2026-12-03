@@ -202,6 +202,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
 
   // ---- long jobs: stand still while the bar fills; a question now and then; walk away and it waits
   const workDone: Record<string, number> = {};    // ms of work done on each long job (this game)
+  let workQ = false;   // a long-job question is up
   let work: { station: string; at: string; last: number; pause: number; asked: number } | null = null;
   const workBar = document.createElement("div");
   workBar.className = "wolf-work";
@@ -217,6 +218,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (!work) return;
     work = null;
     play.setWork(0);
+    if (cardOpen && workQ) { cardOpen = false; card.hidden = true; }
+    workQ = false;
     workBar.hidden = true;
     if (why) tell(why);
   }
@@ -255,7 +258,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const due = Math.floor(workDone[st] / LONG_QUESTION_MS);
     if (due > work.asked) {
       work.asked = due;
-      ask(st, (right) => { if (work && !right) work.pause = play.now() + LONG_WRONG_MS; if (work) work.at = play.spot(); });
+      workQ = true;
+      ask(st, (right) => { workQ = false; if (work && !right) work.pause = play.now() + LONG_WRONG_MS; if (work) work.at = play.spot(); });
     }
     drawWork();
   }, 200);
