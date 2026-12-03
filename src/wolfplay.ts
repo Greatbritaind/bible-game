@@ -1,7 +1,7 @@
 // Wolves Among the Sheep (students): the role card, the task questions, scattering, meetings and
 // voting. The rules and the database layout are in wolves.ts; the teacher's page runs the game.
 import type { ClassPlay } from "./mp";
-import { CHARGE_NEEDED, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
+import { CHARGE_NEEDED, QUICK_COOLDOWN_MS, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const RIGHT_COINS = 3;
@@ -65,8 +65,31 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     alarmsLeft = 1;
     stars = 0;
     owned = new Set();
-    await play.wolfKey(g.id, key);
+    // the name from last game (this visit) goes in by itself; otherwise they pick one
+    asked = (() => { try { return sessionStorage.getItem("wolfName") ?? ""; } catch { return ""; } })();
+    await play.wolfKey(g.id, key, asked);
   }
+
+  // ---- picking a name for this game (no two alike; the teacher's page checks)
+  let asked = "";
+  let nameView = "";
+  const nameIn = Object.assign(document.createElement("input"), { type: "text", maxLength: 12, placeholder: "Your name", className: "wolf-name-in", autocomplete: "off", spellcheck: false });
+  const nameGo = Object.assign(document.createElement("button"), { type: "button", className: "wolf-vote", textContent: "OK" });
+  const nameMsg = Object.assign(document.createElement("p"), { className: "corners-note" });
+  const nameForm = document.createElement("form");
+  nameForm.className = "wolf-name";
+  nameForm.append(nameIn, nameGo);
+  const pickName = (e?: Event) => {
+    e?.preventDefault();
+    const n = cleanName(nameIn.value);
+    if (!nameOk(n)) { nameMsg.textContent = "Use 2 to 12 letters or numbers."; return; }
+    asked = n;
+    try { sessionStorage.setItem("wolfName", n); } catch { /* ignore */ }
+    nameMsg.textContent = "Checking...";
+    void play.wolfKey(gid, key, n);
+  };
+  nameForm.onsubmit = pickName;
+  nameGo.onclick = pickName;
   let learning = false;
   async function learnRole(g: WolfGame) {
     if (learning) return;
@@ -241,9 +264,10 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   // ---- the box
   function render() {
     const g = w();
-    if (!g || !play.joined || !g.map) { box.hidden = true; card.hidden = true; if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
+    if (!g || !play.joined || !g.map) { box.hidden = true; card.hidden = true; play.setGameName(""); if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
     if (g.id !== gid) { void startGame(g); }
     if (g.state !== "join" && !role) void learnRole(g);
+    play.setGameName(g.state !== "done" && g.names[me()] ? g.names[me()] : "");
     if (g.state === "done" && cardOpen) { card.hidden = true; cardOpen = false; play.gcClosed(false); }
     box.hidden = false;
     const L: HTMLElement[] = [];
@@ -261,9 +285,22 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       wrap.append(fill, Object.assign(document.createElement("b"), { textContent: `Sheep's tasks ${pct}%` }));
       return wrap;
     };
-    if (g.state === "join") {
-      L.push(p("corners-q", "Get ready!"), p("corners-note", "Your secret role is coming. Don't tell anyone what you get!"));
-      say(`join${g.id}`, "Wolves Among the Sheep! Your secret role is coming.");
+    if (g.state === "join" && !g.names[me()]) {
+      // pick a name (kept on screen while they type: only rebuilt when something changes)
+      const clash = g.taken?.[me()];
+      const view = `${g.id}|${clash ?? ""}|${asked}`;
+      if (view === nameView && box.contains(nameForm)) return;
+      nameView = view;
+      if (clash && clash === asked) { nameMsg.textContent = `Someone already has "${clash}". Pick another name.`; nameIn.value = ""; }
+      else if (!asked) nameMsg.textContent = "No two players can have the same name.";
+      L.push(p("corners-q", "Pick a name for this game"), nameForm, nameMsg);
+      say(`name${g.id}`, "Wolves Among the Sheep! Type a name for this game.");
+      box.replaceChildren(...L);
+      window.setTimeout(() => nameIn.focus(), 50);
+      return;
+    } else if (g.state === "join") {
+      L.push(p("corners-q", `You're ${g.names[me()]}. Get ready!`), p("corners-note", "Your secret role is coming. Don't tell anyone what you get!"));
+      say(`join${g.id}`, "Your secret role is coming.");
     } else if (g.state === "done") {
       const won = (g.winner === "sheep" && role === "sheep") || (g.winner === "wolves" && role === "wolf");
       L.push(p("corners-q ok", g.winner === "wolves" ? "🐺 The wolves win!" : "🐑 The sheep win!"));

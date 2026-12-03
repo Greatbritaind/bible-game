@@ -388,7 +388,7 @@ export class ClassPlay {
     if (!this.code || !db) return;
     const [m, x, y, d, s, n, place] = state.split("|");
     const map = Number(m);
-    const me = { n: this.disguised() || (n ?? ""), x: Number(x), y: Number(y), d: Number(d), s: s ?? "" };
+    const me = { n: this.disguised() || this.gameName || (n ?? ""), x: Number(x), y: Number(y), d: Number(d), s: s ?? "" };
     const base = `sessions/${this.code}`;
     if (map !== this.map) {
       if (this.map >= 0) { db.keepOnDisconnect(`${base}/maps/${this.map}/${db.uid}`); void db.remove(`${base}/maps/${this.map}/${db.uid}`).catch(() => {}); }
@@ -648,13 +648,23 @@ export class ClassPlay {
     const db = this.db;
     clearTimeout(this.disguise.timer);
     this.disguise = { n: name.slice(0, 16), until: Date.now() + ms, timer: 0 };
-    const real = () => (this.lastState.split("|")[5] ?? this.myName);
+    const real = () => this.gameName || (this.lastState.split("|")[5] ?? this.myName);
     const put = (nm: string) => { if (db && this.code && this.map >= 0) void db.update(`sessions/${this.code}/maps/${this.map}/${db.uid}`, { n: nm }).catch(() => {}); };
     put(this.disguise.n);
     this.disguise.timer = window.setTimeout(() => { this.disguise.until = 0; put(real()); }, ms);
   }
   /** the night on the wolves map: how far I can see (tiles; 0: no dark) and running shoes */
   wolfLook(light: number, shoes: boolean) { this.send({ k: "wolf_light", r: light, shoes }); }
+  /** the name I picked for a class game (Wolves): shown over my head instead of my save's name */
+  private gameName = "";
+  setGameName(name: string) {
+    if (name === this.gameName) return;
+    this.gameName = name.slice(0, 16);
+    const db = this.db;
+    if (db && this.code && this.map >= 0 && !this.disguised()) {
+      void db.update(`sessions/${this.code}/maps/${this.map}/${db.uid}`, { n: this.gameName || (this.lastState.split("|")[5] ?? this.myName) }).catch(() => {});
+    }
+  }
   wolves: WolfGame | null = null;
   onWolves: () => void = () => {};
   /** the game asks for a task question at a station (the card closes with gcClosed) */
@@ -676,6 +686,7 @@ export class ClassPlay {
         .filter((q) => q.q && q.c.length >= 2 && q.a >= 0 && q.a < q.c.length),
       sealed: (v.sealed && typeof v.sealed === "object" ? v.sealed : {}) as Record<string, string>,
       names: (v.names && typeof v.names === "object" ? v.names : {}) as Record<string, string>,
+      taken: (v.taken && typeof v.taken === "object" ? v.taken : {}) as Record<string, string>,
       asleep: (v.asleep && typeof v.asleep === "object" ? v.asleep : {}) as WolfGame["asleep"],
       tasksDone: Number(v.tasksDone) | 0,
       tasksGoal: Number(v.tasksGoal) | 0,
@@ -723,10 +734,10 @@ export class ClassPlay {
     this.onWolves();
   }
   /** this student's secret key for the game (only they and the teacher can read it) */
-  async wolfKey(id: string, key: string) {
+  async wolfKey(id: string, key: string, name: string) {
     const db = this.db;
     if (!db || !this.code) return;
-    await db.set(`sessions/${this.code}/answers/wk_${id}/${db.uid}`, { ok: true, key, n: this.myName.slice(0, 20), t: db.stamp() }).catch((e) => console.warn("wolves: key", e));
+    await db.set(`sessions/${this.code}/answers/wk_${id}/${db.uid}`, { ok: true, key, n: name.slice(0, 20), t: db.stamp() }).catch((e) => console.warn("wolves: key", e));
   }
   /** what this student did (tasks, scatter, report, alarm, vote): the teacher's page reads it */
   async wolfActs(id: string, acts: WolfActs) {

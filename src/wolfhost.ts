@@ -2,7 +2,7 @@
 // It hands out the sealed roles, counts tasks, checks scatters, runs meetings and votes, and
 // decides who wins. The database calls come in through HostDB so this can be tested on its own.
 import type { GCQuestion as GCQ } from "./mp";
-import { QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
+import { QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
 
 export interface HostDB {
   set(path: string, v: unknown): Promise<void>;
@@ -22,7 +22,7 @@ export interface WolfOpts {
   expected: () => number;
   name: (uid: string) => string;
 }
-const JOIN_MS = 25000;        // the longest the class waits for everyone to arrive
+const JOIN_MS = 60000;        // the longest the class waits for everyone to arrive and pick a name
 const RESULT_MS = 7000;       // how long the vote result stays up
 const CALM_MS = 15000;        // no scattering right after a meeting
 const SPRITE = "";            // (the sleeper's picture comes from their spot on the map)
@@ -46,7 +46,7 @@ export class WolfHost {
 
   constructor(private db: HostDB, private code: string, private o: WolfOpts) {
     this.g = {
-      id: db.now().toString(36), state: "join", map: o.map, qs: o.qs, sealed: {}, names: {}, asleep: {},
+      id: db.now().toString(36), state: "join", map: o.map, qs: o.qs, sealed: {}, names: {}, taken: {}, asleep: {},
       tasksDone: 0, tasksGoal: 0, ends: db.now() + JOIN_MS, meeting: null, result: null, winner: "", wolves: [], calm: 0,
     };
   }
@@ -56,7 +56,18 @@ export class WolfHost {
 
   async start() {
     this.stops.push(this.db.on(`${this.base()}/answers/wk_${this.g.id}`, (v) => {
-      for (const [uid, x] of Object.entries((v ?? {}) as Record<string, { key?: string; n?: string }>)) if (x?.key) { this.keys[uid] = String(x.key); if (x.n) this.g.names[uid] = String(x.n); }
+      let changed = false;
+      for (const [uid, x] of Object.entries((v ?? {}) as Record<string, { key?: string; n?: string }>)) {
+        if (!x?.key) continue;
+        this.keys[uid] = String(x.key);
+        // names: picked in the join step, first come first served (no two alike)
+        const want = cleanName(String(x.n ?? ""));
+        if (this.g.state !== "join" || !nameOk(want) || this.g.names[uid] === want) continue;
+        const clash = Object.entries(this.g.names).some(([u, n]) => u !== uid && n.toLowerCase() === want.toLowerCase());
+        if (clash) { if (this.g.taken[uid] !== want) { this.g.taken[uid] = want; changed = true; } }
+        else { this.g.names[uid] = want; delete this.g.taken[uid]; changed = true; }
+      }
+      if (changed) void this.write();
       this.onChange();
     }));
     this.stops.push(this.db.on(`${this.base()}/answers/wa_${this.g.id}`, (v) => { void this.onActs((v ?? {}) as Record<string, WolfActs>); }));
@@ -95,9 +106,9 @@ export class WolfHost {
     this.busy = true;
     try {
       if (g.state === "join") {
-        const ready = Object.keys(this.keys).filter((u) => this.spots[u]);
+        const ready = Object.keys(this.keys).filter((u) => this.spots[u] && this.g.names[u]);
         const all = ready.length >= Math.max(3, this.o.expected());
-        if (ready.length >= 3 && (now >= g.ends || (all && now >= g.ends - JOIN_MS + 8000))) await this.deal(ready);
+        if (ready.length >= 3 && (now >= g.ends || (all && now >= g.ends - JOIN_MS + 5000))) await this.deal(ready);
         else if (now >= g.ends + 60000 && ready.length < 3) { this.say("Not enough students joined (it needs 3 or more)."); await this.finish(""); }
       } else if (g.state === "meeting" && g.meeting && now >= g.meeting.talkEnds) {
         g.state = "vote";

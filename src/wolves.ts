@@ -55,7 +55,10 @@ export interface WolfGame {
   qs: GCQ[];
   /** uid -> role locked with that student's key ("sheep", or "wolf|names of the other wolves") */
   sealed: Record<string, string>;
+  /** the name each student picked for this game (no two alike) */
   names: Record<string, string>;
+  /** uid -> a name they asked for that someone else already has (they pick again) */
+  taken: Record<string, string>;
   asleep: Record<string, Sleeper>;
   tasksDone: number;
   tasksGoal: number;
@@ -110,4 +113,7 @@ export async function unseal(key: string, sealed: string): Promise<string> {
     return new TextDecoder().decode(b);
   } catch { return ""; }
 }
+/** A game name: letters, numbers and spaces, 2 to 12 long (anything else is dropped). */
+export const cleanName = (s: string) => String(s ?? "").replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim().slice(0, 12);
+export const nameOk = (s: string) => cleanName(s).length >= 2;
 export const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("");
