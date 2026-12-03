@@ -11,7 +11,7 @@ require_relative "stubs.rb"
 require_relative "lib.rb"
 MAP = 135
 QUEST, LEVI, FOUND, RETURNED = 65, 73, 81, 82
-DOOR = [12, 16]   # up the right-hand walkway, in view of the door
+DOOR = [12, 16]   # up the right-hand walkway, in view of the door (the boatman stands at 12,15)
 f = format("game/Data/Map%03d.rxdata", MAP)
 m = Marshal.load(File.binread(f))
 evs = iv(m, :events)
@@ -62,26 +62,59 @@ setv(hall, pages: [
   page.(old[4], self_sw: "A", list: beaten_list),
 ])
 
-# door Nahum
+# door Nahum, up the right-hand walkway, talking with one of his boatmen (just above him)
 door = deep(hall)
+evs.delete_if { |_, e| iv(e, :name) == "Boatman" }
 id = evs.keys.max + 1
 setv(door, id: id, name: "Nahum (door)", x: DOOR[0], y: DOOR[1])
-# when you walk in he spots you (!) and calls you over; you walk to him and talk to hear the rest
-call_over = ->(sw_ch, *boxes) {
-  # (a short wait first, so the ! shows after the screen fades in)
-  [cmd(106, 0, [16]), cmd(355, 0, ["pbExclaim(get_self)"]), cmd(106, 0, [20])] + say.(*boxes) + [cmd(123, 0, [sw_ch, 0])]
-}
+mate = deep(hall)
+mid = id + 1
+setv(mate, id: mid, name: "Boatman", x: DOOR[0], y: DOOR[1] - 1)
+
+# a one-step move route (turn) for event `who` (0 = this event)
+route_proto = iv(old[0], :move_route)
+turn = lambda do |who, code|
+  r = deep(route_proto)
+  mc = iv(r, :list).first || RPG::MoveCommand.new
+  c1 = deep(mc); setv(c1, code: code, parameters: [])
+  c0 = deep(mc); setv(c0, code: 0, parameters: [])
+  setv(r, list: [c1, c0], repeat: false, skippable: true)
+  [cmd(209, 0, [who, r]), cmd(509, 0, [c1]), cmd(210, 0, [])]
+end
+exclaim = [cmd(355, 0, ["pbExclaim(get_self)"]), cmd(106, 0, [20])]
+# you walk in on them talking; they notice you, Nahum calls you over
+walk_in = [cmd(106, 0, [16])] +
+  say.("\\bBoatman: We searched every boat, Master Nahum.", "\\bIt isn't there.",
+       "\\bNahum: Then search them again.", "\\bThat strongbox has to be somewhere!") +
+  turn.(0, 16) + turn.(mid, 16) + exclaim +
+  say.("\\bNahum: Oh! You there!", "\\bPlease, come here.") + [cmd(123, 0, ["B", 0])]
+# talk to him: has you come to challenge him? then the bad news (the theft, from the old sheet)
+news = deep(refuse_list)
+first = news.find { |c| iv(c, :code) == 101 }
+iv(first, :parameters)[0] = iv(first, :parameters)[0].sub("Nahum: ", "")
+ask = say.("\\bNahum: Did you come to challenge the guild leader?", "\\bThat's me. I'm Nahum.", "\\bI'm sorry. I have bad news.")
+back = [cmd(106, 0, [16])] + exclaim + say.("\\bNahum: You're back!", "\\bCome here. Did you find it?") + [cmd(123, 0, ["C", 0])]
 setv(door, pages: [
-  page.(old[0], trigger: 3, list: call_over.("B", "\\bNahum: You there! Over here!", "\\bI have bad news.")),
-  page.(old[0], self_sw: "B", list: refuse_list),                          # talk to him: the theft
+  page.(old[0], trigger: 3, list: walk_in),                                 # you walk in on them talking
+  page.(old[0], self_sw: "B", list: ask + news),                           # talk to him: the theft
   page.(old[1], sw: QUEST, list: iv(old[1], :list)[0...-1]),                # "Please, find that strongbox."
-  page.(old[2], sw: FOUND, trigger: 3, list: call_over.("C", "\\bNahum: You're back!", "\\bCome here. Did you find it?")),
+  page.(old[2], sw: FOUND, trigger: 3, list: back),                         # back with it: calls you over
   page.(old[2], sw: FOUND, self_sw: "C", list: take_back),                 # talk to him: takes it, sends you in
   page.(old[0], sw: RETURNED, list: [], gfx: ""),                           # gone
 ])
 iv(door, :pages).each { |pg| setv(iv(pg, :graphic), direction: 2) }
+setv(iv(iv(door, :pages)[0], :graphic), direction: 8)                       # facing the boatman
 setv(iv(iv(door, :pages)[5], :graphic), character_name: "")
 evs[id] = door
+
+# the boatman: there until the strongbox is back, then he's out fishing again
+setv(mate, pages: [
+  page.(old[0], list: say.("\\bBoatman: We searched every boat.", "\\bI'll search them again.")),
+  page.(old[0], sw: RETURNED, list: [], gfx: ""),
+])
+setv(iv(iv(mate, :pages)[0], :graphic), character_name: "Man 2", direction: 2)
+setv(iv(iv(mate, :pages)[1], :graphic), character_name: "")
+evs[mid] = mate
 
 # trainers: talk about the theft until it's back, then battle
 QUIET = {
