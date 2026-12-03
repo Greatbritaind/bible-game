@@ -101,8 +101,10 @@ export interface WolfActs {
   /** bought at the market: extra alarms (Bell), shorter wait between scatters (Quick paws) */
   bells: number;
   quick: boolean;
+  /** questions answered right / answered (shown at the end) */
+  score: { r: number; n: number };
 }
-export const emptyActs = (n: string): WolfActs => ({ ok: true, n, tasks: {}, tag: { seq: 0, to: "" }, report: { seq: 0, body: "" }, alarm: { seq: 0 }, vote: { meeting: "", to: "" }, bells: 0, quick: false });
+export const emptyActs = (n: string): WolfActs => ({ ok: true, n, tasks: {}, tag: { seq: 0, to: "" }, report: { seq: 0, body: "" }, alarm: { seq: 0 }, vote: { meeting: "", to: "" }, bells: 0, quick: false, score: { r: 0, n: 0 } });
 
 // ---------------------------------------------------------------- sealing roles
 // A simple lock: the text XOR a stream made from SHA-256(key + counter). Good enough to keep a

@@ -31,6 +31,8 @@ export class WolfHost {
   g: WolfGame;
   roles: Record<string, "sheep" | "wolf"> = {};
   log: string[] = [];
+  /** questions each student answered right / answered */
+  scores: Record<string, { r: number; n: number }> = {};
   private keys: Record<string, string> = {};
   private seen: Record<string, { tag: number; report: number; alarm: number; tasks: Set<string> }> = {};
   private votes: Record<string, string> = {};
@@ -150,6 +152,7 @@ export class WolfHost {
     let changed = false;
     for (const [u, a] of Object.entries(all)) {
       const s = this.seen[u];
+      if (a?.score) this.scores[u] = { r: Number(a.score.r) | 0, n: Number(a.score.n) | 0 };
       if (!s || !a) continue;
       // tasks (sheep only, even as ghosts; wolves' "tasks" only charge them up)
       if (this.roles[u] === "sheep") for (const st of Object.keys(a.tasks ?? {})) {

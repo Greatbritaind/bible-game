@@ -37,6 +37,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let stars = 0;                            // one for every right answer; spent at the market
   let owned = new Set<ShopItem>();
   let lookSent = "";
+  let scatters = 0;
+  let summaryFor = "";
   let news = "";
   let newsTimer = 0;
   let spoken = "";
@@ -69,7 +71,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     coolUntil = 0;
     alarmsLeft = 1;
     stars = 0;
+    scatters = 0;
     owned = new Set();
+    if (summaryFor && summaryFor !== g.id) { card.hidden = true; summaryFor = ""; }
     // the name from last game (this visit) goes in by itself; otherwise they pick one
     asked = (() => { try { return sessionStorage.getItem("wolfName") ?? ""; } catch { return ""; } })();
     skin = (() => { try { return sessionStorage.getItem("wolfSkin") ?? ""; } catch { return ""; } })();
@@ -156,6 +160,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       const b = Object.assign(document.createElement("button"), { type: "button", className: `wolf-ans wa${i}`, textContent: label(c) });
       b.onclick = () => {
         list.querySelectorAll("button").forEach((x) => ((x as HTMLButtonElement).disabled = true));
+        acts.score = { r: acts.score.r + (i === q.a ? 1 : 0), n: acts.score.n + 1 };
+        if (role === "wolf" || i !== q.a) save();
         if (i === q.a) {
           b.classList.add("right");
           pay(`${gid}:${station}:${Date.now()}`, RIGHT_COINS);
@@ -208,6 +214,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     charge = 0;
     coolUntil = now + (owned.has("paws") ? QUICK_COOLDOWN_MS : SCATTER_COOLDOWN_MS);
     acts.tag = { seq: acts.tag.seq + 1, to: target };
+    scatters++;
     save();
     tell(`🐺 You scattered ${name(target)}!`);
   };
@@ -281,6 +288,39 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     play.wolfLook(r, shoes);
   }
 
+  // ---- the end: who won, who was on each team, and how I did
+  function summary(g: WolfGame) {
+    const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
+    const won = (g.winner === "sheep" && role === "sheep") || (g.winner === "wolves" && role === "wolf");
+    const all = Object.keys(g.sealed);
+    const team = (ids: string[], cls: string, title: string) => {
+      const d = document.createElement("div");
+      d.className = `wolf-team ${cls}`;
+      d.append(Object.assign(document.createElement("b"), { textContent: title }));
+      const ul = document.createElement("ul");
+      for (const u of ids.sort((a, b) => name(a).localeCompare(name(b)))) {
+        ul.append(Object.assign(document.createElement("li"), { textContent: `${name(u)}${u === me() ? " (you)" : ""}${g.asleep[u] ? (g.asleep[u].body ? " 💤" : " 🚪") : ""}` }));
+      }
+      d.append(ul);
+      return d;
+    };
+    const teams = document.createElement("div");
+    teams.className = "wolf-teams";
+    teams.append(team(all.filter((u) => g.wolves.includes(u)), "wolves", "🐺 Wolves"), team(all.filter((u) => !g.wolves.includes(u)), "sheep", "🐑 Sheep"));
+    const sc = acts.score;
+    const mine = role === "late" ? "You watched this game." :
+      `You were a ${role === "wolf" ? "🐺 wolf" : "🐑 sheep"}. ${won ? `Your team won! +${WIN_COINS} 🪙` : "Your team didn't win this time."}`;
+    const stats = [`Questions: ${sc.r} right out of ${sc.n}`, role === "sheep" ? `Tasks done: ${myTasks()}/${TASKS_EACH}` : role === "wolf" ? `Sheep scattered: ${scatters}` : "", `Coins earned: ${sc.r * RIGHT_COINS + (won ? WIN_COINS : 0)} 🪙`].filter(Boolean);
+    const x = Object.assign(document.createElement("button"), { type: "button", className: "wolf-card-x", textContent: "✕" });
+    x.onclick = () => { card.hidden = true; $<HTMLCanvasElement>("screen")?.focus(); };
+    const list = document.createElement("ul");
+    list.className = "wolf-stats";
+    stats.forEach((t) => list.append(Object.assign(document.createElement("li"), { textContent: t })));
+    card.replaceChildren(x, p("wolf-card-title", "Game over"), p("wolf-card-q", g.winner === "wolves" ? "🐺 The wolves win!" : g.winner === "sheep" ? "🐑 The sheep win!" : "The game ended."),
+      p("wolf-card-msg", mine), list, teams);
+    card.hidden = false;
+  }
+
   function vote(to: string) {
     const g = w();
     if (!g || g.state !== "vote" || !g.meeting || !awake(g, me())) return;
@@ -297,6 +337,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (g.state !== "join" && !role) void learnRole(g);
     play.setGameName(g.state !== "done" && g.names[me()] ? g.names[me()] : "");
     if (g.state === "done" && cardOpen) { card.hidden = true; cardOpen = false; play.gcClosed(false); }
+    if (g.state === "done" && summaryFor !== g.id && role) { summaryFor = g.id; summary(g); }
     box.hidden = false;
     const L: HTMLElement[] = [];
     const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });

@@ -1006,6 +1006,9 @@ $("wolf-start").onclick = async () => {
 };
 $("wolf-meet").onclick = () => void wolf?.meeting("Your teacher called a meeting!");
 $("wolf-end").onclick = () => void wolf?.end();
+// after a game: the same game again (same question sets and options), or back to set up a new one
+$("wolf-again").onclick = () => $("wolf-start").click();
+$("wolf-new").onclick = () => { wolf?.stop(); wolf = null; wolfRender(); goTab("games", 1); };
 function wolfRender() {
   const w = wolf;
   $("wolf-live").hidden = !w;
@@ -1023,12 +1026,15 @@ function wolfRender() {
   $("wolf-htext").textContent = `Sheep's tasks ${g.tasksDone}/${g.tasksGoal || "–"} (${pct}%)`;
   $("wolf-meet").hidden = g.state !== "play";
   $("wolf-end").hidden = g.state === "done";
+  $("wolf-again").hidden = g.state !== "done";
+  $("wolf-new").hidden = g.state !== "done";
   const uids = Object.keys(w.roles).length ? Object.keys(w.roles) : Object.keys(g.names);
   $("wolf-players").replaceChildren(...uids.sort((a, b) => w.nm(a).localeCompare(w.nm(b))).map((u) => {
     const li = document.createElement("li");
     const r = w.roles[u];
     li.className = `${r ?? ""}${g.asleep[u] ? " asleep" : ""}`;
-    li.textContent = `${r === "wolf" ? "🐺" : r === "sheep" ? "🐑" : "⏳"} ${w.nm(u)}${g.asleep[u] ? (g.asleep[u].body ? " 💤" : " 🚪") : ""}`;
+    const sc = w.scores[u];
+    li.textContent = `${r === "wolf" ? "🐺" : r === "sheep" ? "🐑" : "⏳"} ${w.nm(u)}${g.asleep[u] ? (g.asleep[u].body ? " 💤" : " 🚪") : ""}${sc ? ` · ✔ ${sc.r}/${sc.n}` : ""}`;
     return li;
   }));
   $("wolf-log").replaceChildren(...w.log.map((x) => Object.assign(document.createElement("li"), { textContent: x })));
