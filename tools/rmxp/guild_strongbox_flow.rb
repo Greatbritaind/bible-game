@@ -11,7 +11,7 @@ require_relative "stubs.rb"
 require_relative "lib.rb"
 MAP = 135
 QUEST, LEVI, FOUND, RETURNED = 65, 73, 81, 82
-DOOR = [9, 18]
+DOOR = [12, 16]   # up the right-hand walkway, in view of the door
 f = format("game/Data/Map%03d.rxdata", MAP)
 m = Marshal.load(File.binread(f))
 evs = iv(m, :events)
@@ -66,16 +66,20 @@ setv(hall, pages: [
 door = deep(hall)
 id = evs.keys.max + 1
 setv(door, id: id, name: "Nahum (door)", x: DOOR[0], y: DOOR[1])
-setB = cmd(123, 0, ["B", 0])
+# when you walk in he spots you (!) and calls you over; you walk to him and talk to hear the rest
+call_over = ->(sw_ch, *boxes) {
+  [cmd(355, 0, ["pbExclaim(get_self)"]), cmd(106, 0, [20])] + say.(*boxes) + [cmd(123, 0, [sw_ch, 0])]
+}
 setv(door, pages: [
-  page.(old[0], trigger: 3, list: refuse_list + [setB]),                    # walks in: the theft
-  page.(old[0], self_sw: "B", list: refuse_list),                          # talk again (not yet 2 seals)
+  page.(old[0], trigger: 3, list: call_over.("B", "\\bNahum: You there! Over here!", "\\bI have bad news.")),
+  page.(old[0], self_sw: "B", list: refuse_list),                          # talk to him: the theft
   page.(old[1], sw: QUEST, list: iv(old[1], :list)[0...-1]),                # "Please, find that strongbox."
-  page.(old[2], sw: FOUND, trigger: 3, list: take_back),                    # back with it: takes it, sends you in
+  page.(old[2], sw: FOUND, trigger: 3, list: call_over.("C", "\\bNahum: You're back!", "\\bCome here. Did you find it?")),
+  page.(old[2], sw: FOUND, self_sw: "C", list: take_back),                 # talk to him: takes it, sends you in
   page.(old[0], sw: RETURNED, list: [], gfx: ""),                           # gone
 ])
 iv(door, :pages).each { |pg| setv(iv(pg, :graphic), direction: 2) }
-setv(iv(iv(door, :pages)[4], :graphic), character_name: "")
+setv(iv(iv(door, :pages)[5], :graphic), character_name: "")
 evs[id] = door
 
 # trainers: talk about the theft until it's back, then battle
