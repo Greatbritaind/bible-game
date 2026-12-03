@@ -112,7 +112,7 @@ dialog.extra-dlg::backdrop { background: rgba(43,36,24,.55); }
 .game-card.on { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(242,179,61,.35); }
 .game-card.on .g-name::after { content: " ✓"; color: var(--ok); }
 .g-corners { --c: var(--corners); } .g-feed { --c: var(--feed); } .g-boats { --c: var(--boats); }
-.g-corners .g-art { background: conic-gradient(#d6453b 0 25%, #2b66c9 0 50%, #c98a1c 0 75%, #2e9648 0); }
+.g-corners .g-art { background: conic-gradient(#2b66c9 0 25%, #c98a1c 0 50%, #2e9648 0 75%, #d6453b 0); }
 .gc-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .gc-pick label { font-size: 17px; cursor: pointer; padding: 8px 14px; border: 2px solid var(--edge); border-radius: 12px; background: #fff; }
 .gc-pick label:has(input:checked) { background: #fde9b8; border-color: var(--accent); font-weight: 700; }
@@ -195,3 +195,4 @@ dialog.extra-dlg::backdrop { background: rgba(43,36,24,.55); }
   .live-grid { grid-template-columns: 1fr; }
   .set-list li { flex-direction: column; align-items: stretch; }
 }
+.extra-dlg button[type="submit"], .gc-editor button[type="submit"] { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 700; }
