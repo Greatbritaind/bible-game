@@ -12,7 +12,7 @@ import { CTL, MP_CAPACITY, MPI_CAPACITY, type SharedBuffers } from "./shared";
 
 export interface Other { id: string; n: string; x: number; y: number; d: number; s: string; e?: number; es?: number; t?: number }
 type Json = Record<string, unknown>;
-import { MEET_MAP, WOLF_MAPS, type WolfGame, type WolfActs } from "./wolves";
+import { MEET_MAP, WOLF_MAPS, spawnFor, type WolfGame, type WolfActs } from "./wolves";
 
 /** The little database API both servers provide. */
 export interface DB {
@@ -679,7 +679,11 @@ export class ClassPlay {
   private wolfIn = "";
   private wolfBackTimer = 0;
   private wolfSent = "";
+  private wolfSpread = "";
+  private wolfRaw: Json | null = null;
+  private wolfStartTimer = 0;
   private wolvesState(v: Json | null) {
+    this.wolfRaw = v;
     const w: WolfGame | null = v && v.id ? {
       id: String(v.id),
       state: (["join", "play", "meeting", "vote", "result", "done"].includes(String(v.state)) ? v.state : "join") as WolfGame["state"],
@@ -698,6 +702,7 @@ export class ClassPlay {
       winner: v.winner === "sheep" || v.winner === "wolves" ? v.winner : "",
       wolves: Array.isArray(v.wolves) ? (v.wolves as unknown[]).map(String) : [],
       calm: Number(v.calm) || 0,
+      starts: Number(v.starts) || 0,
     } : null;
     const hideWas = JSON.stringify(Object.keys(this.wolves?.asleep ?? {}));
     this.wolves = w;
@@ -709,7 +714,18 @@ export class ClassPlay {
       if (this.wolfIn !== w.id) { this.wolfIn = w.id; this.wolfSent = ""; this.send({ k: "wolf_go", map: w.map, maps: WOLF_MAPS.includes(w.map) ? WOLF_MAPS : [w.map], meet: WOLF_MAPS.includes(w.map) ? MEET_MAP : w.map }); }
       const me = w.asleep[this.uid];
       const bodies = Object.entries(w.asleep).filter(([id, z]) => z.body && id !== this.uid).map(([id, z]) => ({ uid: id, n: z.n, m: Number(z.m) || w.map, x: z.x, y: z.y, s: z.s }));
-      const frozen = w.state === "join" || w.state === "meeting" || w.state === "vote" || w.state === "result";
+      // the join step is a lobby (walk around); then everyone is spread out and waits for the countdown
+      const counting = w.state === "play" && this.now() < w.starts;
+      const frozen = counting || w.state === "meeting" || w.state === "vote" || w.state === "result";
+      if (counting) {
+        clearTimeout(this.wolfStartTimer);
+        this.wolfStartTimer = window.setTimeout(() => this.wolvesState(this.wolfRaw), w.starts - this.now() + 50);
+      }
+      if (w.state !== "join" && w.sealed[this.uid] && this.wolfSpread !== w.id) {
+        this.wolfSpread = w.id;
+        const [x, y] = spawnFor(w.id, Object.keys(w.sealed), this.uid);
+        this.send({ k: "wolf_scatter", x, y });
+      }
       const key = JSON.stringify([me ? 1 : 0, bodies, frozen, w.state === "meeting" ? w.meeting?.id : ""]);
       if (key !== this.wolfSent) {
         const was = this.wolfSent ? JSON.parse(this.wolfSent) : [0, [], false, ""];

@@ -16,6 +16,10 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   box.hidden = true;
   box.setAttribute("aria-live", "polite");
   document.body.append(box);
+  const count = document.createElement("div");
+  count.className = "wolf-count";
+  count.hidden = true;
+  document.body.append(count);
   const card = document.createElement("div");
   card.className = "wolf-card";
   card.hidden = true;
@@ -134,7 +138,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let cardOpen = false;
   function ask(station: string) {
     const g = w();
-    if (!g || g.state !== "play" || !role || role === "late") { play.gcClosed(false); return; }
+    if (!g || g.state !== "play" || !role || role === "late" || play.now() < g.starts) { play.gcClosed(false); return; }
     if (role === "wolf" && g.asleep[me()]) { tell("You were sent out. Watch the rest of the game!"); play.gcClosed(false); return; }
     if (role === "sheep" && acts.tasks[station]) { tell("✔ You already did this one. Find another work spot!"); play.gcClosed(false); return; }
     if (role === "sheep" && myTasks() >= TASKS_EACH) { tell("✔ All your tasks are done! Keep watching for wolves."); play.gcClosed(false); return; }
@@ -220,7 +224,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   // ---- the market tent: spend ⭐ stars
   function shop() {
     const g = w();
-    if (!g || g.state !== "play" || !role || role === "late") { tell("The market is closed right now."); play.gcClosed(false); return; }
+    if (!g || g.state !== "play" || !role || role === "late" || play.now() < g.starts) { tell("The market is closed right now."); play.gcClosed(false); return; }
     cardOpen = true;
     const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
     const close = () => { cardOpen = false; card.hidden = true; play.gcClosed(false); $<HTMLCanvasElement>("screen")?.focus(); render(); };
@@ -288,7 +292,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   // ---- the box
   function render() {
     const g = w();
-    if (!g || !play.joined || !g.map) { box.hidden = true; card.hidden = true; play.setGameName(""); if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
+    if (!g || !play.joined || !g.map) { box.hidden = true; card.hidden = true; count.hidden = true; play.setGameName(""); if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
     if (g.id !== gid) { void startGame(g); }
     if (g.state !== "join" && !role) void learnRole(g);
     play.setGameName(g.state !== "done" && g.names[me()] ? g.names[me()] : "");
@@ -326,7 +330,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       if (view === nameView && box.contains(skinGrid)) return;
       nameView = view;
       skinGrid.querySelectorAll(".wolf-skin").forEach((x) => x.classList.toggle("on", (x as HTMLElement).title === skin));
-      L.push(p("corners-q", `You're ${g.names[me()]}. Get ready!`), p("corners-note", "Pick how you look (or keep your own). Your secret role is coming: don't tell anyone what you get!"), skinGrid);
+      L.push(p("corners-q", `You're ${g.names[me()]}. Get ready!`), p("corners-note", "Pick how you look (or keep your own), and walk around while everyone joins. Your secret role is coming: don't tell anyone!"), skinGrid);
       say(`join${g.id}`, "Pick how you look. Your secret role is coming.");
       box.replaceChildren(...L);
       return;
@@ -386,7 +390,12 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (news) L.push(p("corners-news", news));
     box.replaceChildren(...L);
     look();
+    // the countdown once everyone is spread out
+    const left = g.state === "play" ? g.starts - now : -9999;
+    const ct = left > 3000 ? "Get ready..." : left > 0 ? String(Math.ceil(left / 1000)) : left > -1200 ? "Go!" : "";
+    count.hidden = !ct;
+    if (count.textContent !== ct) { count.textContent = ct; if (ct && ct !== "Get ready...") voice.say(ct); }
   }
   play.onWolves = render;
-  window.setInterval(() => { if (w() && w()!.state !== "done") render(); }, 500);
+  window.setInterval(() => { if (w() && w()!.state !== "done") render(); }, 250);
 }

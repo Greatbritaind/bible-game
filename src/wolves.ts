@@ -27,6 +27,22 @@ export const WOLF_MAP = 137;
 export const WOLF_MAPS = [137, 138, 139, 140, 141, 142, 143];
 /** the synagogue: where meetings happen */
 export const MEET_MAP = 143;
+/** the countdown after everyone is spread out over the village */
+export const COUNTDOWN_MS = 6000;
+/** where students are spread out when the game starts (open village tiles, 4+ steps apart) */
+export const SPAWNS: [number, number][] = [[3, 6], [3, 13], [3, 18], [3, 22], [3, 26], [5, 11], [5, 20], [6, 8], [6, 15], [6, 25], [8, 12], [9, 19],
+  [9, 26], [10, 14], [10, 22], [11, 6], [11, 10], [11, 17], [13, 19], [13, 23], [14, 26], [15, 7], [15, 11], [15, 21], [16, 16], [16, 24],
+  [17, 5], [17, 9], [17, 19], [19, 13], [19, 17], [19, 26], [21, 10], [21, 20], [21, 24], [23, 26], [24, 17], [25, 5], [25, 9], [25, 13],
+  [25, 20], [25, 24]];
+/** this student's spot: everyone gets a different one (shuffled the same way on every screen) */
+export function spawnFor(gameId: string, uids: string[], uid: string): [number, number] {
+  let seed = 0;
+  for (const c of gameId) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+  const order = SPAWNS.map((s) => [rnd(), s] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const i = Math.max(0, [...uids].sort().indexOf(uid));
+  return order[i % order.length];
+}
 /** tasks each sheep does to fill their part of the task bar */
 export const TASKS_EACH = 4;
 /** right answers a wolf needs for one scatter */
@@ -71,6 +87,8 @@ export interface WolfGame {
   wolves: string[];
   /** wolves can't scatter until then (after a meeting) */
   calm: number;
+  /** when the game really starts (everyone is spread out, then a countdown) */
+  starts: number;
 }
 export interface WolfActs {
   ok: true;

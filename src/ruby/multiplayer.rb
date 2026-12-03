@@ -365,7 +365,7 @@ module RTJMP
       @wolf_on = false
       @queue.reject! { |q| %w[wolf_go wolf_meet wolf_sleep].include?(q["k"]) }
       @queue << m
-    when "wolf_meet", "wolf_sleep" then @queue << m
+    when "wolf_meet", "wolf_sleep", "wolf_scatter" then @queue << m
     when "wolf_freeze" then @wolf_frozen = m["on"] ? true : false
     when "wolf_bodies" then @wolf_bodies = (m["list"].is_a?(Array) ? m["list"] : [])
     when "wolf_skin"
@@ -424,6 +424,7 @@ module RTJMP
     when "wolf_go" then run_wolf_go
     when "wolf_back" then run_wolf_back
     when "wolf_meet" then run_wolf_meet(m["i"].to_i, m["of"].to_i)
+    when "wolf_scatter" then run_wolf_scatter(m["x"].to_i, m["y"].to_i)
     when "wolf_sleep" then run_wolf_sleep(m["body"] != false)
     when "hold" then run_hold(m["free"] == true)
     when "free" then run_free
@@ -1053,6 +1054,21 @@ module RTJMP
     $game_player.refresh_charset rescue nil
     $game_player.opacity = 255
     $game_player.through = false
+  end
+
+  # the game starts: fade to black, everyone to their own spot in the village (then a countdown)
+  def self.run_wolf_scatter(x, y)
+    return unless @wolf_on && wolf_here?
+    pbSEPlay("GUI sel decision") rescue nil
+    if $game_map.map_id != @wolf_map
+      teleport(@wolf_map, x, y, 2)
+    else
+      pbFadeOutIn do
+        $game_player.moveto(x, y)
+        $game_player.turn_down
+        $game_player.center(x, y) rescue nil
+      end
+    end
   end
 
   # everyone in a ring around the meeting spot, facing the middle
