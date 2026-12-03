@@ -948,8 +948,7 @@ module RTJMP
       self.gc_released = released if released
     end
     pbMessage(_INTL("\\se[GUI sel decision]Four Corners!\nEveryone to the Four Corners room!"))
-    teleport(FC_MAP, FC_SPOT[0], FC_SPOT[1], 2)
-    pbMessage(_INTL("Each color is an answer.\nStand on your answer before time runs out!"))
+    teleport(FC_MAP, FC_SPOT[0], FC_SPOT[1], 2)   # (the box on the page explains the rest)
   end
 
   def self.run_fc_back
