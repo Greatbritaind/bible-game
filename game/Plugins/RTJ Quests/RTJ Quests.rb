@@ -121,15 +121,15 @@ module RTJQuests
     { id: :ZEALOTS, title: "The Zealots", type: :goal, built: true, switch: 72,
       giver: "Ezer and Tova", where: "Galilee",
       appears: -> { $game_switches[72] || RTJQuests.past_zealots? }, steps: [
-      { text: "Get past the Zealots at Arbel Forest's west gate.", short: "Get past them at Arbel",
-        done: -> { RTJQuests.past_zealots? },
-        note: ["The Zealots wanted", "Rome out of Israel.", "They were ready to fight."] },
       { text: "Find out what the Zealots are doing in the Nazareth Caves.", short: "Spy in the caves",
         done: -> { $game_switches[69] },
         note: ["They said, \"No king", "but God!\"  Their fathers", "followed Judas the Galilean."] },
       { text: "See what the Zealots are doing on Mount Tabor.", short: "Watch them on Tabor",
         done: -> { $game_switches[80] },   # 80: the rival ran off north on Tabor Trail
         note: ["Long ago, Deborah", "and Barak gathered", "Israel on Mount Tabor."] },
+      { text: "Find out what the Zealots are doing in Arbel Forest.", short: "Look into Arbel",
+        done: -> { $game_switches[81] },   # 81: the strongbox found at their hideout
+        note: ["The Zealots wanted", "Rome out of Israel.", "They were ready to fight."] },
       { text: "Face Barak, the Zealots' leader.", short: "Face their leader",
         done: -> { false },
         note: ["\"Love your enemies.\"", "", "Luke 6:27"] },
