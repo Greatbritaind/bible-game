@@ -97,7 +97,8 @@ module RTJQuests
       { text: "Try the Seal House in Capernaum. You have two seals now.", short: "Try the Seal House", done: -> { $game_switches[65] } },   # 65: Nahum told you about the strongbox
     ] },
     # started by Master Nahum in the Capernaum Seal House (pbQuestStart(:STRONGBOX))
-    { id: :STRONGBOX, title: "The Stolen Strongbox", type: :main, built: true, giver: "Master Nahum", where: "Capernaum", steps: [
+    { id: :STRONGBOX, title: "The Stolen Strongbox", type: :main, built: true, giver: "Master Nahum", where: "Capernaum",
+      started: -> { $game_switches[65] }, steps: [
       { text: "Find the guild's stolen strongbox. Try Arbel Forest.", short: "Find the strongbox", done: -> { $game_switches[81] } },   # 81: strongbox found
       { text: "Bring the strongbox back to Master Nahum in the Capernaum Seal House.", short: "Bring it to Nahum", done: -> { $game_switches[82] } },   # 82: returned
       { text: "Get past Nahum's crews and earn the Capernaum Seal from him.", short: "Beat Master Nahum", done: -> { $player.badges[2] } },
@@ -235,7 +236,8 @@ module RTJQuests
     cur = mains.index { |q| !done?(q) }
     finished = cur ? mains[0...cur] : mains
     # The first unfinished one, plus any later one already under way (older saves can skip ahead).
-    current = mains.each_with_index.select { |q, i| q[:built] && !done?(q) && (i == cur || step_index(q) > 0) }.map(&:first)
+    # (:started lets a quest show as soon as it's handed to you, before its first step is done)
+    current = mains.each_with_index.select { |q, i| q[:built] && !done?(q) && (i == cur || step_index(q) > 0 || call(q[:started])) }.map(&:first)
     goals = LIST.select { |q| q[:type] == :goal && q[:built] && call(q[:appears]) }
     current + goals + finished.reverse
   end
@@ -389,9 +391,13 @@ module RTJQuests
           pbPlayCloseMenuSE
           break
         elsif Input.trigger?(Input::LEFT) || Input.trigger?(Input::RIGHT)
-          @tab = 1 - @tab
-          pbPlayCursorSE
-          refresh
+          # left = Story, right = Side Quests; no wrapping around, so you can tell where you are
+          want = Input.trigger?(Input::LEFT) ? 0 : 1
+          if want != @tab
+            @tab = want
+            pbPlayCursorSE
+            refresh
+          end
         elsif Input.repeat?(Input::UP) || Input.repeat?(Input::DOWN)
           list = @lists[@tab]
           next if list.size < 2
