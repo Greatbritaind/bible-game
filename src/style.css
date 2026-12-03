@@ -962,7 +962,7 @@ kbd {
 .wolf-ans.wa0 { background: #d6453b; } .wolf-ans.wa1 { background: #2b66c9; } .wolf-ans.wa2 { background: #2e9648; } .wolf-ans.wa3 { background: #c98a1c; }
 .wolf-ans:disabled { opacity: .55; } .wolf-ans.right { opacity: 1; outline: 4px solid #1d6b33; } .wolf-ans.wrong { opacity: 1; outline: 4px solid #8e2b25; }
 .wolf-card-msg { margin: 10px 0 0; font-size: 17px; font-weight: 700; }
-.wolf-card-x { position: absolute; top: 8px; right: 10px; border: 0; background: transparent; font-size: 20px; cursor: pointer; }
+.wolf-card-x { position: absolute; top: 8px; right: 10px; border: 0; background: transparent; color: #1b2347; font-size: 22px; font-weight: 700; cursor: pointer; }
 .wolf-stats { margin: 8px 0; padding-left: 20px; font-size: 18px; font-weight: 700; }
 .wolf-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
 .wolf-team { border: 3px solid #1b2347; border-radius: 8px; padding: 8px 10px; background: #fff; }
