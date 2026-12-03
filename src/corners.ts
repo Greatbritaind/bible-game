@@ -1,14 +1,22 @@
-// Four Corners (students): the teacher asks a question from the teacher's page; each answer is a
-// colored corner of the Cana Game Corner floor (drawn by the game, ruby/multiplayer.rb). Students
-// walk to a corner before time runs out; the teacher's page checks where everyone stands. A wrong
-// corner puts you out of the running to win, but everyone keeps answering: every right corner is
-// +5 coins, out or not. The last ones still in win +25.
+// Four Corners (students): the teacher's page asks the questions; the game moves everyone to the
+// Four Corners room, where each answer is a colored quarter of the floor (drawn by the game,
+// ruby/multiplayer.rb). Wherever you stand when time runs out is your answer. A wrong answer puts
+// you out of the running to win, but everyone keeps answering: every right answer is +5 coins and
+// a ⭐, out or not. The last ones still in win +25.
+// ⭐ stars buy power-ups during a question (one per question): Slow or Freeze a random classmate
+// in the room for a few seconds, or a Shield that blocks the next one aimed at you.
 import type { ClassPlay } from "./mp";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 export const CORNER_NAMES = ["Red · top left", "Blue · top right", "Green · bottom left", "Yellow · bottom right"];
 const RIGHT_COINS = 5;
 const WIN_COINS = 25;
+const FX_SECS = 5;
+const POWERS = [
+  { k: "slow", icon: "🐢", name: "Slow", cost: 1, hit: "slowed", note: "walks at half speed" },
+  { k: "freeze", icon: "❄️", name: "Freeze", cost: 2, hit: "froze", note: "can't move" },
+  { k: "shield", icon: "🛡️", name: "Shield", cost: 1, hit: "", note: "blocks the next one" },
+] as const;
 
 export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void }, label: (t: string) => string) {
   const box = $("corners");
@@ -19,18 +27,94 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
   let closeTimer = 0;
   const close = (id: string) => { closed = id; box.hidden = true; $<HTMLCanvasElement>("screen").focus(); };
 
+  // ---- stars and power-ups (this game only)
+  let gameId = "";
+  let stars = 0;
+  let shield = false;
+  let usedOn = "";          // the question (id:qn) a power-up was already used on
+  let lastTarget = "";
+  let news = "";            // the latest power-up message
+  let newsTimer = 0;
+  const content = document.createElement("div");
+  const bar = document.createElement("div");
+  bar.className = "corners-powers";
+  const starLine = Object.assign(document.createElement("p"), { className: "corners-stars" });
+  const buttons = POWERS.map((pw) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "corners-power" });
+    b.innerHTML = "";
+    b.append(Object.assign(document.createElement("span"), { className: "corners-power-icon", textContent: pw.icon }),
+      document.createTextNode(` ${pw.name} `),
+      Object.assign(document.createElement("span"), { className: "corners-power-cost", textContent: `${pw.cost}⭐` }));
+    b.title = pw.note;
+    b.onclick = () => use(pw.k);
+    return b;
+  });
+  const newsLine = Object.assign(document.createElement("p"), { className: "corners-news" });
+  const row = document.createElement("div");
+  row.className = "corners-power-row";
+  row.append(...buttons);
+  bar.append(starLine, row, newsLine);
+  box.replaceChildren(content, bar);
+
+  const tell = (text: string) => {
+    news = text;
+    clearTimeout(newsTimer);
+    newsTimer = window.setTimeout(() => { news = ""; render(); }, 6000);
+    voice.say(text.replace(/[^\p{L}\p{N}\s!.,']/gu, ""));
+    render();
+  };
+  const qKey = () => (play.corners ? `${play.corners.id}:${play.corners.qn}` : "");
+
+  function use(k: string) {
+    const c = play.corners;
+    const pw = POWERS.find((p) => p.k === k);
+    if (!c || c.state !== "ask" || !pw || usedOn === qKey() || stars < pw.cost) return;
+    if (k === "shield") {
+      if (shield) return tell("🛡️ Your shield is already up.");
+      stars -= pw.cost;
+      usedOn = qKey();
+      shield = true;
+      return tell("🛡️ Shield up! It blocks the next power-up aimed at you.");
+    }
+    const others = play.peers();
+    if (!others.length) return tell("Nobody else is in the room yet.");
+    const pick = others.length > 1 ? others.filter((o) => o.id !== lastTarget) : others;
+    const who = pick[Math.floor(Math.random() * pick.length)];
+    lastTarget = who.id;
+    stars -= pw.cost;
+    usedOn = qKey();
+    play.sendFx(who.id, k);
+    tell(`${pw.icon} You ${pw.hit} ${who.n}!`);
+  }
+
+  // a power-up aimed at me
+  play.onFx = (k, from) => {
+    const pw = POWERS.find((p) => p.k === k);
+    const c = play.corners;
+    if (!pw || k === "shield" || !c || c.state === "done") return;
+    if (shield) {
+      shield = false;
+      return tell(`🛡️ Your shield blocked ${from}'s ${pw.name.toLowerCase()}!`);
+    }
+    play.applyFx(k, FX_SECS);
+    tell(`${pw.icon} ${from} ${pw.hit} you! (${FX_SECS} seconds)`);
+  };
+
   const render = () => {
     const c = play.corners;
     if (!c || !play.joined || (c.state === "done" && closed === c.id)) { box.hidden = true; return; }
+    if (c.id !== gameId) { gameId = c.id; stars = 0; shield = false; usedOn = ""; lastTarget = ""; }
     box.hidden = false;
     const me = play.uid;
     const alive = play.cornersAlive();
     const lines: HTMLElement[] = [];
     const p = (cls: string, text: string) => Object.assign(document.createElement("p"), { className: cls, textContent: text });
+    const nextIn = c.next ? Math.max(0, Math.ceil((c.next - play.now()) / 1000)) : 0;
     lines.push(p("corners-title", "🟥🟦 Four Corners"));
     if (c.state === "lobby") {
-      lines.push(p("corners-q", "Your teacher will ask a question."), p("corners-note", "Walk to the corner of the room with your answer!"));
-      say(`lobby${c.id}`, "Four Corners! Walk to the corner with your answer.");
+      lines.push(p("corners-q", "Get ready!"), p("corners-note", "Each color on the floor is an answer. Stand on your answer before time runs out!"));
+      if (c.next) lines.push(p("corners-time", `First question in ${nextIn}s`));
+      say(`lobby${c.id}`, "Four Corners! Each color on the floor is an answer.");
     } else if (c.state === "ask") {
       const left = Math.max(0, Math.ceil((c.ends - play.now()) / 1000));
       lines.push(p("corners-q", `${c.qn}. ${c.q}`));
@@ -46,15 +130,16 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
         ul.append(li);
       });
       lines.push(ul);
-      lines.push(p("corners-time", alive ? `⏱ ${left}s · walk to your corner!` : `⏱ ${left}s · walk to your corner for coins!`));
+      lines.push(p("corners-time", alive ? `⏱ ${left}s · stand on your answer!` : `⏱ ${left}s · stand on your answer for coins!`));
       say(`ask${c.id}:${c.qn}`, `${c.q} ... ${c.c.map((t, i) => `${CORNER_NAMES[i].split(" ")[0]}: ${label(t)}`).join(". ")}`);
       wasAlive = alive;
     } else if (c.state === "result") {
       const right = c.right.includes(me);
       const answer = label(c.c[c.a] ?? "");
       if (right) {
-        lines.push(p("corners-q ok", `✔ Right! +${RIGHT_COINS} 🪙`),
+        lines.push(p("corners-q ok", `✔ Right! +${RIGHT_COINS} 🪙 +1 ⭐`),
           p("corners-note", alive ? `The answer was ${answer}. You're still in!` : `The answer was ${answer}. Keep it up!`));
+        if (!paid.has(`${c.id}:${c.qn}`)) stars++;
         pay(`${c.id}:${c.qn}`, RIGHT_COINS);
         say(`res${c.id}:${c.qn}`, "Right!");
       } else if (wasAlive && alive) {
@@ -66,10 +151,12 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
       } else {
         lines.push(p("corners-q no", "✗ Not this time."), p("corners-note", `The answer was ${answer}. Keep answering for coins!`));
       }
+      lines.push(p("corners-time", c.next ? `Next question in ${nextIn}s` : "Wait for your teacher…"));
     } else {
       const won = c.winners.includes(me);
       lines.push(p("corners-q ok", won ? `🏆 You won Four Corners! +${WIN_COINS} 🪙` : "🏆 Four Corners is over!"));
       if (c.winnerNames.length) lines.push(p("corners-note", `Winner${c.winnerNames.length > 1 ? "s" : ""}: ${c.winnerNames.join(", ")}`));
+      lines.push(p("corners-note", "Everyone goes back to the Game Corner in a few seconds."));
       if (won) pay(`${c.id}:win`, WIN_COINS);
       say(`done${c.id}`, won ? "You won Four Corners!" : "Four Corners is over!");
       const ok = Object.assign(document.createElement("button"), { type: "button", className: "corners-ok", textContent: "OK" });
@@ -78,7 +165,13 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
       // it goes away by itself too, so nobody is stuck with it
       if (!closeTimer) closeTimer = window.setTimeout(() => { closeTimer = 0; if (play.corners?.state === "done") close(play.corners.id); }, 12000);
     }
-    box.replaceChildren(...lines);
+    content.replaceChildren(...lines);
+    // power-ups: shown during the game, usable while a question is up
+    bar.hidden = c.state === "done";
+    starLine.textContent = `⭐ ${stars} star${stars === 1 ? "" : "s"}${shield ? " · 🛡️ shield up" : ""}`;
+    const can = c.state === "ask" && usedOn !== qKey();
+    POWERS.forEach((pw, i) => { buttons[i].disabled = !can || stars < pw.cost || (pw.k === "shield" && shield); });
+    newsLine.textContent = news || (c.state === "ask" ? (usedOn === qKey() ? "One power-up per question." : stars ? "Use a power-up!" : "Right answers earn ⭐ for power-ups.") : "");
   };
   const say = (key: string, text: string) => {
     if (spoken === key) return;
@@ -95,5 +188,5 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
     if (play.corners?.state !== "done" && closeTimer) { window.clearTimeout(closeTimer); closeTimer = 0; }
     render();
   };
-  window.setInterval(() => { if (play.corners?.state === "ask") render(); }, 500);
+  window.setInterval(() => { const s = play.corners?.state; if (s === "ask" || s === "lobby" || s === "result") render(); }, 500);
 }

@@ -8,7 +8,7 @@ import { getAuth, signInAnonymously } from "firebase/auth";
 import { forceWebSockets, getDatabase, ref, get, set, push, remove, update, onValue, serverTimestamp, type Unsubscribe } from "firebase/database";
 import { HOURS, configFor, SESSION_MS } from "./firebase-config";
 import { BOAT_NAMES } from "./mp";
-import { CORNER_LABELS, GC_MAP, answerText, cornerOf } from "./classgames";
+import { CORNER_LABELS, FC_MAP, answerText, cornerOf } from "./classgames";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = (t: string) => ($("status").textContent = t);
@@ -760,13 +760,20 @@ $("gc-projector").onclick = closeProj;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("gc-projector").hidden) closeProj(); });
 
 // ---------------------------------------------------------------- Four Corners
-// The teacher's page runs it: it writes events/corners (the question and who's still in), and when
-// time runs out reads where everyone stands in the Game Corner (maps/124) to see who picked right.
+// The teacher's page runs it: it writes events/corners (the question and who's still in); the
+// students' games move everyone to the Four Corners room (maps/136). When time runs out it reads
+// where everyone stands to see who picked right. It runs by itself: the first question comes when
+// everyone has arrived (or after LOBBY_S), the next one RESULT_S after each answer is shown.
+const FC_LOBBY_S = 15;
+const FC_RESULT_S = 7;
 interface FC {
   id: string; qs: GCQ[]; order: number[]; qn: number;
   alive: Record<string, boolean> | null;
   state: "lobby" | "ask" | "result" | "done";
   cur: GCQ | null; ends: number;
+  /** when the next question comes by itself (0: paused) */
+  next: number;
+  auto: boolean;
 }
 let fc: FC | null = null;
 let fcTimer = 0;
@@ -789,6 +796,8 @@ function fcReset() {
 function fcButtons() {
   $("fc-start").hidden = !!fc && fc.state !== "done";
   $("fc-next").hidden = !fc || fc.state === "ask" || fc.state === "done";
+  $("fc-auto").hidden = !fc || fc.state === "done";
+  $("fc-auto").textContent = fc?.auto ? "⏸ Pause after this question" : "▶ Keep going by itself";
   $("fc-end").hidden = !fc || fc.state === "done";
 }
 const fcName = (uid: string) => String(whoNow[uid]?.n || "Player");
@@ -803,8 +812,10 @@ function fcRender() {
   $("fc-live").hidden = false;
   const q = fc.cur;
   const left = Math.max(0, Math.ceil((fc.ends - now()) / 1000));
-  $("fc-q").textContent = fc.state === "lobby" ? "Everyone is heading to the Game Corner. Press ❓ Next question when they're there."
-    : q ? `${fc.qn}. ${q.q}${fc.state === "ask" ? `  (⏱ ${left}s)` : ""}` : "";
+  const nextIn = fc.next ? Math.max(0, Math.ceil((fc.next - now()) / 1000)) : 0;
+  $("fc-q").textContent = fc.state === "lobby"
+    ? `Everyone is heading to the Four Corners room. ${fc.next ? `First question in ${nextIn}s (or when everyone is there).` : "Press ❓ Next question when you're ready."}`
+    : q ? `${fc.qn}. ${q.q}${fc.state === "ask" ? `  (⏱ ${left}s)` : fc.state === "result" ? (fc.next ? `  · next question in ${nextIn}s` : "  · paused") : ""}` : "";
   const players = fcEveryone();
   const counts = [0, 0, 0, 0];
   let none = 0;
@@ -820,13 +831,13 @@ function fcRender() {
     return li;
   }) : []));
   const inCount = fc.alive ? Object.keys(fc.alive).length : players.length;  // still in the running to win
-  $("fc-status").textContent = fc.state === "done" ? "Game over." : `${inCount} can still win · ${players.length} in the Game Corner${none && fc.state === "ask" ? ` · ${none} not in a corner yet` : ""}`;
+  $("fc-status").textContent = fc.state === "done" ? "Game over." : `${inCount} can still win · ${players.length} in the room${none && fc.state === "ask" ? ` · ${none} not on a color yet` : ""}`;
 }
 async function fcWrite(extra: Record<string, unknown>) {
   if (!fc || !code) return;
   await set(ref(db, `sessions/${code}/events/corners`), {
     k: "corners", t: serverTimestamp(), dur: 3 * 3600000, id: fc.id, state: fc.state, qn: fc.qn,
-    alive: fc.alive ?? null, ...extra,
+    alive: fc.alive ?? null, next: fc.next || 0, ...extra,
   });
 }
 
@@ -835,14 +846,15 @@ $("fc-start").onclick = async () => {
   if (!code) return;
   const usable = st ? st.qs.filter((q) => q.c.length >= 2 && q.c.length <= 4) : [];
   if (!usable.length) return flash("fc-msg", "Pick a question set first (in 🎰 Game Corner above).");
-  fc = { id: Date.now().toString(36), qs: usable, order: usable.map((_, i) => i).sort(() => Math.random() - 0.5), qn: 0, alive: null, state: "lobby", cur: null, ends: 0 };
+  fc = { id: Date.now().toString(36), qs: usable, order: usable.map((_, i) => i).sort(() => Math.random() - 0.5), qn: 0, alive: null, state: "lobby", cur: null, ends: 0,
+    next: now() + FC_LOBBY_S * 1000, auto: true };
   fcStop?.();
-  fcStop = onValue(ref(db, `sessions/${code}/maps/${GC_MAP}`), (s) => { fcSpots = (s.val() ?? {}) as typeof fcSpots; fcRender(); });
+  fcStop = onValue(ref(db, `sessions/${code}/maps/${FC_MAP}`), (s) => { fcSpots = (s.val() ?? {}) as typeof fcSpots; fcRender(); });
   clearInterval(fcTimer);
   fcTimer = window.setInterval(fcTick, 500);
   try {
-    await fcWrite({});
-    await sendEvent({ k: "gc_go" }, 10, "fc-msg", "Four Corners! Everyone is heading to the Game Corner ✔");
+    await fcWrite({});   // the students' games see it and go to the Four Corners room
+    flash("fc-msg", "Four Corners! Everyone is heading to the Four Corners room ✔");
   } catch (e) {
     console.error(e);
     flash("fc-msg", "Couldn't start. Check the internet and try again.");
@@ -851,13 +863,25 @@ $("fc-start").onclick = async () => {
   fcRender();
 };
 
-$("fc-next").onclick = async () => {
+$("fc-next").onclick = () => void fcAsk();
+$("fc-auto").onclick = () => {
+  if (!fc || fc.state === "done") return;
+  fc.auto = !fc.auto;
+  // paused: the next question waits for ❓ Next question; going again: soon
+  fc.next = fc.auto && fc.state !== "ask" ? now() + FC_RESULT_S * 1000 : 0;
+  fcButtons();
+  fcRender();
+  void fcWrite(fc.cur ? { q: fc.cur.q, c: fc.cur.c, a: fc.cur.a, ends: fc.ends } : {}).catch(() => {});
+};
+
+async function fcAsk() {
   if (!fc || fc.state === "ask" || fc.state === "done") return;
   if (fc.qn >= fc.order.length) return void fcFinish("Out of questions!");
   const q = fc.qs[fc.order[fc.qn]];
   fc.qn++;
   fc.cur = q;
   fc.state = "ask";
+  fc.next = 0;
   fc.ends = now() + Number(val("fc-secs")) * 1000;
   // everyone in the Game Corner right now starts in the running to win
   if (!fc.alive) {
@@ -868,19 +892,29 @@ $("fc-next").onclick = async () => {
   fcButtons();
   fcRender();
   await fcWrite({ q: q.q, c: q.c, a: q.a, ends: fc.ends }).catch((e) => { console.error(e); flash("fc-msg", "Couldn't send the question."); });
-};
+}
+
+/** Students in class right now (not away), to tell when everyone has made it to the room */
+function fcExpected(): number {
+  return Object.values(whoNow).filter((w) => w && !(w as { away?: boolean }).away).length;
+}
 
 function fcTick() {
   if (!fc) return;
   fcRender();
   if (fc.state === "ask" && now() >= fc.ends + 1000) void fcResolve();
+  else if (fc.state === "lobby" && fc.next) {
+    const here = fcEveryone().length;
+    // everyone is here (give them a few seconds to look around first), or time's up
+    if (now() >= fc.next || (here > 0 && here >= fcExpected() && now() >= fc.next - (FC_LOBBY_S - 6) * 1000)) void fcAsk();
+  } else if (fc.state === "result" && fc.auto && fc.next && now() >= fc.next) void fcAsk();
 }
 
 async function fcResolve() {
   if (!fc || fc.state !== "ask" || !fc.cur || !code) return;
   fc.state = "result";
   // where everyone stands now (fresh from the server)
-  const spots = ((await get(ref(db, `sessions/${code}/maps/${GC_MAP}`)).catch(() => null))?.val() ?? fcSpots) as typeof fcSpots;
+  const spots = ((await get(ref(db, `sessions/${code}/maps/${FC_MAP}`)).catch(() => null))?.val() ?? fcSpots) as typeof fcSpots;
   fcSpots = spots;
   // everyone in the right corner earns coins; only students still in can stay in the running to win
   const right = fcEveryone().filter((uid) => cornerOf(Number(spots[uid].x), Number(spots[uid].y)) === fc!.cur!.a);
@@ -891,16 +925,21 @@ async function fcResolve() {
     for (const uid of rightIn) alive[uid] = true;
     fc.alive = alive;
   }
+  const winner = rightIn.length === 1 && Object.keys(fcSpots).length > 1;
+  const outOfQs = fc.qn >= fc.order.length;
+  fc.next = fc.auto && !winner && !outOfQs ? now() + FC_RESULT_S * 1000 : 0;
   fcButtons();
   fcRender();
   await fcWrite({ q: fc.cur.q, c: fc.cur.c, a: fc.cur.a, ends: fc.ends, right }).catch((e) => console.error(e));
   flash("fc-msg", rightIn.length ? `${right.length} got it right · ${rightIn.length} can still win.` : `${right.length} got it right. Nobody who could still win got it, so they all stay in.`);
-  if (rightIn.length === 1) setTimeout(() => void fcFinish("We have a winner!"), 4000);
+  if (winner) setTimeout(() => void fcFinish("We have a winner!"), 5000);
+  else if (outOfQs) setTimeout(() => void fcFinish("Out of questions!"), 5000);
 }
 
 async function fcFinish(msg: string) {
   if (!fc || fc.state === "done") return;
   fc.state = "done";
+  fc.next = 0;
   const winners = fc.alive ? Object.keys(fc.alive) : [];
   fcButtons();
   fcRender();

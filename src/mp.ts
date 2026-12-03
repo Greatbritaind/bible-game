@@ -211,6 +211,8 @@ export function teamOf(r: GCRound, uid: string): number {
 /** Four Corners: the teacher's question; students walk to a corner of the Game Corner. */
 export interface Corners {
   id: string;
+  /** when the next question comes by itself (0: the teacher paused it) */
+  next: number;
   state: "lobby" | "ask" | "result" | "done";
   qn: number;
   q: string;
@@ -396,6 +398,7 @@ export class ClassPlay {
       this.stopMap = db.onValue(`${base}/maps/${map}`, (v) => {
         const all = (v ?? {}) as Record<string, Omit<Other, "id">>;
         const now = db.now();
+        this.checkFx(all as unknown as Record<string, Json>, db.uid, now);
         this.write(Object.entries(all)
           .filter(([id, o]) => id !== db.uid && o && typeof o.x === "number" && (!o.t || now - o.t < STALE_MS))
           .map(([id, o]) => ({ id, ...o })));
@@ -417,6 +420,7 @@ export class ClassPlay {
 
   /** Classmates on this map, one per line: uid|name|x|y|dir|emoteSeq|emote|graphic */
   private write(others: Other[]) {
+    this.others = others;
     const clean = (v: unknown) => String(v ?? "").replace(/[|\n\r]/g, " ");
     const text = others.slice(0, 40)
       .map((o) => [o.id, clean(o.n).slice(0, 16), o.x | 0, o.y | 0, o.d | 0, (o.es ?? 0) | 0, (o.e ?? 0) | 0, clean(o.s).slice(0, 64)].join("|"))
@@ -496,8 +500,8 @@ export class ClassPlay {
     // joined after the teacher's "send everyone" (or missed it) goes to the Game Corner too. Once
     // per game; the game skips it if they're already there.
     const r = this.gcRound;
-    const go = r && r.state === "live" && !(r.ends && r.ends < db.now()) ? `go:${r.id}`
-      : this.corners && this.corners.state !== "done" ? `go:c${this.corners.id}` : "";
+    // (Four Corners has its own room: see cornersState)
+    const go = r && r.state === "live" && !(r.ends && r.ends < db.now()) ? `go:${r.id}` : "";
     if (go && !this.pushedEvents.has(go)) {
       this.pushedEvents.add(go);
       this.send({ k: "gc_go", ev: go, rem: 0 });
@@ -561,6 +565,7 @@ export class ClassPlay {
       c: Array.isArray(v.c) ? (v.c as unknown[]).map(String).slice(0, 4) : [],
       a: Number(v.a) | 0,
       ends: Number(v.ends) || 0,
+      next: Number(v.next) || 0,
       alive: v.alive && typeof v.alive === "object" ? v.alive as Record<string, boolean> : null,
       right: Array.isArray(v.right) ? (v.right as unknown[]).map(String) : [],
       winners: Array.isArray(v.winners) ? (v.winners as unknown[]).map(String) : [],
@@ -570,10 +575,61 @@ export class ClassPlay {
     if (key === this.cornersShown) return;
     this.cornersShown = key;
     this.corners = c;
+    // the game moves everyone to the Four Corners room, and back to the Game Corner a little after
+    // it's over (so they can read the "game over" box first)
+    if (c && c.state !== "done") {
+      clearTimeout(this.fcBackTimer);
+      this.fcBackTimer = 0;
+      if (this.fcIn !== c.id) { this.fcIn = c.id; this.send({ k: "fc_go" }); }
+    } else if (this.fcIn && !this.fcBackTimer) {
+      this.fcBackTimer = window.setTimeout(() => {
+        this.fcBackTimer = 0;
+        if (this.corners && this.corners.state !== "done") return;
+        this.fcIn = "";
+        this.send({ k: "fc_back" });
+      }, c ? 9000 : 1000);
+    }
     // the game draws the colored corners on the Game Corner floor while a question is up
     this.send({ k: "zones", on: !!c && c.state === "ask", n: c ? c.c.length : 0 });
     this.onCorners();
   }
+  private fcIn = "";
+  private fcBackTimer = 0;
+
+  // ---- Four Corners power-ups: a student puts { to, k, n, t } in their own spot on the map
+  // (maps/<map>/<uid>/fx); the student it's aimed at sees it in the map listener.
+  private fxSeq = 0;
+  private fxSeen: Record<string, number> = {};
+  private others: Other[] = [];
+  /** a power-up aimed at me: (kind, who sent it) */
+  onFx: (kind: string, from: string) => void = () => {};
+  /** Classmates on my map right now */
+  peers(): { id: string; n: string }[] {
+    return this.others.map((o) => ({ id: o.id, n: String(o.n || "Player") }));
+  }
+  sendFx(to: string, kind: string) {
+    const db = this.db;
+    if (!db || !this.code || this.map < 0) return;
+    this.fxSeq++;
+    void db.update(`sessions/${this.code}/maps/${this.map}/${db.uid}`, { fx: { to, k: kind, n: Date.now() * 10 + (this.fxSeq % 10), t: db.stamp() } }).catch(() => {});
+  }
+  /** slow or freeze the player in the game for a few seconds */
+  applyFx(kind: string, secs: number) {
+    this.send({ k: "fx", kind, s: secs });
+  }
+  private checkFx(all: Record<string, Json>, me: string, now: number) {
+    for (const [id, o] of Object.entries(all)) {
+      const fx = o?.fx as Json | undefined;
+      if (id === me || !fx || fx.to !== me) continue;
+      const n = Number(fx.n) || 0;
+      if (this.fxSeen[id] === n) continue;
+      const first = !(id in this.fxSeen);
+      this.fxSeen[id] = n;
+      if (first && !(Number(fx.t) && now - Number(fx.t) < 8000)) continue;   // an old one from before I got here
+      this.onFx(String(fx.k), String(o.n || "Someone"));
+    }
+  }
+
   /** I'm still in this Four Corners game. */
   cornersAlive(): boolean {
     const c = this.corners;

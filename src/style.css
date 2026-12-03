@@ -929,3 +929,13 @@ kbd {
 
 /* the student came in with a class code but the class connection hasn't come up yet (classui.ts) */
 .class-wait { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 39; padding: 8px 14px; background: #8e2b25; color: #fff; border-radius: 8px; font-size: 16px; font-weight: 700; box-shadow: 4px 4px 0 rgba(0,0,0,.35); pointer-events: none; max-width: calc(100% - 20px); text-align: center; }
+/* Four Corners power-ups */
+.corners-powers { margin-top: 8px; padding-top: 8px; border-top: 2px dashed rgba(27, 35, 71, .3); }
+.corners-powers[hidden] { display: none; }
+.corners-stars { font-size: 17px; font-weight: 700; margin: 0 0 6px !important; }
+.corners-power-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.corners-power { pointer-events: auto; flex: 1 1 140px; padding: 8px 10px; font: inherit; font-size: 18px; font-weight: 700; color: #fff; background: #1b2347; border: 0; border-radius: 8px; cursor: pointer; }
+.corners-power:disabled { background: #9aa0b5; cursor: default; }
+.corners-power-icon { font-size: 20px; }
+.corners-power-cost { font-size: 15px; opacity: .9; }
+.corners-news { font-size: 17px; font-weight: 700; color: #8a4b1c; margin: 6px 0 0 !important; min-height: 1.2em; }

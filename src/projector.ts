@@ -11,7 +11,7 @@ import { getAuth, signInAnonymously } from "firebase/auth";
 import { forceWebSockets, getDatabase, ref, onValue, type Unsubscribe } from "firebase/database";
 import { configFor } from "./firebase-config";
 import { BOAT_NAMES } from "./mp";
-import { CORNER_LABELS, GC_MAP, answerText, cornerOf } from "./classgames";
+import { CORNER_LABELS, FC_MAP, answerText, cornerOf } from "./classgames";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = (tag: string, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -48,7 +48,7 @@ function watch(c: string) {
     onValue(ref(db, `${s}/events/gc`), (v) => { gc = v.val(); render(); }),
     onValue(ref(db, `${s}/events/gcb`), (v) => { gcb = v.val(); render(); }),
     onValue(ref(db, `${s}/events/corners`), (v) => { corners = v.val(); render(); }),
-    onValue(ref(db, `${s}/maps/${GC_MAP}`), (v) => { spots = v.val() ?? {}; render(); }),
+    onValue(ref(db, `${s}/maps/${FC_MAP}`), (v) => { spots = v.val() ?? {}; render(); }),
     onValue(ref(db, `${s}/who`), (v) => { who = v.val() ?? {}; render(); }),
     onValue(ref(db, `${s}/expires`), (v) => { if (!v.exists() || Number(v.val()) <= now()) { code = ""; render(); } }),
   ];
@@ -162,7 +162,7 @@ function renderCorners(body: HTMLElement, title: HTMLElement, time: HTMLElement)
   const alive: Record<string, boolean> | null = c.alive ?? null;
   const players = Object.keys(spots);   // everyone answers; "still in" is who can still win
   if (c.state === "lobby") {
-    body.replaceChildren(el("p", "pj-big", "Everyone to the Game Corner!"), el("p", "pj-note", "Walk to the corner with your answer when the question comes."));
+    body.replaceChildren(el("p", "pj-big", "Everyone to the Four Corners room!"), el("p", "pj-note", "Stand on the color of your answer when the question comes."));
     return;
   }
   if (c.state === "done") {
@@ -205,7 +205,7 @@ if (demo) {
   }
   if (demo === "corners") {
     corners = { id: "d", state: "ask", qn: 3, q: qs[0].q, c: qs[0].c, a: 0, ends: t + 14000, alive: null, t };
-    spots = { a: { x: 5, y: 7 }, b: { x: 12, y: 7 }, c: { x: 5, y: 10 }, d: { x: 6, y: 7 } };
+    spots = { a: { x: 5, y: 6 }, b: { x: 12, y: 6 }, c: { x: 5, y: 10 }, d: { x: 6, y: 5 } };
   }
   render();
   setInterval(render, 1000);

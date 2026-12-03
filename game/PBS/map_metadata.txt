@@ -569,3 +569,7 @@ DarkMap = true
 #-------------------------------
 [135]   # Capernaum Guild
 MapPosition = 2,16,3
+#-------------------------------
+[136]   # Four Corners
+Name = Four Corners
+MapPosition = 2,13,5

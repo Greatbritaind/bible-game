@@ -110,7 +110,9 @@ module RTJMP
     end
     update_emotes
     update_zones
+    @fc_stray = 0 unless $game_map.map_id == FC_MAP
     return if @busy
+    check_fc_room if safe?
     if !@checked_pending && pending && safe? && (@pending_retry_at.nil? || now > @pending_retry_at)
       @checked_pending = true
       check_pending
@@ -234,11 +236,16 @@ module RTJMP
   # ---------------------------------------------------------------- Four Corners: the colored corners
   # While the teacher has a question up, each answer is a corner of the Game Corner floor (the same
   # corners the teacher's page reads: see src/host.ts CORNERS). Drawn over the map, under messages.
-  CORNERS = [[4, 6, 7, 8], [11, 6, 14, 8], [4, 9, 7, 12], [11, 9, 14, 12]]   # x1, y1, x2, y2
+  # The Four Corners room (map 136, tools/rmxp/four_corners_room.rb): each quarter of the floor is an
+  # answer; the middle row and column are the walkway where everyone arrives.
+  FC_MAP = 136
+  FC_SPOT = [9, 8]
+  CORNERS = [[3, 4, 8, 7], [10, 4, 15, 7], [3, 9, 8, 12], [10, 9, 15, 12]]   # x1, y1, x2, y2
   CORNER_COLORS = [[214, 69, 59], [43, 102, 201], [46, 150, 72], [214, 160, 28]]
 
   def self.update_zones
-    want = @zones.to_i > 0 && on_map? && $game_map.map_id == GC_MAP ? @zones.to_i : 0
+    # always shown in the room (all four until a question with fewer answers is up)
+    want = on_map? && $game_map.map_id == FC_MAP ? (@zones.to_i > 0 ? @zones.to_i : 4) : 0
     if want != @zones_drawn
       (@zone_sprites || []).each { |sp| sp.bitmap&.dispose; sp.dispose }
       @zone_sprites = []
@@ -328,6 +335,15 @@ module RTJMP
       end
     when "trade_ask" then @queue << m
     when "gc_go", "gc_back" then @queue << m unless done?(m["ev"])
+    when "fc_go"
+      @fc_on = true
+      @queue.reject! { |q| q["k"] == "fc_back" }
+      @queue << m
+    when "fc_back"
+      @fc_on = false
+      @queue.reject! { |q| q["k"] == "fc_go" }
+      @queue << m
+    when "fx" then start_fx(m["kind"].to_s, m["s"].to_f)   # Four Corners power-ups (slow, freeze)
     when "hold", "free"
       # only the latest one counts, but a "free" right behind a "hold" that hasn't run yet still
       # starts them in the Game Corner (with the door open)
@@ -372,6 +388,8 @@ module RTJMP
     when "warp" then run_warp(m)
     when "gc_go" then run_gc_go(m)
     when "gc_back" then run_gc_back(m)
+    when "fc_go" then run_fc_go
+    when "fc_back" then run_fc_back
     when "hold" then run_hold(m["free"] == true)
     when "free" then run_free
     when "new_note"
@@ -906,6 +924,7 @@ module RTJMP
 
   def self.run_gc_go(m)
     mark_done(m["ev"])
+    return if $game_map.map_id == FC_MAP   # in a Four Corners game: it brings them back after
     if $game_map.map_id == GC_MAP
       self.gc_released = false if gc_return   # still here after being let go: the door locks again
       return
@@ -915,6 +934,49 @@ module RTJMP
     teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
     pbMessage(_INTL("Find a seat and read\nthe parchment on the table."))
   end
+
+  # ---------------------------------------------------------------- Four Corners room
+  # A Four Corners game moves everyone to the room; when it's over they go back to the Game Corner
+  # (where the door still takes them back to where they were, as always).
+  def self.run_fc_go
+    return unless @fc_on
+    return if $game_map.map_id == FC_MAP
+    unless $game_map.map_id == GC_MAP && gc_return
+      released = gc_released
+      self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction] unless $game_map.map_id == GC_MAP
+      self.gc_return ||= GC_OUTSIDE
+      self.gc_released = released if released
+    end
+    pbMessage(_INTL("\\se[GUI sel decision]Four Corners!\nEveryone to the Four Corners room!"))
+    teleport(FC_MAP, FC_SPOT[0], FC_SPOT[1], 2)
+    pbMessage(_INTL("Each color is an answer.\nStand on your answer before time runs out!"))
+  end
+
+  def self.run_fc_back
+    return if @fc_on
+    return unless $game_map.map_id == FC_MAP
+    keep = gc_released
+    self.gc_return ||= GC_OUTSIDE
+    teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
+    self.gc_released = keep
+  end
+
+  # someone in the room with no game on (a save from the middle of a game): back to the Game Corner
+  def self.check_fc_room
+    return unless $game_map.map_id == FC_MAP && !@fc_on && @queue.empty?
+    @fc_stray = (@fc_stray || 0) + 1
+    @queue << { "k" => "fc_back" } if @fc_stray > 300
+  end
+
+  # Power-ups: slowed (half speed) or frozen (can't move) for a few seconds
+  def self.start_fx(kind, secs)
+    return unless %w[slow freeze].include?(kind)
+    @fx_kind = kind
+    @fx_until = now + secs.clamp(1, 10)
+    $game_screen.start_flash(kind == "freeze" ? Color.new(140, 200, 255, 160) : Color.new(120, 220, 120, 120), 12) rescue nil
+    pbSEPlay(kind == "freeze" ? "Mining iron" : "Battle effect message") rescue nil
+  end
+  def self.fx?(kind) = @fx_kind == kind && @fx_until && now < @fx_until
 
   def self.run_gc_back(m)
     mark_done(m["ev"])
@@ -928,6 +990,11 @@ module RTJMP
 
   # free: joining a class that was already let go: start in the Game Corner with the door open
   def self.run_hold(free = false)
+    if $game_map.map_id == FC_MAP   # in a Four Corners game: they go back to the Game Corner after it
+      self.gc_return ||= GC_OUTSIDE
+      self.gc_released = free
+      return
+    end
     if $game_map.map_id == GC_MAP
       if gc_return   # already waiting here (or sent here by the teacher): the door locks again
         self.gc_released = false
@@ -1135,6 +1202,7 @@ module RTJMP
   # first frame, after the game's plugins have loaded, with aliases (like the plugins do).
   def self.install_late
     @late_done = true
+    Game_Player.prepend(RTJMPFxPlayer) if defined?(Game_Player) && !(Game_Player < RTJMPFxPlayer)
     if defined?(Battle) && Battle.method_defined?(:pbGainMoney) && !Battle.method_defined?(:__rtj_pbGainMoney)
       Battle.class_eval do
         alias_method :__rtj_pbGainMoney, :pbGainMoney
@@ -1178,5 +1246,18 @@ module RTJMP
     end
   rescue StandardError => e
     puts "[mp] install_late: #{e.message}" if $__debug
+  end
+end
+
+# Four Corners power-ups on the player (RTJMP.start_fx): frozen can't walk, slowed walks at half speed
+module RTJMPFxPlayer
+  def update_command_new
+    return if RTJMP.fx?("freeze") && !$PokemonGlobal.forced_movement?
+    super
+  end
+
+  def move_speed=(val)
+    val = [val, 2].min if RTJMP.fx?("slow") && !@move_route_forcing
+    super(val)
   end
 end

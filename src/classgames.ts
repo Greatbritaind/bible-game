@@ -1,7 +1,9 @@
 // Shared by the teacher's page and the projector window: Four Corners corners on the Cana Game
-// Corner floor (map 124). Keep in step with CORNERS in src/ruby/multiplayer.rb (what students see).
+// The Cana Game Corner (map 124) and the Four Corners room (map 136): each quarter of the room's
+// floor is an answer. Keep in step with FC_MAP / CORNERS in src/ruby/multiplayer.rb (what students see).
 export const GC_MAP = 124;
-export const CORNERS: [number, number, number, number][] = [[4, 6, 7, 8], [11, 6, 14, 8], [4, 9, 7, 12], [11, 9, 14, 12]];
+export const FC_MAP = 136;
+export const CORNERS: [number, number, number, number][] = [[3, 4, 8, 7], [10, 4, 15, 7], [3, 9, 8, 12], [10, 9, 15, 12]];
 export const CORNER_LABELS = ["🟥 Red", "🟦 Blue", "🟩 Green", "🟨 Yellow"];
 /** Which corner a tile is in (-1: none). */
 export function cornerOf(x: number, y: number): number {

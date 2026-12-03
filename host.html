@@ -141,7 +141,7 @@ Nazareth"></textarea>
 
       <section id="corners-tools" class="tools gc-tools">
         <h2>🟥🟦 Four Corners</h2>
-        <p class="note">Everyone goes to the Game Corner. Each answer is a colored corner of the room: students walk to the one they think is right. Every right corner earns +5 coins. A wrong corner can't win anymore but keeps answering for coins; the last ones who never missed win +25. Uses the question set picked above (questions with up to 4 answers).</p>
+        <p class="note">Everyone goes to the Four Corners room. Each answer is a colored quarter of the floor: students stand on the one they think is right, and wherever they stand when time runs out is their answer. It runs by itself: the first question comes when everyone is there, then a new one a few seconds after each answer is shown (⏸ to stop and talk about one). Every right answer earns +5 coins and a ⭐ to spend on power-ups (slow or freeze a classmate, or a shield). A wrong answer can't win anymore but keeps answering for coins; the last ones who never missed win +25. When it ends, everyone goes back to the Game Corner. Uses the question set picked above (questions with up to 4 answers).</p>
         <p id="fc-off" class="note">Start a class session above to play.</p>
         <div id="fc-play" hidden>
           <div class="row-tool">
@@ -150,6 +150,7 @@ Nazareth"></textarea>
             </label>
             <button id="fc-start" type="button" class="go">▶ Start Four Corners</button>
             <button id="fc-next" type="button" hidden>❓ Next question</button>
+            <button id="fc-auto" type="button" hidden>⏸ Pause after this question</button>
             <button id="fc-end" type="button" class="end" hidden>🏁 End game</button>
           </div>
           <div id="fc-live" class="gc-live" hidden>
