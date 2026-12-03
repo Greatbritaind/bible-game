@@ -36,6 +36,8 @@ move = lambda do |who, *codes, wait: true, ind: 0|
 end
 say = ->(*boxes, ind: 0) { boxes.map { |b| cmd(101, ind, [b]) } }
 exclaim = ->(who, ind: 0) { [cmd(355, ind, ["pbExclaim($game_map.events[#{who}])"]), cmd(106, ind, [20])] }
+huh = ->(who) { [cmd(355, 0, ["pbExclaim($game_map.events[#{who}], 4)"]), cmd(106, 0, [20])] }   # ? bubble
+hop = ->(who, n = 1) { move.(who, *([[14, [0, 0]]] * n)) }   # a little jump in place
 indent = ->(list, n) { list.map { |c| c = deep(c); setv(c, indent: iv(c, :indent) + n); c } }
 page = lambda do |src, gfx: nil, dir: nil, list: [], trigger: 0, sw: nil, self_sw: nil, through: false|
   pg = deep(src)
@@ -57,13 +59,16 @@ cond = ->(script, list) { [cmd(111, 0, [12, script]), *indent.(list, 1), cmd(0, 
 # ---- the scene
 talk = [
   *move.(RIV, 19), *move.(JAEL, 16), *move.(JEHU, 18),
+  *hop.(RIV),
   *say.("#{RIVAL}: Let me join you. I'm the best trainer in Nazareth."),
+  *huh.(JEHU),
   *say.("\\rJael: Barak came down this mountain with ten thousand men.", "\\rThey beat a whole army with iron chariots."),
   *say.("\\bJehu: We need real fighters, Jael.", "\\bNot boys who brag."),
-  *say.("#{RIVAL}: Then watch me fight!"),
-  *move.(JEHU, 16), *exclaim.(JEHU),
+  *hop.(RIV, 2),
+  *say.("#{RIVAL}: Hey! Then watch me fight!"),
+  *move.(JEHU, 16), *exclaim.(JEHU), *hop.(JEHU),
   *say.("\\bJehu: Wait. Someone's coming up the trail!"),
-  *move.(JAEL, 16), *move.(RIV, 16), *exclaim.(RIV),
+  *move.(JAEL, 16), *move.(RIV, 16), *exclaim.(RIV), *hop.(RIV, 2),
   *say.("#{RIVAL}: \\PN! Perfect timing.", "\\bCome here! I'll show them what I can do."),
 ]
 # you walk up the middle path to stand in front of your friend (8,9)
@@ -76,7 +81,9 @@ rival_fight = [
   *say.("#{RIVAL}: Watch this, Jehu!"),
   *battle.("TrainerBattle.start(:RIVAL1, \"Blue\", pbGet(7) % 3 + 6)", [
     cmd(355, 0, ["pbTrainerEnd"]), cmd(355, 0, ["#{ss.(RIV)} = true"]),
+    *hop.(RIV, 3),
     *say.("#{RIVAL}: That doesn't count!", "\\bMy Pokémon were tired from training."),
+    *huh.(JEHU),
   ]),
 ]
 aside = move.(RIV, 3, 17)   # your friend steps aside (to 9,8) and watches
@@ -86,19 +93,22 @@ jael_fight = [
   cmd(355, 0, ["pbTrainerIntro(:ZEALOTW)"]),
   *battle.("TrainerBattle.start(:ZEALOTW, \"Jael\")", [
     cmd(355, 0, ["pbTrainerEnd"]), cmd(121, 0, [JAEL_BEATEN, JAEL_BEATEN, 0]),
+    *exclaim.(JEHU),
     *say.("\\rJael: You fight well, courier.", "\\rIsrael needs people like you."),
+    *move.(RIV, 18), *hop.(RIV),
+    *say.("#{RIVAL}: What about me?!"),
   ]),
 ]
 run_off = [
-  *move.(JEHU, 18), *exclaim.(JEHU),
+  *move.(JEHU, 18), *exclaim.(JEHU), *hop.(JEHU, 2),
   *say.("\\bJehu: Jael! Roman soldiers on the road below!", "\\bThey must have heard the battles."),
-  *move.(JAEL, 19),
+  *move.(JAEL, 19), *exclaim.(JAEL), *hop.(JAEL), *exclaim.(RIV),
   *say.("\\rJael: Back to the hideout. Go!"),
   # Jael and Jehu run east, down the stairs and out of sight; your friend follows
   *move.(JAEL, [29, [5]], [37], 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, wait: false),
   *move.(JEHU, [29, [5]], [37], 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, wait: false),
   cmd(106, 0, [12]),
-  *move.(RIV, 16),
+  *move.(RIV, 16), *hop.(RIV, 2),
   *say.("#{RIVAL}: Hey! Wait for me!"),
   *move.(RIV, [29, [5]], [37], 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, wait: false),
   cmd(106, 0, [50]),
