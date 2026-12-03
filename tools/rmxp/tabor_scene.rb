@@ -74,7 +74,7 @@ talk = [
 # you walk up the middle path to stand in front of your friend (8,9)
 walk_up = [
   *cond.("$game_player.x == 7", move.(-1, 3)),
-  *move.(-1, 4, 4, 4, 19),
+  *move.(-1, 4, 4, 4, 4, 19),
 ]
 rival_fight = [
   cmd(355, 0, ["pbTrainerIntro(:RIVAL1)"]),
