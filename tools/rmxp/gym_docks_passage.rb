@@ -7,6 +7,11 @@ t = ts[14]
 abort "tileset 14 isn't Gyms interior" unless iv(t, :tileset_name) == "Gyms interior"
 SIZE = 5192   # the tileset's own size (it once grew to 5208 for rows at the very end)
 PASS = (1624..1636).to_h { |i| [i, 0] }.merge((1637..1639).to_h { |i| [i, 15] })
+# rows 157-160 (tools/sprites/gym_boats.py): the two rowboats are solid, like on Outside;
+# the plain middle dock tile (row 157, col 5 = 1645) can be walked on
+BOATS = [157, 158].flat_map { |r| (0..2).map { |c| 384 + r * 8 + c } } +
+        (157..160).flat_map { |r| [3, 4].map { |c| 384 + r * 8 + c } }
+PASS.merge!(BOATS.to_h { |i| [i, 15] }).merge!(1645 => 0)
 { passages: PASS, priorities: {}, terrain_tags: {} }.each do |k, set|
   tab = iv(t, k)
   raw = iv(tab, :d)
