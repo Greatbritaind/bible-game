@@ -1182,7 +1182,7 @@ module RTJMP
   # set by the page: bigger with a Lantern or as a ghost); events named "Torch N" light N tiles
   # around them. Classmates and sleeping students outside the light are hidden. The page draws the
   # dark picture (bmp_dark in src/engine.ts: dark everywhere, soft holes for the lights).
-  DARK = 228        # how dark the dark is (0..255)
+  DARK = 246        # how dark the dark is (0..255)
   def self.dark_on? = on_map? && @wolf_on && wolf_here? && @wolf_light.to_i > 0
 
   # the lights on screen: [x, y, radius in pixels]
