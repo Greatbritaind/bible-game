@@ -1119,11 +1119,14 @@ module RTJMP
     end
     (@body_sprites || []).each do |sp, zz, ch|
       sp.update
-      sp.angle = 90          # lying on their side
-      sp.y = ch.screen_y - 8
-      sp.x = ch.screen_x - 12
-      zz.x = ch.screen_x
-      zz.y = ch.screen_y - 44 + ((Graphics.frame_count / 20) % 2) * 3
+      # lying on their side, turned around the middle of the picture, centered on their tile
+      sp.ox = sp.src_rect.width / 2
+      sp.oy = sp.src_rect.height / 2
+      sp.angle = 90
+      sp.x = ch.screen_x
+      sp.y = ch.screen_y - 12
+      zz.x = ch.screen_x + 4
+      zz.y = ch.screen_y - 46 + ((Graphics.frame_count / 20) % 2) * 3
       zz.z = sp.z + 1
     end
   end
