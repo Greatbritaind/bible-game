@@ -93,14 +93,14 @@ module RTJQuests
     ] },
     { id: :BACK_CAPERNAUM, title: "Back to Capernaum", type: :main, built: true, giver: "", where: "Capernaum", steps: [
       { text: "Take the Tabor road north to Route 2.", short: "Take the Tabor road", done: -> { $game_switches[78] } },   # 78: the flock moved (Tabor Trail)
-      { text: "Head back to Capernaum.", short: "Go back to Capernaum", done: -> { false } },
-      { text: "Try the Seal House in Capernaum. You have two seals now.", short: "Try the Seal House", done: -> { false } },
-      { text: "Find the guild's stolen strongbox in the Arbel Forest cave.", short: "Find the strongbox", done: -> { false } },
-      { text: "Bring the strongbox back to Master Nahum in Capernaum.", short: "Bring it to Nahum", done: -> { false } },
+      { text: "Head back to Capernaum.", short: "Go back to Capernaum", done: -> { $game_switches[65] } },
+      { text: "Try the Seal House in Capernaum. You have two seals now.", short: "Try the Seal House", done: -> { $game_switches[65] } },   # 65: Nahum told you about the strongbox
+      { text: "Find the stolen strongbox. Try Arbel Forest.", short: "Find the strongbox", done: -> { $game_switches[81] } },   # 81: strongbox found
+      { text: "Bring the strongbox back to Master Nahum in Capernaum.", short: "Bring it to Nahum", done: -> { $game_switches[82] } },   # 82: returned
       { text: "Earn the Capernaum Seal from Master Nahum.", short: "Beat Master Nahum", done: -> { $player.badges[2] } },
     ] },
     { id: :WATER, title: "Onto the Water", type: :main, built: false, giver: "", where: "Route 5", steps: [
-      { text: "Show your Capernaum Seal to the Roman guards on Route 5.", short: "Pass the Roman guards", done: -> { false } },
+      { text: "Surf is ready. Show the Route 5 soldiers your Capernaum Seal.", short: "Pass the Roman guards", done: -> { false } },
       { text: "Use Surf to go out on the Sea of Galilee.", short: "Surf onto the sea", done: -> { false } },
     ] },
 

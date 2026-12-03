@@ -529,3 +529,25 @@ BaseMoney = 44
 Name = Thresher
 Gender = Male
 BaseMoney = 40
+#-------------------------------
+[NETMENDER]
+Name = Net Mender
+Gender = Female
+BaseMoney = 48
+#-------------------------------
+[HIREDMAN]
+Name = Hired Man
+Gender = Male
+BaseMoney = 40
+#-------------------------------
+[BOATBUILDER]
+Name = Boat Builder
+Gender = Male
+BaseMoney = 52
+#-------------------------------
+[LEADER_Nahum]
+Name = Master
+Gender = Male
+BaseMoney = 100
+BattleBGM = Battle Gym Leader
+VictoryBGM = Battle victory leader

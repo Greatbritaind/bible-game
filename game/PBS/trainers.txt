@@ -407,3 +407,32 @@ LoseText = You got lucky. The Zealots will see what I can do.
 Pokemon = PIDGEOTTO,23
 Pokemon = MANKEY,24
 Pokemon = WARTORTLE,26
+#-------------------------------
+[FISHERMAN,Abel]
+LoseText = They all slipped through my net!
+Pokemon = MAGIKARP,22
+Pokemon = MAGIKARP,22
+Pokemon = GOLDEEN,24
+#-------------------------------
+[NETMENDER,Mahlah]
+LoseText = Now I have more holes to fix.
+Pokemon = POLIWAG,23
+Pokemon = WOOPER,24
+#-------------------------------
+[HIREDMAN,Dan]
+LoseText = I only get paid for fish, not losses.
+Pokemon = PSYDUCK,24
+Pokemon = BARBOACH,25
+#-------------------------------
+[BOATBUILDER,Uri]
+LoseText = Sunk. Like a boat with no patches.
+Pokemon = WINGULL,25
+Pokemon = QUAGSIRE,25
+#-------------------------------
+[LEADER_Nahum,Nahum]
+LoseText = You fight like a full crew.
+Pokemon = GOLDEEN,25
+Pokemon = PSYDUCK,25
+Pokemon = BARBOACH,26
+Pokemon = POLIWHIRL,27
+Pokemon = GYARADOS,29
