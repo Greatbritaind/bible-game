@@ -99,7 +99,7 @@ module RTJQuests
     # started by Master Nahum in the Capernaum Seal House (pbQuestStart(:STRONGBOX))
     { id: :STRONGBOX, title: "The Stolen Strongbox", type: :main, built: true, giver: "Master Nahum", where: "Capernaum",
       started: -> { $game_switches[65] }, steps: [
-      { text: "Find the guild's stolen strongbox. Try Arbel Forest.", short: "Find the strongbox", done: -> { $game_switches[81] } },   # 81: strongbox found
+      { text: "Search Arbel Forest for the stolen strongbox. The thieves ran that way.", short: "Search Arbel Forest", done: -> { $game_switches[81] } },   # 81: strongbox found
       { text: "Bring the strongbox back to Master Nahum in the Capernaum Seal House.", short: "Bring it to Nahum", done: -> { $game_switches[82] } },   # 82: returned
       { text: "Get past Nahum's crews and earn the Capernaum Seal from him.", short: "Beat Master Nahum", done: -> { $player.badges[2] } },
     ] },
@@ -127,9 +127,9 @@ module RTJQuests
       { text: "Find out what the Zealots are doing in the Nazareth Caves.", short: "Spy in the caves",
         done: -> { $game_switches[69] },
         note: ["They said, \"No king", "but God!\"  Their fathers", "followed Judas the Galilean."] },
-      { text: "Find the Zealots' hideout in the Arbel Forest caves.", short: "Find their hideout",
-        done: -> { false },
-        note: ["Long ago, rebels hid", "in caves high in", "the cliffs of Arbel."] },
+      { text: "See what the Zealots are doing on Mount Tabor.", short: "Watch them on Tabor",
+        done: -> { $game_switches[80] },   # 80: the rival ran off north on Tabor Trail
+        note: ["Long ago, Deborah", "and Barak gathered", "Israel on Mount Tabor."] },
       { text: "Face Barak, the Zealots' leader.", short: "Face their leader",
         done: -> { false },
         note: ["\"Love your enemies.\"", "", "Luke 6:27"] },
