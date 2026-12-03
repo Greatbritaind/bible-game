@@ -803,7 +803,9 @@ const FC_LOBBY_S = 15;
 const FC_RESULT_S = 7;
 interface FC {
   id: string; qs: GCQ[]; order: number[]; qn: number;
-  alive: Record<string, boolean> | null;
+  alive: Record<string, boolean> | null;   // (no one is out anymore: always null)
+  /** right answers so far, per student */
+  scores: Record<string, number>;
   state: "lobby" | "ask" | "result" | "done";
   cur: GCQ | null; ends: number;
   /** when the next question comes by itself (0: paused) */
@@ -836,11 +838,7 @@ function fcButtons() {
   $("fc-end").hidden = !fc || fc.state === "done";
 }
 const fcName = (uid: string) => String(whoNow[uid]?.n || "Player");
-/** Students on the Game Corner floor who are still in */
-function fcPlayers(): string[] {
-  return Object.keys(fcSpots).filter((uid) => !fc?.alive || fc.alive[uid]);
-}
-/** Everyone on the Game Corner floor: students who are out keep answering for coins */
+/** Everyone in the Four Corners room (nobody is ever out: a wrong answer just doesn't score) */
 const fcEveryone = (): string[] => Object.keys(fcSpots);
 function fcRender() {
   if (!fc) return;
@@ -865,14 +863,19 @@ function fcRender() {
     li.textContent = `${CORNER_LABELS[i]}: ${answerText(t)} · ${counts[i]} standing here${fc!.state !== "ask" && i === q.a ? " ✔" : ""}`;
     return li;
   }) : []));
-  const inCount = fc.alive ? Object.keys(fc.alive).length : players.length;  // still in the running to win
-  $("fc-status").textContent = fc.state === "done" ? "Game over." : `${inCount} can still win · ${players.length} in the room${none && fc.state === "ask" ? ` · ${none} not on a color yet` : ""}`;
+  const top = fcTop(5).map(([uid, n]) => `${fcName(uid)} ${n}`).join(" · ");
+  $("fc-status").textContent = (fc.state === "done" ? "Game over." : `${players.length} in the room${none && fc.state === "ask" ? ` · ${none} not on a color yet` : ""}`)
+    + (top ? ` · Most right: ${top}` : "");
+}
+/** The top students by right answers: [uid, how many] */
+function fcTop(n: number): [string, number][] {
+  return Object.entries(fc?.scores ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1] || fcName(a[0]).localeCompare(fcName(b[0]))).slice(0, n);
 }
 async function fcWrite(extra: Record<string, unknown>) {
   if (!fc || !code) return;
   await set(ref(db, `sessions/${code}/events/corners`), {
     k: "corners", t: serverTimestamp(), dur: 3 * 3600000, id: fc.id, state: fc.state, qn: fc.qn,
-    alive: fc.alive ?? null, next: fc.next || 0, ...extra,
+    alive: null, scores: fc.scores, top: fcTop(5).map(([uid, n]) => ({ n: fcName(uid), s: n })), next: fc.next || 0, ...extra,
   });
 }
 
@@ -881,7 +884,7 @@ $("fc-start").onclick = async () => {
   if (!code) return;
   const usable = st ? st.qs.filter((q) => q.c.length >= 2 && q.c.length <= 4) : [];
   if (!usable.length) return flash("fc-msg", "Pick a question set first (in 🎰 Game Corner above).");
-  fc = { id: Date.now().toString(36), qs: usable, order: usable.map((_, i) => i).sort(() => Math.random() - 0.5), qn: 0, alive: null, state: "lobby", cur: null, ends: 0,
+  fc = { id: Date.now().toString(36), qs: usable, order: usable.map((_, i) => i).sort(() => Math.random() - 0.5), qn: 0, alive: null, scores: {}, state: "lobby", cur: null, ends: 0,
     next: now() + FC_LOBBY_S * 1000, auto: true };
   fcStop?.();
   fcStop = onValue(ref(db, `sessions/${code}/maps/${FC_MAP}`), (s) => { fcSpots = (s.val() ?? {}) as typeof fcSpots; fcRender(); });
@@ -918,12 +921,6 @@ async function fcAsk() {
   fc.state = "ask";
   fc.next = 0;
   fc.ends = now() + Number(val("fc-secs")) * 1000;
-  // everyone in the Game Corner right now starts in the running to win
-  if (!fc.alive) {
-    const all: Record<string, boolean> = {};
-    for (const uid of Object.keys(fcSpots)) all[uid] = true;
-    fc.alive = Object.keys(all).length ? all : null;
-  }
   fcButtons();
   fcRender();
   await fcWrite({ q: q.q, c: q.c, a: q.a, ends: fc.ends }).catch((e) => { console.error(e); flash("fc-msg", "Couldn't send the question."); });
@@ -951,35 +948,29 @@ async function fcResolve() {
   // where everyone stands now (fresh from the server)
   const spots = ((await get(ref(db, `sessions/${code}/maps/${FC_MAP}`)).catch(() => null))?.val() ?? fcSpots) as typeof fcSpots;
   fcSpots = spots;
-  // everyone in the right corner earns coins; only students still in can stay in the running to win
+  // everyone in the right corner scores (and earns coins); a wrong answer just doesn't score
   const right = fcEveryone().filter((uid) => cornerOf(Number(spots[uid].x), Number(spots[uid].y)) === fc!.cur!.a);
-  const stillIn = new Set(fcPlayers());
-  const rightIn = right.filter((uid) => stillIn.has(uid));
-  if (rightIn.length) {
-    const alive: Record<string, boolean> = {};
-    for (const uid of rightIn) alive[uid] = true;
-    fc.alive = alive;
-  }
-  const winner = rightIn.length === 1 && Object.keys(fcSpots).length > 1;
+  for (const uid of right) fc.scores[uid] = (fc.scores[uid] ?? 0) + 1;
   const outOfQs = fc.qn >= fc.order.length;
-  fc.next = fc.auto && !winner && !outOfQs ? now() + FC_RESULT_S * 1000 : 0;
+  fc.next = fc.auto && !outOfQs ? now() + FC_RESULT_S * 1000 : 0;
   fcButtons();
   fcRender();
   await fcWrite({ q: fc.cur.q, c: fc.cur.c, a: fc.cur.a, ends: fc.ends, right }).catch((e) => console.error(e));
-  flash("fc-msg", rightIn.length ? `${right.length} got it right · ${rightIn.length} can still win.` : `${right.length} got it right. Nobody who could still win got it, so they all stay in.`);
-  if (winner) setTimeout(() => void fcFinish("We have a winner!"), 5000);
-  else if (outOfQs) setTimeout(() => void fcFinish("Out of questions!"), 5000);
+  flash("fc-msg", `${right.length} got it right.`);
+  if (outOfQs) setTimeout(() => void fcFinish("Out of questions!"), 5000);
 }
 
 async function fcFinish(msg: string) {
   if (!fc || fc.state === "done") return;
   fc.state = "done";
   fc.next = 0;
-  const winners = fc.alive ? Object.keys(fc.alive) : [];
+  // the winners: the most right answers (ties all win)
+  const best = Math.max(0, ...Object.values(fc.scores));
+  const winners = best > 0 ? Object.keys(fc.scores).filter((uid) => fc!.scores[uid] === best) : [];
   fcButtons();
   fcRender();
   await fcWrite({ q: fc.cur?.q ?? "", c: fc.cur?.c ?? [], a: fc.cur?.a ?? 0, winners, winnerNames: winners.map(fcName) }).catch((e) => console.error(e));
-  flash("fc-msg", `${msg} ${winners.length ? `Winner${winners.length > 1 ? "s" : ""}: ${winners.map(fcName).join(", ")}` : ""}`);
+  flash("fc-msg", `${msg} ${winners.length ? `Winner${winners.length > 1 ? "s" : ""}: ${winners.map(fcName).join(", ")} (${best} right)` : ""}`);
 }
 $("fc-end").onclick = () => void fcFinish("Game over.");
 

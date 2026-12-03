@@ -213,6 +213,8 @@ export interface Corners {
   id: string;
   /** when the next question comes by itself (0: the teacher paused it) */
   next: number;
+  /** right answers so far, per student */
+  scores: Record<string, number>;
   state: "lobby" | "ask" | "result" | "done";
   qn: number;
   q: string;
@@ -566,6 +568,7 @@ export class ClassPlay {
       a: Number(v.a) | 0,
       ends: Number(v.ends) || 0,
       next: Number(v.next) || 0,
+      scores: v.scores && typeof v.scores === "object" ? v.scores as Record<string, number> : {},
       alive: v.alive && typeof v.alive === "object" ? v.alive as Record<string, boolean> : null,
       right: Array.isArray(v.right) ? (v.right as unknown[]).map(String) : [],
       winners: Array.isArray(v.winners) ? (v.winners as unknown[]).map(String) : [],

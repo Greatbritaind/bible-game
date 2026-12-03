@@ -1,8 +1,7 @@
 // Four Corners (students): the teacher's page asks the questions; the game moves everyone to the
 // Four Corners room, where each answer is a colored quarter of the floor (drawn by the game,
-// ruby/multiplayer.rb). Wherever you stand when time runs out is your answer. A wrong answer puts
-// you out of the running to win, but everyone keeps answering: every right answer is +5 coins and
-// a ⭐, out or not. The last ones still in win +25.
+// ruby/multiplayer.rb). Wherever you stand when time runs out is your answer. Nobody is ever out:
+// every right answer is +5 coins, a ⭐ and a point; the most points at the end wins +25.
 // ⭐ stars buy power-ups during a question (one per question): Slow or Freeze a random classmate
 // in the room for a few seconds, or a Shield that blocks the next one aimed at you.
 import type { ClassPlay } from "./mp";
@@ -22,7 +21,6 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
   const box = $("corners");
   const paid = new Set<string>();
   let spoken = "";
-  let wasAlive = true;
   let closed = "";          // the game id whose "game over" box the student closed (or that timed out)
   let closeTimer = 0;
   const close = (id: string) => { closed = id; box.hidden = true; $<HTMLCanvasElement>("screen").focus(); };
@@ -106,7 +104,8 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
     if (c.id !== gameId) { gameId = c.id; stars = 0; shield = false; usedOn = ""; lastTarget = ""; }
     box.hidden = false;
     const me = play.uid;
-    const alive = play.cornersAlive();
+    const mine = Number(c.scores?.[me] ?? 0);
+    const pts = `${mine} right so far`;
     const lines: HTMLElement[] = [];
     const p = (cls: string, text: string) => Object.assign(document.createElement("p"), { className: cls, textContent: text });
     const nextIn = c.next ? Math.max(0, Math.ceil((c.next - play.now()) / 1000)) : 0;
@@ -130,31 +129,25 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
         ul.append(li);
       });
       lines.push(ul);
-      lines.push(p("corners-time", alive ? `⏱ ${left}s · stand on your answer!` : `⏱ ${left}s · stand on your answer for coins!`));
+      lines.push(p("corners-time", `⏱ ${left}s · stand on your answer! · ${pts}`));
       say(`ask${c.id}:${c.qn}`, `${c.q} ... ${c.c.map((t, i) => `${CORNER_NAMES[i].split(" ")[0]}: ${label(t)}`).join(". ")}`);
-      wasAlive = alive;
     } else if (c.state === "result") {
       const right = c.right.includes(me);
       const answer = label(c.c[c.a] ?? "");
       if (right) {
-        lines.push(p("corners-q ok", `✔ Right! +${RIGHT_COINS} 🪙 +1 ⭐`),
-          p("corners-note", alive ? `The answer was ${answer}. You're still in!` : `The answer was ${answer}. Keep it up!`));
+        lines.push(p("corners-q ok", `✔ Right! +${RIGHT_COINS} 🪙 +1 ⭐`), p("corners-note", `The answer was ${answer}. ${pts}!`));
         if (!paid.has(`${c.id}:${c.qn}`)) stars++;
         pay(`${c.id}:${c.qn}`, RIGHT_COINS);
         say(`res${c.id}:${c.qn}`, "Right!");
-      } else if (wasAlive && alive) {
-        lines.push(p("corners-q", "Nobody still in got that one, so you stay in!"), p("corners-note", `The answer was ${answer}.`));
-      } else if (wasAlive) {
-        lines.push(p("corners-q no", "✗ Not this time."), p("corners-note", `The answer was ${answer}. You can't win this game, but keep answering for coins!`));
-        say(`res${c.id}:${c.qn}`, `Not this time. The answer was ${answer}.`);
-        wasAlive = false;
       } else {
-        lines.push(p("corners-q no", "✗ Not this time."), p("corners-note", `The answer was ${answer}. Keep answering for coins!`));
+        lines.push(p("corners-q no", "✗ Not this time."), p("corners-note", `The answer was ${answer}. Keep going! ${pts}.`));
+        say(`res${c.id}:${c.qn}`, `Not this time. The answer was ${answer}. Keep going!`);
       }
       lines.push(p("corners-time", c.next ? `Next question in ${nextIn}s` : "Wait for your teacher…"));
     } else {
       const won = c.winners.includes(me);
-      lines.push(p("corners-q ok", won ? `🏆 You won Four Corners! +${WIN_COINS} 🪙` : "🏆 Four Corners is over!"));
+      lines.push(p("corners-q ok", won ? `🏆 You won Four Corners! +${WIN_COINS} 🪙` : "🏆 Four Corners is over!"),
+        p("corners-note", `You got ${mine} right.`));
       if (c.winnerNames.length) lines.push(p("corners-note", `Winner${c.winnerNames.length > 1 ? "s" : ""}: ${c.winnerNames.join(", ")}`));
       lines.push(p("corners-note", "Everyone goes back to the Game Corner in a few seconds."));
       if (won) pay(`${c.id}:win`, WIN_COINS);
@@ -184,7 +177,6 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
     play.payCoins(n);
   };
   play.onCorners = () => {
-    if (play.corners?.state === "lobby") wasAlive = true;
     if (play.corners?.state !== "done" && closeTimer) { window.clearTimeout(closeTimer); closeTimer = 0; }
     render();
   };

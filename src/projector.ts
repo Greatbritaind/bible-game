@@ -159,15 +159,17 @@ function renderRound(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
 function renderCorners(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
   const c = corners!;
   title.textContent = "🟥🟦 Four Corners";
-  const alive: Record<string, boolean> | null = c.alive ?? null;
-  const players = Object.keys(spots);   // everyone answers; "still in" is who can still win
+  const players = Object.keys(spots);   // everyone answers; nobody is out
+  const top: { n: string; s: number }[] = Array.isArray(c.top) ? c.top : [];
+  const topLine = top.length ? `⭐ Most right: ${top.map((t) => `${t.n} ${t.s}`).join(" · ")}` : "";
   if (c.state === "lobby") {
     body.replaceChildren(el("p", "pj-big", "Everyone to the Four Corners room!"), el("p", "pj-note", "Stand on the color of your answer when the question comes."));
     return;
   }
   if (c.state === "done") {
     const names: string[] = Array.isArray(c.winnerNames) ? c.winnerNames : [];
-    body.replaceChildren(el("p", "pj-big", "🏆 Four Corners winner" + (names.length > 1 ? "s" : "")), el("p", "pj-winners", names.join(" · ") || "—"));
+    body.replaceChildren(el("p", "pj-big", "🏆 Four Corners winner" + (names.length > 1 ? "s" : "")), el("p", "pj-winners", names.join(" · ") || "—"),
+      ...(top.length ? [el("p", "pj-note", `Most right: ${top.map((t) => `${t.n} ${t.s}`).join(" · ")}`)] : []));
     return;
   }
   if (c.state === "ask") time.textContent = `⏱ ${Math.max(0, Math.ceil((Number(c.ends) - now()) / 1000))}s`;
@@ -184,11 +186,10 @@ function renderCorners(body: HTMLElement, title: HTMLElement, time: HTMLElement)
     box.append(el("span", "pj-corner-name", CORNER_LABELS[i]), el("span", "pj-corner-text", answerText(t)), el("span", "pj-corner-count", `${counts[i]} 🧍`));
     grid.append(box);
   });
-  const stillIn = alive ? Object.keys(alive).length : players.length;
   body.replaceChildren(
     el("p", "pj-q", `${c.qn}. ${c.q}`),
     grid,
-    el("p", "pj-note", c.state === "result" ? `✔ ${Array.isArray(c.right) ? c.right.length : 0} got it right · ${stillIn} can still win` : `${stillIn} can still win`),
+    el("p", "pj-note", c.state === "result" ? `✔ ${Array.isArray(c.right) ? c.right.length : 0} got it right${topLine ? ` · ${topLine}` : ""}` : topLine),
   );
 }
 

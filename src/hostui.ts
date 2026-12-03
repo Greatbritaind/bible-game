@@ -9,7 +9,7 @@ const PRIZES: Record<string, string> = {
   classic: "Every right answer earns real coins for the Tailor. Most points wins the round.",
   feed: "Every right answer earns real coins and adds bread to the class's baskets.",
   boats: "Every right answer earns real coins and moves your team's boat.",
-  corners: "Every right answer earns +5 coins and a ⭐ for power-ups. The last ones who never missed win +25.",
+  corners: "Every right answer earns +5 coins, a ⭐ for power-ups and a point. Nobody is out. The most points at the end wins +25.",
 };
 let step = 1;
 /** (only when it changes: setting it again would wake the observers below forever) */
