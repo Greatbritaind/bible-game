@@ -90,8 +90,8 @@ turn = ->(who, code) { move.(who, code) }
 # complete when you earn the seal
 quest_start = [cmd(111, 0, [12, "$game_switches[#{QUEST}]"]), cmd(355, 1, ["pbQuestStart(:STRONGBOX)"]), cmd(0, 1, []), cmd(412, 0, [])]
 quest_step = [cmd(355, 0, ["pbQuestBanner(\"Quest updated\", \"The Stolen Strongbox\")"])]
-# the player walks from the doormat (9,20) up to Nahum (12,16): right 3, up 3, face up
-walk_up = move.(-1, 3, 3, 3, 4, 4, 4, 19)
+# the player walks from the doormat (10,20) up to Nahum (12,16): right 2, up 3, face up
+walk_up = move.(-1, 3, 3, 4, 4, 4, 19)
 exclaim = [cmd(355, 0, ["pbExclaim(get_self)"]), cmd(106, 0, [20])]
 # you walk in on them talking; they notice you, Nahum calls you over
 walk_in = [cmd(106, 0, [16])] +
