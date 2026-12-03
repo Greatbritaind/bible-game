@@ -7,7 +7,7 @@ ts = Marshal.load(File.binread(f))
 t = ts[14]
 abort "tileset 14 isn't Gyms interior" unless iv(t, :tileset_name) == "Gyms interior"
 SIZE = 5208
-PASS = (5192..5199).to_h { |i| [i, 0] }.merge((5200..5204).to_h { |i| [i, 15] }).merge((5205..5207).to_h { |i| [i, 0] })
+PASS = (5192..5204).to_h { |i| [i, 0] }.merge((5205..5207).to_h { |i| [i, 15] })
 { passages: PASS, priorities: {}, terrain_tags: {} }.each do |k, set|
   tab = iv(t, k)
   raw = iv(tab, :d)
