@@ -2,7 +2,7 @@
 FireRed's Route 12 map (tools/sprites/ref/frlg_route12.png, 16px tiles), doubled to 32px,
 recoloured into our brown wood (the browns of the brown side stairs on Outside.png), with the
 water made see-through. A walkway is two tiles wide, like in FireRed.
-Two rows at the end of the tileset (ids 5192-5207):
+Two rows right after the tileset's last used row (rows 155-156, ids 1624-1639):
   row 1: N-S walkway (left half, right half), E-W walkway (top half, bottom half),
          landing: top-left, top, top-right, bottom-left
   row 2: landing: bottom, bottom-right, middle; where E-W planks meet N-S boards (two kinds);
@@ -45,11 +45,10 @@ ROW2 = [cut(17, 14), cut(19, 14), cut(15, 70), cut(7, 10), cut(14, 10),
 
 G = os.path.join(sys.argv[1], "Graphics", "Tilesets")
 path = os.path.join(G, "Gyms interior.png")
-src = Image.open(path).convert("RGBA")
-ROW = 601
-out = Image.new("RGBA", (256, (ROW + 2) * 32), (0, 0, 0, 0))
-out.paste(src.crop((0, 0, 256, ROW * 32)), (0, 0))
+out = Image.open(path).convert("RGBA")
+ROW = 155                            # the first empty row after the tiles in use (rows 155-600 are empty)
 for r, row in enumerate((ROW1, ROW2)):
+    out.paste(Image.new("RGBA", (256, 32), (0, 0, 0, 0)), (0, (ROW + r) * 32))
     for c, t in enumerate(row):
         out.paste(t, (c * 32, (ROW + r) * 32))
 out.save(path)
