@@ -23,7 +23,16 @@ module SpeakerTab
   @last_frame = -9999
 
   # Returns [message without the name, name or nil, true if the name is new]
+  VAR_RE = /\A((?:\\[bBrR]|\\[cC]\[\d+\])+)\\[vV]\[(\d+)\]:[ ]+/   # "\b\v[12]: Hi" (the rival's name)
+
   def self.split(message)
+    if (m = VAR_RE.match(message))
+      name = (pbGet(m[2].to_i).to_s rescue "")
+      name = "???" if name.empty? || name == "0"
+      @last_name = name
+      @last_code = m[1].downcase
+      return [m[1] + message[m[0].length..], name, true]
+    end
     if (m = NAME_RE.match(message))
       @last_name = m[2]
       @last_code = m[1].downcase
