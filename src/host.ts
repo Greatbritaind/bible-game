@@ -3,6 +3,7 @@
 import "@fontsource/atkinson-hyperlegible/400.css";
 import "@fontsource/atkinson-hyperlegible/700.css";
 import "./host.css";
+import { goTab } from "./hostui";
 import { initializeApp } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
 import { forceWebSockets, getDatabase, ref, get, set, push, remove, update, onValue, serverTimestamp, type Unsubscribe } from "firebase/database";
@@ -421,6 +422,40 @@ function renderSets(pick?: string) {
   $<HTMLButtonElement>("gc-edit").disabled = !cur;
   $<HTMLButtonElement>("gc-del").disabled = !cur;
   $<HTMLButtonElement>("gc-solo").disabled = !cur;
+  renderSetList(here);
+}
+
+/** Question sets tab: one row per set (title, how many questions, an example), with Play / Edit / … */
+function renderSetList(here: GCSet[]) {
+  $("sets-class").textContent = curClass;
+  const ul = $("set-list");
+  if (!here.length) {
+    ul.replaceChildren(Object.assign(document.createElement("li"), { className: "empty", textContent: `No question sets for ${curClass} yet. Press ➕ New set to make one.` }));
+    return;
+  }
+  ul.replaceChildren(...here.map((st) => {
+    const li = document.createElement("li");
+    const info = document.createElement("div");
+    info.className = "set-info";
+    info.append(Object.assign(document.createElement("b"), { textContent: st.title }),
+      Object.assign(document.createElement("span"), { textContent: `${st.qs.length} question${st.qs.length === 1 ? "" : "s"} · "${st.qs[0]?.q ?? ""}"` }));
+    const btn = (text: string, cls: string, title: string, fn: () => void) => {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: cls, textContent: text, title });
+      b.onclick = fn;
+      return b;
+    };
+    const pickThis = () => { setSel.value = st.id; };
+    const acts = document.createElement("div");
+    acts.className = "set-acts";
+    acts.append(
+      btn("▶ Play", "go", "Set up a game with this set", () => { picked = [st.id]; savePicked(); renderPick(); goTab("games", 1); }),
+      btn("✏️ Edit", "", "Edit the questions", () => { pickThis(); $("gc-edit").click(); }),
+      btn("📋", "small-btn", "Copy for solo play (paste it to Claude to build it into the game)", () => { pickThis(); $("gc-solo").click(); $("set-msg").textContent = $("gc-set-info").textContent; }),
+      btn("🗑", "small-btn end", "Delete this set", () => { pickThis(); $("gc-del").click(); }),
+    );
+    li.append(info, acts);
+    return li;
+  }));
 }
 setSel.onchange = () => renderSets();
 
@@ -499,7 +534,7 @@ $<HTMLFormElement>("gc-editor").onsubmit = (e) => {
   saveSets();
   $("gc-editor").hidden = true;
   renderSets(id);
-  flash("gc-msg", `Saved "${st.title}" in ${st.cls} ✔`);
+  flash("set-msg", `Saved "${st.title}" in ${st.cls} ✔`);
 };
 $("gc-del").onclick = () => {
   const st = sets.find((x) => x.id === setSel.value);
@@ -546,9 +581,9 @@ $<HTMLInputElement>("gc-restore").onchange = async (e) => {
     renderClasses();
     saveSets();
     renderSets(good[0]?.id);
-    flash("gc-msg", `Loaded ${good.length} ${good.length === 1 ? "set" : "sets"} ✔`);
+    flash("set-msg", `Loaded ${good.length} ${good.length === 1 ? "set" : "sets"} ✔`);
   } catch {
-    flash("gc-msg", "That file isn't a Game Corner backup.");
+    flash("set-msg", "That file isn't a Game Corner backup.");
   }
   (e.target as HTMLInputElement).value = "";
 };
