@@ -82,11 +82,13 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   const pickName = (e?: Event) => {
     e?.preventDefault();
     const n = cleanName(nameIn.value);
+    if (!n) return;
     if (!nameOk(n)) { nameMsg.textContent = "Use 2 to 12 letters or numbers."; return; }
     asked = n;
     try { sessionStorage.setItem("wolfName", n); } catch { /* ignore */ }
     nameMsg.textContent = "Checking...";
     void play.wolfKey(gid, key, n);
+    $<HTMLCanvasElement>("screen")?.focus();
   };
   nameForm.onsubmit = pickName;
   nameGo.onclick = pickName;
@@ -292,11 +294,10 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       if (view === nameView && box.contains(nameForm)) return;
       nameView = view;
       if (clash && clash === asked) { nameMsg.textContent = `Someone already has "${clash}". Pick another name.`; nameIn.value = ""; }
-      else if (!asked) nameMsg.textContent = "No two players can have the same name.";
+      else if (!asked) nameMsg.textContent = "Click the box and type. No two players can have the same name.";
       L.push(p("corners-q", "Pick a name for this game"), nameForm, nameMsg);
       say(`name${g.id}`, "Wolves Among the Sheep! Type a name for this game.");
       box.replaceChildren(...L);
-      window.setTimeout(() => nameIn.focus(), 50);
       return;
     } else if (g.state === "join") {
       L.push(p("corners-q", `You're ${g.names[me()]}. Get ready!`), p("corners-note", "Your secret role is coming. Don't tell anyone what you get!"));
