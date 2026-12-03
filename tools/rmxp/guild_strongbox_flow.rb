@@ -11,7 +11,7 @@ require_relative "stubs.rb"
 require_relative "lib.rb"
 MAP = 135
 QUEST, LEVI, FOUND, RETURNED = 65, 73, 81, 82
-DOOR = [12, 16]   # up the right-hand walkway, in view of the door (the boatman stands at 12,15)
+DOOR = [12, 16]   # up the right-hand walkway, in view of the door (the boatman stands beside him at 13,16)
 f = format("game/Data/Map%03d.rxdata", MAP)
 m = Marshal.load(File.binread(f))
 evs = iv(m, :events)
@@ -69,7 +69,7 @@ id = evs.keys.max + 1
 setv(door, id: id, name: "Nahum (door)", x: DOOR[0], y: DOOR[1])
 mate = deep(hall)
 mid = id + 1
-setv(mate, id: mid, name: "Boatman", x: DOOR[0], y: DOOR[1] - 1)
+setv(mate, id: mid, name: "Boatman", x: DOOR[0] + 1, y: DOOR[1])   # side by side, facing each other
 
 # a one-step move route (turn) for event `who` (0 = this event)
 route_proto = iv(old[0], :move_route)
@@ -103,7 +103,7 @@ setv(door, pages: [
   page.(old[0], sw: RETURNED, list: [], gfx: ""),                           # gone
 ])
 iv(door, :pages).each { |pg| setv(iv(pg, :graphic), direction: 2) }
-setv(iv(iv(door, :pages)[0], :graphic), direction: 8)                       # facing the boatman
+setv(iv(iv(door, :pages)[0], :graphic), direction: 6)                       # facing the boatman
 setv(iv(iv(door, :pages)[5], :graphic), character_name: "")
 evs[id] = door
 
@@ -112,7 +112,7 @@ setv(mate, pages: [
   page.(old[0], list: say.("\\bBoatman: We searched every boat.", "\\bI'll search them again.")),
   page.(old[0], sw: RETURNED, list: [], gfx: ""),
 ])
-setv(iv(iv(mate, :pages)[0], :graphic), character_name: "Man 2", direction: 2)
+setv(iv(iv(mate, :pages)[0], :graphic), character_name: "Man 2", direction: 4)
 setv(iv(iv(mate, :pages)[1], :graphic), character_name: "")
 evs[mid] = mate
 
