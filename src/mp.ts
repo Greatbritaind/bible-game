@@ -655,6 +655,8 @@ export class ClassPlay {
   }
   /** the night on the wolves map: how far I can see (tiles; 0: no dark) and running shoes */
   wolfLook(light: number, shoes: boolean) { this.send({ k: "wolf_light", r: light, shoes }); }
+  /** how I look in Wolves (a character picture from the game; "" = my own) */
+  wolfSkin(s: string) { this.send({ k: "wolf_skin", s }); }
   /** the name I picked for a class game (Wolves): shown over my head instead of my save's name */
   private gameName = "";
   setGameName(name: string) {

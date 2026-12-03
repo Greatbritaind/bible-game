@@ -358,6 +358,7 @@ module RTJMP
       @wolf_map = m["map"].to_i
       @wolf_maps = (m["maps"].is_a?(Array) ? m["maps"].map(&:to_i) : []) | [@wolf_map]
       @meet_map = m["meet"].to_i > 0 ? m["meet"].to_i : @wolf_map
+      $game_player&.refresh_charset rescue nil
       @queue.reject! { |q| q["k"] == "wolf_back" }
       @queue << m
     when "wolf_back"
@@ -367,6 +368,10 @@ module RTJMP
     when "wolf_meet", "wolf_sleep" then @queue << m
     when "wolf_freeze" then @wolf_frozen = m["on"] ? true : false
     when "wolf_bodies" then @wolf_bodies = (m["list"].is_a?(Array) ? m["list"] : [])
+    when "wolf_skin"
+      s = m["s"].to_s[0, 64]
+      @wolf_skin = !s.empty? && (pbResolveBitmap("Graphics/Characters/" + s) rescue nil) ? s : nil
+      $game_player&.refresh_charset rescue nil
     when "wolf_light"
       @wolf_light = m["r"].to_i.clamp(0, 12)
       @wolf_shoes = m["shoes"] ? true : false
@@ -1044,6 +1049,8 @@ module RTJMP
     @wolf_bodies = []
     @wolf_light = 0
     @wolf_shoes = false
+    @wolf_skin = nil
+    $game_player.refresh_charset rescue nil
     $game_player.opacity = 255
     $game_player.through = false
   end
@@ -1092,6 +1099,8 @@ module RTJMP
   end
 
   def self.wolf_frozen? = @wolf_frozen == true && @wolf_on == true && wolf_here?
+  # the look picked for this game (src/wolfskins.ts), while it's on
+  def self.wolf_skin = @wolf_on == true ? @wolf_skin : nil
   def self.wolf_shoes? = @wolf_shoes == true && @wolf_on == true && wolf_here?
 
   # a task station (map event): the page asks a question
@@ -1516,6 +1525,18 @@ end
 
 # Four Corners power-ups on the player (RTJMP.start_fx): frozen can't walk, slowed walks at half speed
 module RTJMPFxPlayer
+  def set_movement_type(type)
+    super
+    s = RTJMP.wolf_skin
+    @character_name = s if s
+  end
+
+  def refresh_charset
+    super
+    s = RTJMP.wolf_skin
+    @character_name = s if s
+  end
+
   def update_command_new
     return if (RTJMP.fx?("freeze") || RTJMP.wolf_frozen?) && !$PokemonGlobal.forced_movement?
     super

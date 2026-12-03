@@ -1,6 +1,7 @@
 // Wolves Among the Sheep (students): the role card, the task questions, scattering, meetings and
 // voting. The rules and the database layout are in wolves.ts; the teacher's page runs the game.
 import type { ClassPlay } from "./mp";
+import { WOLF_SKINS } from "./wolfskins";
 import { CHARGE_NEEDED, QUICK_COOLDOWN_MS, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -67,6 +68,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     owned = new Set();
     // the name from last game (this visit) goes in by itself; otherwise they pick one
     asked = (() => { try { return sessionStorage.getItem("wolfName") ?? ""; } catch { return ""; } })();
+    skin = (() => { try { return sessionStorage.getItem("wolfSkin") ?? ""; } catch { return ""; } })();
+    if (!WOLF_SKINS.includes(skin)) skin = "";
+    play.wolfSkin(skin);
     await play.wolfKey(g.id, key, asked);
   }
 
@@ -91,6 +95,24 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     $<HTMLCanvasElement>("screen")?.focus();
   };
   nameForm.onsubmit = pickName;
+
+  // ---- picking how you look (any person from the game; your own look if you don't pick)
+  let skin = "";
+  const skinGrid = document.createElement("div");
+  skinGrid.className = "wolf-skins";
+  WOLF_SKINS.forEach((s, i) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "wolf-skin", title: s });
+    b.style.backgroundImage = "url(wolfskins.png)";
+    b.style.backgroundPosition = `${-i * 40}px 0`;
+    b.onclick = () => {
+      skin = skin === s ? "" : s;
+      try { sessionStorage.setItem("wolfSkin", skin); } catch { /* ignore */ }
+      play.wolfSkin(skin);
+      skinGrid.querySelectorAll(".wolf-skin").forEach((x) => x.classList.toggle("on", (x as HTMLElement).title === skin));
+      $<HTMLCanvasElement>("screen")?.focus();
+    };
+    skinGrid.append(b);
+  });
   nameGo.onclick = pickName;
   let learning = false;
   async function learnRole(g: WolfGame) {
@@ -300,8 +322,14 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       box.replaceChildren(...L);
       return;
     } else if (g.state === "join") {
-      L.push(p("corners-q", `You're ${g.names[me()]}. Get ready!`), p("corners-note", "Your secret role is coming. Don't tell anyone what you get!"));
-      say(`join${g.id}`, "Your secret role is coming.");
+      const view = `${g.id}|named|${g.names[me()]}`;
+      if (view === nameView && box.contains(skinGrid)) return;
+      nameView = view;
+      skinGrid.querySelectorAll(".wolf-skin").forEach((x) => x.classList.toggle("on", (x as HTMLElement).title === skin));
+      L.push(p("corners-q", `You're ${g.names[me()]}. Get ready!`), p("corners-note", "Pick how you look (or keep your own). Your secret role is coming: don't tell anyone what you get!"), skinGrid);
+      say(`join${g.id}`, "Pick how you look. Your secret role is coming.");
+      box.replaceChildren(...L);
+      return;
     } else if (g.state === "done") {
       const won = (g.winner === "sheep" && role === "sheep") || (g.winner === "wolves" && role === "wolf");
       L.push(p("corners-q ok", g.winner === "wolves" ? "🐺 The wolves win!" : "🐑 The sheep win!"));

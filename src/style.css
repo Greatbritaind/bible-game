@@ -949,6 +949,9 @@ kbd {
 .wolf-vote.on { background: #1b2347; color: #fff; }
 .wolf-name { display: flex; gap: 8px; margin: 8px 0; }
 .wolf-name-in { pointer-events: auto; flex: 1; min-width: 0; padding: 8px 10px; font: inherit; font-size: 20px; font-weight: 700; border: 3px solid #1b2347; border-radius: 8px; color: #1b2347; background: #fff; }
+.wolf-skins { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 4px; max-height: 136px; overflow-y: auto; margin: 6px 0; }
+.wolf-skin { box-sizing: content-box; width: 40px; height: 60px; padding: 0; border: 3px solid transparent; border-radius: 6px; background-color: #fff; background-size: auto 60px; background-repeat: no-repeat; image-rendering: pixelated; cursor: pointer; }
+.wolf-skin.on { border-color: #1b2347; background-color: #ffe08a; }
 .wolf-vote.skip { border-style: dashed; }
 .wolf-card { position: fixed; z-index: 45; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100% - 24px)); padding: 18px 20px; background: #fffaf0; color: #1b2347; border: 4px solid #1b2347; border-radius: 12px; box-shadow: 8px 8px 0 rgba(0,0,0,.35); }
 .wolf-card-title { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: #8a4b1c; text-transform: uppercase; letter-spacing: .04em; }
