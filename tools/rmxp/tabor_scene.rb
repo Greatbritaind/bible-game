@@ -109,6 +109,8 @@ run_off = [
 ]
 scene = [
   cmd(106, 0, [6]),
+  # the camera looks up the trail at them (it follows you again as you walk up)
+  cmd(203, 0, [8, 3, 4]),
   # the first time (or after losing to your friend): the whole talk
   *cond.("!#{ss.(RIV)}", talk),
   *cond.("#{ss.(RIV)}", say.("\\rJael: You're back. Good. Come here.")),
