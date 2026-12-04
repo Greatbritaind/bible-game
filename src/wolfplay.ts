@@ -547,7 +547,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       say(`res${g.meeting?.id}`, r?.skipped ? "Nobody was sent out." : `${r?.name} was sent out. ${r?.wolf ? "They were a wolf!" : "They were not a wolf."}`);
     } else if (role === "sheep") {
       L.push(p("corners-q", ghost ? "👻 You're asleep (a ghost)" : "🐑 You're a SHEEP"));
-      L.push(p("corners-note", ghost ? "Keep doing tasks to help the sheep win!" : "Work spots are in the houses, at the well, the benches and the hedge maze. Find someone asleep? Face them and press the action button. Spend ⭐ at the market tent."));
+      L.push(p("corners-note", ghost ? "Keep doing tasks to help the sheep win!" : "Do the jobs on your list (bottom left): look for the yellow ! marks. Find someone asleep? Face them and press the action button. Spend ⭐ at the market tent."));
       L.push(p("corners-time", `Your tasks: ${myTasks()}/${TASKS_EACH}${myTasks() >= TASKS_EACH ? ` · helping ${acts.help ?? 0}` : ""} · ⭐ ${stars}`), bar());
       if (myTasks() >= TASKS_EACH && !ghost) L.push(p("corners-note", "Your jobs are done! Keep working at any spot to help fill the class bar."));
     } else if (role === "wolf") {
