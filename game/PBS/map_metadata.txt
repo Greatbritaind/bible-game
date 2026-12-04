@@ -618,3 +618,8 @@ Environment = Cave
 Name = Hideout Cave
 BattleBack = cave1
 Environment = Cave
+#-------------------------------
+[147]   # Hideout Cave B2F
+Name = Hideout Cave
+BattleBack = cave1
+Environment = Cave

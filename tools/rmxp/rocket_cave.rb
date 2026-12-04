@@ -10,8 +10,8 @@ require_relative "lib"
 module GameData; class MapMetadata; end; end
 
 FLOOR = (ARGV[0] || "1").to_i
-IDS = { 1 => 145, 2 => 146 }
-NAMES = { 1 => "Hideout Cave 1F", 2 => "Hideout Cave B1F" }
+IDS = { 1 => 145, 2 => 146, 3 => 147 }
+NAMES = { 1 => "Hideout Cave 1F", 2 => "Hideout Cave B1F", 3 => "Hideout Cave B2F" }
 ID = IDS[FLOOR] or abort "no map id for floor #{FLOOR}"
 NAME = NAMES[FLOOR]
 src = JSON.parse(File.read(File.join(__dir__, "cave", "floor#{FLOOR}.json")))
@@ -51,7 +51,7 @@ end
 
 ITEMS = %i[POTION ESCAPEROPE SUPERPOTION REPEL ETHER MOONSTONE]
 HIDDEN = %i[ETHER TINYMUSHROOM BIGMUSHROOM]   # (Mt. Moon's B1F has hidden mushrooms)
-LOOKS = ["trainer_HIKER", "NPC Stonecutter", "trainer_RUINMANIAC", "NPC Apprentice", "Trainer_SHEPHERD", "NPC Stonecutter Woman", "trainer_BAKER"]
+LOOKS = FLOOR == 3 ? ["NPC Zealot", "NPC Zealot Woman", "NPC Zealot", "NPC Zealot Woman"] : ["trainer_HIKER", "NPC Stonecutter", "trainer_RUINMANIAC", "NPC Apprentice", "Trainer_SHEPHERD", "NPC Stonecutter Woman", "trainer_BAKER"]
 n_item = n_tr = n_lad = n_up = n_hid = 0
 src["feat"].sort_by { |x, y, _| [y, x] }.each do |x, y, c|
   case c
@@ -65,6 +65,12 @@ src["feat"].sort_by { |x, y, _| [y, x] }.each do |x, y, c|
   when "L"
     n_lad += 1
     plain.("Ladder down #{n_lad}", x, y, "", 2, ["(This ladder goes down to the next floor. Not built yet.)"], 1)
+  when "B"
+    plain.("Leader spot", x, y, "Trainer_BIG MAN", 4, [])
+  when "P"
+    it = (@prize ||= %i[RARECANDY NUGGET]).shift
+    e = add.(item_t, "Prize #{it}", x, y)
+    iv(iv(e, :pages)[0], :list).each { |cm| iv(cm, :parameters)[1] = "pbItemBall(:#{it})" if iv(cm, :code) == 111 }
   when "U"
     n_up += 1
     plain.("Ladder up #{n_up}", x, y, "", 2, ["(Up)"], 1)
@@ -74,7 +80,7 @@ src["feat"].sort_by { |x, y, _| [y, x] }.each do |x, y, c|
     iv(iv(e, :pages)[0], :list).each { |cm| iv(cm, :parameters)[1] = "pbItemBall(:#{it})" if iv(cm, :code) == 111 }
     iv(e, :pages).each { |pg| setv(iv(pg, :graphic), character_name: ""); setv(pg, through: true) }
   when "E"
-    [x, x + 1].each { |xx| plain.("Way out", xx, y, "", 2, ["(The way out. Not joined to a map yet.)"], 1) }
+    (FLOOR == 1 ? [x, x + 1] : [x]).each { |xx| plain.("Way out", xx, y, "", 2, ["(The way out. Not joined to a map yet.)"], 1) }
   end
 end
 # (keep Britain's moved events: only REBUILD_EVENTS=1 places them again from the design)
