@@ -28,7 +28,9 @@ export const WOLF_MAPS = [137, 138, 139, 140, 141, 142, 143, 144];
 /** the synagogue: where meetings happen */
 export const MEET_MAP = 143;
 /** students can't call another meeting (alarm or report) until this long after the last one */
-export const MEET_GAP_MS = 45000;
+export const MEET_GAP_MS = 120000;
+/** right answers a student needs (since the last meeting) before they can ring the alarm */
+export const ALARM_CHARGE = 3;
 /** the countdown after everyone is spread out over the village */
 export const COUNTDOWN_MS = 6000;
 /** where students are spread out when the game starts (open village tiles, 4+ steps apart) */
@@ -87,9 +89,9 @@ export function jobsFor(gameId: string, uid: string): string[] {
 /** right answers a wolf needs for one scatter */
 export const CHARGE_NEEDED = 2;
 /** a wolf can't scatter again for this long (also right after a meeting) */
-export const SCATTER_COOLDOWN_MS = 20000;
+export const SCATTER_COOLDOWN_MS = 60000;
 /** ...or this long with Quick paws */
-export const QUICK_COOLDOWN_MS = 10000;
+export const QUICK_COOLDOWN_MS = 40000;
 
 /** The market tent: things to buy with ⭐ stars (one star for every right answer in this game). */
 export type ShopItem = "lantern" | "bell" | "shoes" | "cloak" | "paws" | "blackout";
@@ -100,7 +102,7 @@ export const SHOP: { id: ShopItem; name: string; price: number; who: "sheep" | "
   { id: "shoes", name: "👟 Running shoes", price: 2, who: "all", what: "Walk faster for the rest of the game." },
   { id: "lantern", name: "🏮 Lantern", price: 3, who: "sheep", what: "A bigger light: see farther in the dark." },
   { id: "bell", name: "🔔 Bell", price: 4, who: "sheep", what: "Ring the alarm one more time." },
-  { id: "paws", name: "🐾 Quick paws", price: 3, who: "wolf", what: "Wait only 10 seconds between scatters." },
+  { id: "paws", name: "🐾 Quick paws", price: 3, who: "wolf", what: "Wait only 40 seconds between scatters (instead of 1 minute)." },
   { id: "cloak", name: "🧥 Sheep's clothing", price: 4, who: "wolf", what: "For 20 seconds your name shows as someone else's." },
   { id: "blackout", name: "🌑 Blackout", price: 5, who: "wolf", what: "The sheep's lights flicker and go out for 15 seconds. You can still see!" },
 ];

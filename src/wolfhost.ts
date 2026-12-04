@@ -145,7 +145,7 @@ export class WolfHost {
     this.g.state = "play";
     this.g.starts = this.db.now() + COUNTDOWN_MS;
     this.g.calm = this.g.starts + CALM_MS;
-    this.g.meetOk = this.g.starts + 20000;
+    this.g.meetOk = this.g.starts + 30000;
     this.say(`Roles handed out: ${n} players, ${wolvesN} ${wolvesN > 1 ? "wolves" : "wolf"} (${wolves.map(this.nm).join(", ")}).`);
     await this.write();
   }

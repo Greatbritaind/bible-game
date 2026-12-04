@@ -4,7 +4,7 @@ import type { ClassPlay } from "./mp";
 import { escapeCloses, makeMinimizable } from "./boxes";
 import { WOLF_SKINS } from "./wolfskins";
 import { Locker, PACK_PRICE, lookName, lookPic, showPack } from "./locker";
-import { BLACKOUT_FLICKER_MS, CHARGE_NEEDED, HELP_MAX, LONG_STEPS, QUICK_COOLDOWN_MS, STATIONS, isLong, jobsFor, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
+import { ALARM_CHARGE, BLACKOUT_FLICKER_MS, CHARGE_NEEDED, HELP_MAX, LONG_STEPS, QUICK_COOLDOWN_MS, STATIONS, isLong, jobsFor, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const RIGHT_COINS = 3;
@@ -46,6 +46,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let charge = 0;
   let coolUntil = 0;
   let alarmsLeft = 1;
+  let alarmCharge = 0;       // right answers since the last meeting (the alarm needs ALARM_CHARGE)
+  let chargedFor = "";
   let stars = 0;                            // one for every right answer; spent at the market
   let owned = new Set<ShopItem>();
   let lookSent = "";
@@ -86,6 +88,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     alarmsLeft = 1;
     stars = 0;
     scatters = 0;
+    alarmCharge = 0;
     myJobs = jobsFor(g.id, me());
     missed = [];
     lastQ = -1;
@@ -259,6 +262,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
           right = true;
           pay(`${gid}:${station}:${Date.now()}`, RIGHT_COINS);
           stars++;
+          alarmCharge++;
           if (inline) msg.textContent = `✔ Right! ${Math.min(LONG_STEPS, (workDone[station] ?? 0) + 1)}/${LONG_STEPS} +1 ⭐`;
           else if (role === "wolf") {
             charge = Math.min(CHARGE_NEEDED, charge + 1);
@@ -391,8 +395,10 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (!g || g.state !== "play" || !role || role === "late") return;
     if (g.asleep[me()]) { tell("👻 Ghosts can't ring the alarm."); return; }
     if (play.now() < (g.meetOk ?? 0)) { tell(`⏳ Too soon for another meeting. Try again in ${Math.ceil(((g.meetOk ?? 0) - play.now()) / 1000)} seconds.`); return; }
+    if (alarmCharge < ALARM_CHARGE) { tell(`📢 Charge up first: answer ${ALARM_CHARGE - alarmCharge} more question${ALARM_CHARGE - alarmCharge === 1 ? "" : "s"} right to ring the alarm.`); return; }
     if (alarmsLeft <= 0) { tell(owned.has("bell") ? "You've used all your alarms this game." : "You already rang the alarm this game. (A 🔔 Bell from the market gives you one more.)"); return; }
     alarmsLeft--;
+    alarmCharge = 0;
     acts.alarm = { seq: acts.alarm.seq + 1 };
     save();
     tell("📢 You rang the alarm! Meeting!");
@@ -666,7 +672,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     } else if (role === "sheep") {
       L.push(p("corners-q", ghost ? "👻 You're asleep (a ghost)" : "🐑 You're a SHEEP"));
       L.push(p("corners-note", ghost ? "Keep doing tasks to help the sheep win!" : "Do the jobs on your list (bottom left): look for the yellow ! marks. Find someone asleep? Face them and press the action button. Spend ⭐ at the market tent."));
-      L.push(p("corners-time", `Your tasks: ${myTasks()}/${TASKS_EACH}${myTasks() >= TASKS_EACH ? ` · helping ${acts.help ?? 0}` : ""} · ⭐ ${stars}`), bar());
+      L.push(p("corners-time", `Your tasks: ${myTasks()}/${TASKS_EACH}${myTasks() >= TASKS_EACH ? ` · helping ${acts.help ?? 0}` : ""} · ⭐ ${stars} · 📢 ${Math.min(alarmCharge, ALARM_CHARGE)}/${ALARM_CHARGE}`), bar());
       if (myTasks() >= TASKS_EACH && !ghost) L.push(p("corners-note", "Your jobs are done! Keep working at any spot to help fill the class bar."));
     } else if (role === "wolf") {
       L.push(p("corners-q", ghost ? "🐺 You were sent out." : "🐺 You're a WOLF (secret!)"));
@@ -687,6 +693,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     inGame(true);
     if (g.state === "play" && now > g.starts + 8000 && folded !== `${g.id}:${g.meeting?.id ?? g.calm}`) { folded = `${g.id}:${g.meeting?.id ?? g.calm}`; boxFold.set(true); }
     if (g.state === "meeting" || g.state === "vote" || g.state === "result") boxFold.set(false);
+    if (g.state === "meeting" && g.meeting && chargedFor !== g.meeting.id) { chargedFor = g.meeting.id; alarmCharge = 0; }   // (charge up again after every meeting)
     // the countdown once everyone is spread out
     const left = g.state === "play" ? g.starts - now : -9999;
     const ct = left > 3000 ? "Get ready..." : left > 0 ? String(Math.ceil(left / 1000)) : left > -1200 ? "Go!" : "";
