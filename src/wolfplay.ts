@@ -204,7 +204,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
         } else {
           b.classList.add("wrong");
           // show the right answer (and ask this one again later in the game)
-          list.querySelectorAll("button")[q.a]?.classList.add("answer");
+          const good = list.querySelectorAll("button")[q.a];
+          if (good) { good.classList.add("answer"); good.textContent = `✔ ${good.textContent}`; }
           if (!missed.includes(qi)) missed.push(qi);
           msg.textContent = `✗ Not quite. The answer is: ${label(q.c[q.a])}.${inline ? " Your work stops for a few seconds." : " Try this spot again!"}`;
           voice.say(`Not quite. The answer is ${label(q.c[q.a])}.`);
