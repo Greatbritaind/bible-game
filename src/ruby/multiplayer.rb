@@ -1320,7 +1320,14 @@ module RTJMP
   # the Four Corners room, the wolves village), only while in a class
   CLASS_MAPS = [124, 136] + (137..144).to_a
   def self.class_lobby? = @active == true && !$game_map.nil? && CLASS_MAPS.include?($game_map.map_id)
-  def self.wolf_skin = class_lobby? ? @wolf_skin : nil
+  # In the Wolves game nobody plays as their own game character (it would give away who they are):
+  # no class look picked = a starter one. In the Game Corner their own look is fine.
+  WOLF_STARTER = ["NPC 01", "NPC 03", "NPC 05", "NPC 09"].freeze
+  def self.wolf_skin
+    return nil unless class_lobby?
+    return @wolf_skin if @wolf_skin
+    wolf_here? ? (@wolf_default ||= WOLF_STARTER.sample) : nil
+  end
 
   # the pause menu in the class games: only Characters (the locker) and Options
   def self.open_locker
