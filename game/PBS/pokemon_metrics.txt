@@ -4099,6 +4099,11 @@ BackSprite = 0,0
 FrontSprite = 0,13
 ShadowX = 0
 ShadowSize = 3
+[THIEVUL]
+BackSprite = 0,0
+FrontSprite = 0,18
+ShadowX = 0
+ShadowSize = 3
 #-------------------------------
 [NICKIT]
 BackSprite = 0,0
@@ -4111,3 +4116,9 @@ BackSprite = 0,0
 FrontSprite = 0,18
 ShadowX = 0
 ShadowSize = 3
+#-------------------------------
+[SYLVEON]
+BackSprite = 0,0
+FrontSprite = 0,21
+ShadowX = 0
+ShadowSize = 2

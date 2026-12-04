@@ -5,7 +5,7 @@
 import sys, os
 from PIL import Image
 SRC, OUT = sys.argv[1], sys.argv[2]
-MONS = {672:'SKIDDO',673:'GOGOAT',667:'LITLEO',668:'PYROAR',749:'MUDBRAY',750:'MUDSDALE',831:'WOOLOO',832:'DUBWOOL'}
+MONS = {672:'SKIDDO',673:'GOGOAT',667:'LITLEO',668:'PYROAR',749:'MUDBRAY',750:'MUDSDALE',831:'WOOLOO',832:'DUBWOOL',700:'SYLVEON'}
 def load(p): return Image.open(p).convert('RGBA')
 def front(im):
     return im.resize((192,192), Image.NEAREST)
@@ -30,6 +30,7 @@ def icon(im):
 for d in ['Front','Back','Front shiny','Back shiny','Icons']: os.makedirs(f'{OUT}/Graphics/Pokemon/{d}', exist_ok=True)
 os.makedirs(f'{OUT}/Audio/SE/Cries', exist_ok=True)
 for i, n in MONS.items():
+    if not os.path.exists(f'{SRC}/s/{i}.png'): continue   # (only the ones in this folder)
     for sub, suf in (('',''),('female/','_female')):
         if not os.path.exists(f'{SRC}/s/{sub}{i}.png'): continue
         front(load(f'{SRC}/s/{sub}{i}.png')).save(f'{OUT}/Graphics/Pokemon/Front/{n}{suf}.png')
