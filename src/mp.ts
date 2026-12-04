@@ -654,7 +654,7 @@ export class ClassPlay {
     this.disguise.timer = window.setTimeout(() => { this.disguise.until = 0; put(real()); }, ms);
   }
   /** the night on the wolves map: how far I can see (tiles; 0: no dark) and running shoes */
-  wolfLook(light: number, shoes: boolean) { this.send({ k: "wolf_light", r: light, shoes }); }
+  wolfLook(light: number, shoes: boolean, flickerMs = 0, outMs = 0) { this.send({ k: "wolf_light", r: light, shoes, flick: flickerMs, out: outMs }); }
   /** Wolves long jobs: how far along my job is (0: not working), shown over my head */
   private workSent = -1;
   setWork(pct: number) {
@@ -727,6 +727,7 @@ export class ClassPlay {
       calm: Number(v.calm) || 0,
       starts: Number(v.starts) || 0,
       ending: v.ending === true,
+      dark: v.dark && typeof v.dark === "object" ? { id: String((v.dark as Json).id ?? ""), at: Number((v.dark as Json).at) || 0, until: Number((v.dark as Json).until) || 0 } : null,
     } : null;
     const hideWas = JSON.stringify(Object.keys(this.wolves?.asleep ?? {}));
     this.wolves = w;

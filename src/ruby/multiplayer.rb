@@ -421,6 +421,9 @@ module RTJMP
     when "wolf_light"
       @wolf_light = m["r"].to_i.clamp(0, 12)
       @wolf_shoes = m["shoes"] ? true : false
+      # a wolf's Blackout: flicker, then out (times from now)
+      @flick_until = now + m["flick"].to_f.clamp(0, 10_000) / 1000.0
+      @out_until = now + m["out"].to_f.clamp(0, 60_000) / 1000.0
     when "hold", "free"
       # only the latest one counts, but a "free" right behind a "hold" that hasn't run yet still
       # starts them in the Game Corner (with the door open)
@@ -1314,7 +1317,21 @@ module RTJMP
   # the lights on screen: [x, y, radius in pixels]
   def self.lights
     # only your own light (no torches, no light from classmates)
-    [[$game_player.screen_x, $game_player.screen_y - 16, @wolf_light.to_i * 32 + 16]]
+    r = @wolf_light.to_i * 32 + 16
+    t = now
+    if @flick_until && t < @flick_until
+      # flickering: on and off, faster and faster
+      @flick_next ||= 0
+      if t >= @flick_next
+        @flick_on = !@flick_on
+        left = @flick_until - t
+        @flick_next = t + (@flick_on ? 0.05 + rand * 0.25 * left / 3 : 0.04 + rand * 0.12)
+      end
+      r = @flick_on ? r : 14
+    elsif @out_until && t < @out_until
+      r = 14            # out: you can only just see yourself
+    end
+    [[$game_player.screen_x, $game_player.screen_y - 16, r]]
   end
 
   # ---------------------------------------------------------------- the locker

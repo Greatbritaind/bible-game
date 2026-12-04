@@ -3,7 +3,7 @@
 import type { ClassPlay } from "./mp";
 import { WOLF_SKINS } from "./wolfskins";
 import { Locker, PACK_PRICE, lookName, lookPic, showPack } from "./locker";
-import { CHARGE_NEEDED, HELP_MAX, LONG_STEPS, QUICK_COOLDOWN_MS, STATIONS, isLong, jobsFor, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
+import { BLACKOUT_FLICKER_MS, CHARGE_NEEDED, HELP_MAX, LONG_STEPS, QUICK_COOLDOWN_MS, STATIONS, isLong, jobsFor, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const RIGHT_COINS = 3;
@@ -396,12 +396,12 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       const list = document.createElement("div");
       list.className = "wolf-shop";
       for (const it of SHOP.filter((x) => x.who === "all" || x.who === role)) {
-        const again = it.id === "cloak" || (it.id === "bell" && !owned.has("bell"));
+        const again = it.id === "cloak" || it.id === "blackout" || (it.id === "bell" && !owned.has("bell"));
         const have = owned.has(it.id) && !again;
         const b = Object.assign(document.createElement("button"), { type: "button", className: "wolf-item" });
         b.append(Object.assign(document.createElement("b"), { textContent: it.name }), Object.assign(document.createElement("span"), { textContent: it.what }),
           Object.assign(document.createElement("em"), { textContent: have ? "✔ Yours" : `${it.price} ⭐` }));
-        b.disabled = have || stars < it.price || (it.id === "cloak" && !!g.asleep[me()]);
+        b.disabled = have || stars < it.price || (it.id === "cloak" && !!g.asleep[me()]) || (it.id === "blackout" && !!g.dark && play.now() < g.dark.until);
         b.onclick = () => buy(it.id, it.price);
         list.append(b);
       }
@@ -418,6 +418,10 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
         const others = gg ? Object.keys(gg.sealed).filter((u) => u !== me() && awake(gg, u) && !mates.includes(u)) : [];
         const who = others[Math.floor(Math.random() * others.length)];
         if (who) { play.disguiseAs(name(who), 20000); tell(`🧥 For 20 seconds you look like ${name(who)}!`); }
+      } else if (id === "blackout") {
+        acts.blackout = { seq: (acts.blackout?.seq ?? 0) + 1 };
+        save();
+        tell("🌑 Lights out! The sheep can't see for 15 seconds. You still can.");
       } else {
         if (id === "bell") { alarmsLeft++; acts.bells++; save(); }
         if (id === "paws") { acts.quick = true; save(); }
@@ -475,10 +479,17 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const dark = !!g && g.state === "play" && !!role;
     const r = !dark ? 0 : g!.asleep[me()] ? 6 : owned.has("lantern") ? 5 : 3;
     const shoes = !!g && g.state !== "done" && owned.has("shoes");
-    const k = `${r}|${shoes}`;
+    // a wolf's Blackout: the sheep's lights flicker, then go out (the wolves still see)
+    const now = play.now();
+    const bo = dark && role !== "wolf" && g!.dark && now < g!.dark.until ? g!.dark : null;
+    const k = `${r}|${shoes}|${bo?.id ?? ""}`;
     if (k === lookSent) return;
     lookSent = k;
-    play.wolfLook(r, shoes);
+    if (bo) {
+      const flick = Math.max(0, bo.at + BLACKOUT_FLICKER_MS - now);
+      play.wolfLook(r, shoes, flick, Math.max(0, bo.until - now));
+      tell("💡 Your light is flickering...");
+    } else play.wolfLook(r, shoes);
   }
 
   // ---- the end: who won, who was on each team, and how I did

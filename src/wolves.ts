@@ -82,13 +82,17 @@ export const SCATTER_COOLDOWN_MS = 20000;
 export const QUICK_COOLDOWN_MS = 10000;
 
 /** The market tent: things to buy with ⭐ stars (one star for every right answer in this game). */
-export type ShopItem = "lantern" | "bell" | "shoes" | "cloak" | "paws";
+export type ShopItem = "lantern" | "bell" | "shoes" | "cloak" | "paws" | "blackout";
+/** Blackout (wolves): the sheep's lights flicker, then go out; the wolves still see */
+export const BLACKOUT_FLICKER_MS = 3000;
+export const BLACKOUT_MS = 15000;
 export const SHOP: { id: ShopItem; name: string; price: number; who: "sheep" | "wolf" | "all"; what: string }[] = [
   { id: "shoes", name: "👟 Running shoes", price: 2, who: "all", what: "Walk faster for the rest of the game." },
   { id: "lantern", name: "🏮 Lantern", price: 3, who: "sheep", what: "A bigger light: see farther in the dark." },
   { id: "bell", name: "🔔 Bell", price: 4, who: "sheep", what: "Ring the alarm one more time." },
   { id: "paws", name: "🐾 Quick paws", price: 3, who: "wolf", what: "Wait only 10 seconds between scatters." },
   { id: "cloak", name: "🧥 Sheep's clothing", price: 4, who: "wolf", what: "For 20 seconds your name shows as someone else's." },
+  { id: "blackout", name: "🌑 Blackout", price: 5, who: "wolf", what: "The sheep's lights flicker and go out for 15 seconds. You can still see!" },
 ];
 
 export type WolfPhase = "join" | "play" | "meeting" | "vote" | "result" | "done";
@@ -118,6 +122,8 @@ export interface WolfGame {
   calm: number;
   /** when the game really starts (everyone is spread out, then a countdown) */
   starts: number;
+  /** a wolf's Blackout: the sheep's lights flicker from `at`, are out until `until` */
+  dark?: { id: string; at: number; until: number } | null;
   /** the last scatter just won it for the wolves (game over in a moment) */
   ending?: boolean;
 }
@@ -132,12 +138,14 @@ export interface WolfActs {
   /** bought at the market: extra alarms (Bell), shorter wait between scatters (Quick paws) */
   bells: number;
   quick: boolean;
+  /** Blackouts bought (each one turns the sheep's lights off once) */
+  blackout: { seq: number };
   /** questions answered right / answered (shown at the end) */
   score: { r: number; n: number };
   /** helping jobs done after their own 4 (each adds one to the class bar) */
   help: number;
 }
-export const emptyActs = (n: string): WolfActs => ({ ok: true, n, tasks: {}, tag: { seq: 0, to: "" }, report: { seq: 0, body: "" }, alarm: { seq: 0 }, vote: { meeting: "", to: "" }, bells: 0, quick: false, score: { r: 0, n: 0 }, help: 0 });
+export const emptyActs = (n: string): WolfActs => ({ ok: true, n, tasks: {}, tag: { seq: 0, to: "" }, report: { seq: 0, body: "" }, alarm: { seq: 0 }, vote: { meeting: "", to: "" }, bells: 0, quick: false, blackout: { seq: 0 }, score: { r: 0, n: 0 }, help: 0 });
 
 // ---------------------------------------------------------------- sealing roles
 // A simple lock: the text XOR a stream made from SHA-256(key + counter). Good enough to keep a

@@ -2,7 +2,7 @@
 // It hands out the sealed roles, counts tasks, checks scatters, runs meetings and votes, and
 // decides who wins. The database calls come in through HostDB so this can be tested on its own.
 import type { GCQuestion as GCQ } from "./mp";
-import { BAR_EACH, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
+import { BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
 
 export interface HostDB {
   set(path: string, v: unknown): Promise<void>;
@@ -34,7 +34,7 @@ export class WolfHost {
   /** questions each student answered right / answered */
   scores: Record<string, { r: number; n: number }> = {};
   private keys: Record<string, string> = {};
-  private seen: Record<string, { tag: number; report: number; alarm: number; tasks: Set<string>; help: number }> = {};
+  private seen: Record<string, { tag: number; report: number; alarm: number; tasks: Set<string>; help: number; dark: number }> = {};
   private votes: Record<string, string> = {};
   private alarmsUsed = new Map<string, number>();
   private lastScatter: Record<string, number> = {};
@@ -137,7 +137,7 @@ export class WolfHost {
     for (const u of players) {
       if (!this.g.names[u]) this.g.names[u] = this.o.name(u);
       this.g.sealed[u] = await seal(this.keys[u], this.roles[u] === "wolf" ? `wolf|${wolves.filter((x) => x !== u).join(",")}` : "sheep");
-      this.seen[u] = { tag: 0, report: 0, alarm: 0, tasks: new Set(), help: 0 };
+      this.seen[u] = { tag: 0, report: 0, alarm: 0, tasks: new Set(), help: 0, dark: 0 };
     }
     this.g.tasksGoal = (n - wolvesN) * BAR_EACH;
     this.g.state = "play";
@@ -186,6 +186,16 @@ export class WolfHost {
             scattered = true;
           }
         }
+        // a Blackout (a wolf bought it at the market)
+        if ((a.blackout?.seq ?? 0) > s.dark) {
+          s.dark = a.blackout.seq;
+          const now = this.db.now();
+          if (this.roles[u] === "wolf" && this.awake(u) && !(g.dark && now < g.dark.until)) {
+            g.dark = { id: now.toString(36), at: now, until: now + BLACKOUT_FLICKER_MS + BLACKOUT_MS };
+            this.say(`🌑 ${this.nm(u)} turned out the lights.`);
+            changed = true;
+          }
+        }
         // found someone asleep
         if ((a.report?.seq ?? 0) > s.report) {
           s.report = a.report.seq;
@@ -202,6 +212,7 @@ export class WolfHost {
         s.tag = Math.max(s.tag, a.tag?.seq ?? 0);
         s.report = Math.max(s.report, a.report?.seq ?? 0);
         s.alarm = Math.max(s.alarm, a.alarm?.seq ?? 0);
+        s.dark = Math.max(s.dark, a.blackout?.seq ?? 0);
       }
       // a vote
       if (g.state === "vote" && g.meeting && a.vote?.meeting === g.meeting.id && this.awake(u)) this.votes[u] = String(a.vote.to);
@@ -224,6 +235,7 @@ export class WolfHost {
     g.state = "meeting";
     this.votes = {};
     for (const s of Object.values(g.asleep)) s.body = false;   // everyone's seen them now
+    g.dark = null;                                              // (the lights come back on)
     this.say(`📢 ${why}`);
     await this.write();
     this.onChange();
