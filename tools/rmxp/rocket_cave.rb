@@ -65,6 +65,10 @@ src["feat"].sort_by { |x, y, _| [y, x] }.each do |x, y, c|
     [x, x + 1].each { |xx| plain.("Way out", xx, y, "", 2, ["(The way out. Not joined to a map yet.)"], 1) }
   end
 end
+# (keep Britain's moved events: only REBUILD_EVENTS=1 places them again from the design)
+if File.exist?(f) && !ENV["REBUILD_EVENTS"]
+  evs.replace(iv(Marshal.load(File.binread(f)), :events))
+end
 File.binwrite(f, Marshal.dump(m))
 
 infos = Marshal.load(File.binread("game/Data/MapInfos.rxdata"))
