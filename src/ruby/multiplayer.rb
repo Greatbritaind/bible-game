@@ -1332,7 +1332,14 @@ module RTJMP
     elsif @out_until && t < @out_until
       r = @out_r.to_i > 0 ? @out_r * 32 + 16 : 14   # out: you can only just see yourself (wolves: a small light)
     end
-    [[$game_player.screen_x, $game_player.screen_y - 16, r]]
+    out = [[$game_player.screen_x, $game_player.screen_y - 16, r]]
+    # lamps (events named "Torch N": N tiles of light; only the market has one), on even in a Blackout
+    if @torch_map != $game_map.map_id
+      @torch_map = $game_map.map_id
+      @torches = $game_map.events.values.filter_map { |e| (n = e.name.to_s[/\ATorch\s*(\d+)/i, 1]) ? [e, n.to_i] : nil }
+    end
+    (@torches || []).each { |e, n| out << [e.screen_x, e.screen_y - 16, n * 32 + 16] }
+    out
   end
 
   # ---------------------------------------------------------------- the locker

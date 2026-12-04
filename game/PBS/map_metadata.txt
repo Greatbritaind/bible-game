@@ -656,6 +656,21 @@ Name = Wolves Among Sheep Map
 Outdoor = true
 MapPosition = 0,13,12
 BattleBack = field
+[138]   # Wolves: West House
+Name = Wolves village
+MapPosition = 2,16,3
+[141]   # Wolves: Stair House Upstairs
+Name = Wolves village
+MapPosition = 2,16,3
+[143]   # Wolves: Synagogue
+Name = Wolves village
+MapPosition = 2,16,3
+#-------------------------------
+[137]   # Wolves village
+Name = Wolves Among Sheep Map
+Outdoor = true
+MapPosition = 0,13,12
+BattleBack = field
 #-------------------------------
 [139]   # Wolves: East House
 Name = Wolves village
