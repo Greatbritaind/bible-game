@@ -1,4 +1,5 @@
 import { mixAnswers } from "./mix";
+import { every } from "./ticker";
 // The teacher's page for class sessions: start a session to get a 4-digit code, watch who joined,
 // and end it. Students join from the game (☰ → 👥 Join class).
 import "@fontsource/atkinson-hyperlegible/400.css";
@@ -602,14 +603,14 @@ let stopRound: Unsubscribe | null = null;
 let recs: Record<string, GCRec> = {};
 let boardTimer = 0;
 let lastBoard = "";
-let clock = 0;
+let clock: () => void = () => {};
 
 function gcSession(c: string) {
   fcSession(c);
   reportSession(c);
   $("gc-play").hidden = !c;
   $("gc-play-off").hidden = !!c;
-  if (!c) { stopRound?.(); stopRound = null; round = null; clearInterval(clock); $("gc-live").hidden = true; return; }
+  if (!c) { stopRound?.(); stopRound = null; round = null; clock(); $("gc-live").hidden = true; return; }
   // reopening the page during a round picks it back up
   void get(ref(db, `sessions/${c}/events/gc`)).then((s) => {
     const v = s.val();
@@ -631,8 +632,8 @@ function follow(r: NonNullable<typeof round>) {
   });
   $("gc-live").hidden = false;
   $("gc-live-title").textContent = `${MODE_NAMES[r.mode]} · ${r.title}`;
-  clearInterval(clock);
-  clock = window.setInterval(tickRound, 500);
+  clock();
+  clock = every(tickRound, 500);
   tickRound();
   buttons();
 }
@@ -816,7 +817,7 @@ interface FC {
   auto: boolean;
 }
 let fc: FC | null = null;
-let fcTimer = 0;
+let fcTimer: () => void = () => {};
 let fcStop: Unsubscribe | null = null;
 let fcSpots: Record<string, { x?: number; y?: number }> = {};
 
@@ -828,7 +829,7 @@ function fcSession(c: string) {
 }
 function fcReset() {
   fc = null;
-  clearInterval(fcTimer);
+  fcTimer();
   fcStop?.();
   fcStop = null;
   fcButtons();
@@ -892,8 +893,8 @@ $("fc-start").onclick = async () => {
     next: now() + FC_LOBBY_S * 1000, auto: true };
   fcStop?.();
   fcStop = onValue(ref(db, `sessions/${code}/maps/${FC_MAP}`), (s) => { fcSpots = (s.val() ?? {}) as typeof fcSpots; fcRender(); });
-  clearInterval(fcTimer);
-  fcTimer = window.setInterval(fcTick, 500);
+  fcTimer();
+  fcTimer = every(fcTick, 500);
   try {
     await fcWrite({});   // the students' games see it and go to the Four Corners room
     flash("fc-msg", "Four Corners! Everyone is heading to the Four Corners room ✔");

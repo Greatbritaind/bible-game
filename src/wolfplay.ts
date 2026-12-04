@@ -613,6 +613,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   function vote(to: string) {
     const g = w();
     if (!g || g.state !== "vote" || !g.meeting || !awake(g, me())) return;
+    if (acts.vote.meeting === g.meeting.id) return;   // (a vote is final once it's in)
     acts.vote = { meeting: g.meeting.id, to };
     save();
     render();
@@ -690,11 +691,11 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
           const mine = acts.vote.meeting === m?.id ? acts.vote.to : null;
           const opts = Object.keys(g.sealed).filter((u) => awake(g, u) && u !== me()).sort((a, b) => name(a).localeCompare(name(b)));
           for (const u of [...opts, "skip"]) {
-            const b = Object.assign(document.createElement("button"), { type: "button", className: `wolf-vote${mine === u ? " on" : ""}${u === "skip" ? " skip" : ""}`, textContent: u === "skip" ? "Skip (not sure)" : name(u) });
+            const b = Object.assign(document.createElement("button"), { type: "button", className: `wolf-vote${mine === u ? " on" : ""}${u === "skip" ? " skip" : ""}`, textContent: u === "skip" ? "Skip (not sure)" : name(u), disabled: !!mine });
             b.onclick = () => vote(u);
             grid.append(b);
           }
-          L.push(grid, p("corners-note", mine ? `You voted: ${mine === "skip" ? "skip" : name(mine)} (you can change it)` : "Who do you think is a wolf?"));
+          L.push(grid, p("corners-note", mine ? `✔ Your vote is in: ${mine === "skip" ? "skip" : name(mine)}. Waiting for everyone...` : "Who do you think is a wolf? You only get one vote!"));
           say(`vote${m?.id}`, "Vote! Who do you think is a wolf?");
         }
       }

@@ -1,6 +1,7 @@
 // Wolves Among the Sheep: the teacher's page runs the game (see wolves.ts for the rules).
 // It hands out the sealed roles, counts tasks, checks scatters, runs meetings and votes, and
 // decides who wins. The database calls come in through HostDB so this can be tested on its own.
+import { every } from "./ticker";
 import type { GCQuestion as GCQ } from "./mp";
 import { hideMazeJobs, MEET_GAP_MS, BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
 
@@ -42,7 +43,7 @@ export class WolfHost {
   private spots: Record<string, Spot> = {};
   private byMap: Record<number, Record<string, Spot>> = {};
   private stops: (() => void)[] = [];
-  private timer = 0;
+  private timer: () => void = () => {};
   private busy = false;
   /** the last scatter won it for the wolves: a few seconds for it to sink in before GAME OVER */
   private ending = false;
@@ -85,10 +86,10 @@ export class WolfHost {
       this.spots = all;
       this.onChange();
     }));
-    this.timer = window.setInterval(() => void this.tick(), 500);
+    this.timer = every(() => void this.tick(), 500);   // (keeps time even in a background tab)
     await this.write();
   }
-  stop() { this.stops.forEach((f) => f()); this.stops = []; clearInterval(this.timer); }
+  stop() { this.stops.forEach((f) => f()); this.stops = []; this.timer(); }
 
   // ---- who's where
   here = () => Object.keys(this.spots);
@@ -235,7 +236,7 @@ export class WolfHost {
         s.dark = Math.max(s.dark, a.blackout?.seq ?? 0);
       }
       // a vote
-      if (g.state === "vote" && g.meeting && a.vote?.meeting === g.meeting.id && this.awake(u)) this.votes[u] = String(a.vote.to);
+      if (g.state === "vote" && g.meeting && a.vote?.meeting === g.meeting.id && this.awake(u) && !this.votes[u]) this.votes[u] = String(a.vote.to);   // (the first vote counts: no changing it)
     }
     if (changed && scattered && this.count("wolf") > 0 && this.count("wolf") >= this.count("sheep")) {
       this.ending = true;
@@ -298,7 +299,7 @@ export class WolfHost {
     g.wolves = Object.keys(this.roles).filter((u) => this.roles[u] === "wolf");
     g.meeting = null;
     await this.write();
-    clearInterval(this.timer);
+    this.timer();
     this.onChange();
   }
   /** the teacher ends it: the side that's ahead wins (most tasks done: sheep) */
