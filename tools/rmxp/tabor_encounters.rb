@@ -4,8 +4,8 @@ require_relative "stubs.rb"
 module GameData; class Encounter; end; end
 game = ARGV[0]
 MAP = 134
-LAND = [[25, :MAREEP, 19, 21], [20, :POOCHYENA, 19, 21], [15, :NICKIT, 19, 21], [10, :VULPIX, 19, 21],
-        [10, :PIDGEOTTO, 19, 22], [8, :FLAAFFY, 20, 22], [7, :ZORUA, 20, 22], [5, :MIGHTYENA, 21, 22]]
+LAND = [[25, :MAREEP, 19, 21], [20, :POOCHYENA, 19, 21], [20, :VULPIX, 19, 21],
+        [10, :PIDGEOTTO, 19, 22], [8, :FLAAFFY, 20, 22], [12, :ZORUA, 20, 22], [5, :MIGHTYENA, 21, 22]]   # (no Nickit: the game has no pictures for it)
 
 pbs = File.join(game, "PBS/encounters.txt")
 raw = File.binread(pbs); bom = raw.start_with?("\xEF\xBB\xBF".b)

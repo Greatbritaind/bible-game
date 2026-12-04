@@ -384,7 +384,7 @@ module RTJMP
   # ---------------------------------------------------------------- the class inbox
   # The teacher moving everyone (to a game, a meeting, back) happens right away: any card on the page
   # closes, and open menus and message boxes close by themselves (as if the player pressed Back)
-  URGENT = %w[gc_go fc_go fc_back wolf_go wolf_back wolf_meet wolf_unmeet wolf_sleep wolf_scatter].freeze
+  URGENT = %w[go_place gc_go fc_go fc_back wolf_go wolf_back wolf_meet wolf_unmeet wolf_sleep wolf_scatter].freeze
   def self.urgent? = !@queue.empty? && @queue.any? { |q| URGENT.include?(q["k"]) } && !($game_temp && $game_temp.in_battle)
   def self.rush
     # the urgent ones go first (in the order they came)
@@ -439,7 +439,7 @@ module RTJMP
         end
       end
     when "trade_ask" then @queue << m
-    when "gc_go", "gc_back" then @queue << m unless done?(m["ev"])
+    when "gc_go", "gc_back", "go_place" then @queue << m unless done?(m["ev"])
     when "fc_go"
       @fc_on = true
       @queue.reject! { |q| q["k"] == "fc_back" }
@@ -528,6 +528,7 @@ module RTJMP
     when "trade_ask" then answer_trade(m)
     when "warp" then run_warp(m)
     when "gc_go" then run_gc_go(m)
+    when "go_place" then run_go_place(m)
     when "gc_back" then run_gc_back(m)
     when "fc_go" then run_fc_go
     when "fc_back" then run_fc_back
@@ -1605,7 +1606,37 @@ module RTJMP
 
   def self.run_gc_back(m)
     mark_done(m["ev"])
+    # sent somewhere by the teacher (a town): back to where they were before that
+    spot = place_return
+    if spot.is_a?(Array) && spot.length == 4 && !(wolf_here? || $game_map.map_id == FC_MAP)
+      self.place_return = nil
+      self.gc_return = nil if $game_map.map_id == GC_MAP
+      pbSEPlay("GUI sel decision") rescue nil
+      teleport(*spot)
+      return
+    end
     go_back_from_corner(_INTL("Your teacher is sending everyone back."))
+  end
+
+  # The teacher sends everyone to a town ("map,x,y"); "Send everyone back" takes them back to where
+  # they were before the first move (kept in the save, like the Game Corner's).
+  def self.place_return = $PokemonGlobal.instance_variable_get(:@rtj_place_return)
+  def self.place_return=(v)
+    $PokemonGlobal.instance_variable_set(:@rtj_place_return, v)
+  end
+  def self.run_go_place(m)
+    mark_done(m["ev"])
+    return if wolf_here? || $game_map.map_id == FC_MAP   # (in a class game: not now)
+    map, x, y = m["to"].to_s.split(",").map(&:to_i)
+    infos = (pbLoadMapInfos rescue load_data("Data/MapInfos.rxdata"))
+    return unless infos && infos[map]
+    return if $game_map.map_id == map && $game_player.x == x && $game_player.y == y
+    # the Game Corner's own "back" spot counts as where they were
+    from = $game_map.map_id == GC_MAP && gc_return.is_a?(Array) ? gc_return : [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction]
+    self.place_return ||= from
+    self.gc_return = nil if $game_map.map_id == GC_MAP
+    pbSEPlay("GUI sel decision") rescue nil
+    teleport(map, x, y, 2)
   end
 
   # Start of class: until the teacher releases the class, everyone waits in the Game Corner (Tailor,

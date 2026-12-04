@@ -779,6 +779,10 @@ async function endRound(msg: string) {
 }
 $("gc-stop").onclick = () => { if (confirm("End the round now?")) void endRound("Round ended ✔"); };
 $("gc-go").onclick = () => void sendEvent({ k: "gc_go" }, 10, "gc-msg", "Sending everyone to the Game Corner ✔ (they go as soon as they're free)");
+$("place-go").onclick = () => {
+  const sel = $<HTMLSelectElement>("place-pick");
+  void sendEvent({ k: "go_place", to: sel.value }, 10, "gc-msg", `Sending everyone to ${sel.selectedOptions[0]?.textContent ?? "the town"} ✔ (not anyone in a class game)`);
+};
 $("gc-back").onclick = () => void sendEvent({ k: "gc_back" }, 10, "gc-msg", "Sending everyone back ✔");
 
 // ---- projector view (big leaderboard for the class)

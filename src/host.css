@@ -206,3 +206,4 @@ dialog.extra-dlg::backdrop { background: rgba(43,36,24,.55); }
 .wolf-players li.wolf { border-color: #8a5aa8; background: #f4ecfa; }
 .wolf-players li.asleep { opacity: .55; }
 .wolf-log { margin: 0; padding-left: 22px; font-size: 16px; max-height: 220px; overflow: auto; }
+.place-row select { flex: 1 1 200px; font: inherit; font-size: 16px; padding: 8px; border-radius: 8px; }
