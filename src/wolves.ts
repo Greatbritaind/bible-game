@@ -24,7 +24,7 @@ import type { GCQuestion as GCQ } from "./mp";
 /** The wolves village (map 137): everyone starts here (tools/rmxp/wolves_village.rb) */
 export const WOLF_MAP = 137;
 /** the village and its houses (each house inside is its own map) */
-export const WOLF_MAPS = [137, 138, 139, 140, 141, 142, 143];
+export const WOLF_MAPS = [137, 138, 139, 140, 141, 142, 143, 144];
 /** the synagogue: where meetings happen */
 export const MEET_MAP = 143;
 /** the countdown after everyone is spread out over the village */

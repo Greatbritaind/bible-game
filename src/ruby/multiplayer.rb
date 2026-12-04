@@ -1217,7 +1217,7 @@ module RTJMP
   def self.wolf_frozen? = @wolf_frozen == true && @wolf_on == true && wolf_here?
   # the character picked from the locker (src/locker.ts): only in the class games (the Game Corner,
   # the Four Corners room, the wolves village), only while in a class
-  CLASS_MAPS = [124, 136] + (137..143).to_a
+  CLASS_MAPS = [124, 136] + (137..144).to_a
   def self.class_lobby? = @active == true && !$game_map.nil? && CLASS_MAPS.include?($game_map.map_id)
   def self.wolf_skin = class_lobby? ? @wolf_skin : nil
 
