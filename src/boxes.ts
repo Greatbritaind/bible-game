@@ -3,14 +3,18 @@
 export function makeMinimizable(box: HTMLElement) {
   const btn = Object.assign(document.createElement("button"), { type: "button", className: "box-min", textContent: "–", title: "Hide" });
   btn.setAttribute("aria-label", "Hide this box");
-  btn.onclick = () => {
-    const min = box.classList.toggle("min");
+  const set = (min: boolean) => {
+    box.classList.toggle("min", min);
     btn.textContent = min ? "+" : "–";
     btn.title = min ? "Show" : "Hide";
+  };
+  btn.onclick = () => {
+    set(!box.classList.contains("min"));
     document.querySelector<HTMLCanvasElement>("#screen")?.focus();
   };
   const orig = box.replaceChildren.bind(box);
   box.replaceChildren = (...nodes: (Node | string)[]) => orig(btn, ...nodes);
+  return { set };
 }
 
 /** Escape: close the pop-up or card on top (if it has a close button) */

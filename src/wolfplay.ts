@@ -18,8 +18,10 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   box.hidden = true;
   box.setAttribute("aria-live", "polite");
   document.body.append(box);
-  makeMinimizable(box);
+  const boxFold = makeMinimizable(box);
   escapeCloses();
+  // the box folds itself up once the game is going (it takes room); meetings open it again
+  let folded = "";
   // the job list (top left, like Among Us)
   const jobsBox = document.createElement("div");
   jobsBox.className = "wolf-jobs";
@@ -680,6 +682,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     look();
     drawJobs(g);
     inGame(true);
+    if (g.state === "play" && now > g.starts + 8000 && folded !== `${g.id}:${g.meeting?.id ?? g.calm}`) { folded = `${g.id}:${g.meeting?.id ?? g.calm}`; boxFold.set(true); }
+    if (g.state === "meeting" || g.state === "vote" || g.state === "result") boxFold.set(false);
     // the countdown once everyone is spread out
     const left = g.state === "play" ? g.starts - now : -9999;
     const ct = left > 3000 ? "Get ready..." : left > 0 ? String(Math.ceil(left / 1000)) : left > -1200 ? "Go!" : "";
