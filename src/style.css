@@ -1026,6 +1026,6 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 /* every box can be folded away (src/boxes.ts) */
 .box-min { pointer-events: auto; position: absolute; top: 4px; right: 6px; z-index: 2; width: 30px; height: 26px; padding: 0; font: inherit; font-size: 20px; font-weight: 800; line-height: 20px; color: #1b2347; background: #fff3d6; border: 2px solid #1b2347; border-radius: 6px; cursor: pointer; }
 .corners, .wolf-jobs { position: fixed; }
-.corners.min > :not(.box-min):not(.corners-title), .wolf-jobs.min > :not(.box-min):not(.wolf-jobs-title) { display: none !important; }
+.corners.min > :not(.box-min):not(.corners-title):not(.corners-news), .wolf-jobs.min > :not(.box-min):not(.wolf-jobs-title) { display: none !important; }
 .corners.min { width: auto; min-width: 260px; padding-right: 46px; }
 .wolf-jobs.min { width: auto; padding-right: 46px; }

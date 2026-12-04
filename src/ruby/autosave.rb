@@ -61,18 +61,16 @@ module RTJAutoSave
     nil
   end
 
-  def self.safe?
+  def self.safe?(moving_ok = false)
     return false unless defined?(Scene_Map) && $scene.is_a?(Scene_Map)
     return false unless $game_temp && $game_player && $game_map && $game_system && $player && $PokemonGlobal
     return false if $game_temp.in_menu || $game_temp.in_battle || $game_temp.message_window_showing
     return false if $game_temp.player_transferring
     return false if $game_temp.respond_to?(:transition_processing) && $game_temp.transition_processing
-    return false if $game_player.moving? || $game_player.move_route_forcing
+    return false if (!moving_ok && $game_player.moving?) || $game_player.move_route_forcing
     # never save while the player is hidden (cutscenes, the Fly animation), or they load invisible
     return false if $game_player.transparent
     return false if $game_system.map_interpreter.running?
-    # never in a class game's room (Four Corners, the wolves village): it'd load there outside class
-    return false if defined?(RTJMP) && RTJMP.respond_to?(:no_save_here?) && RTJMP.no_save_here?
     return false if defined?(pbMapInterpreterRunning?) && pbMapInterpreterRunning?
     true
   end
@@ -101,6 +99,9 @@ module RTJAutoSave
       @last_time = now
       return
     end
+    # never in a class game's room (Four Corners, the wolves village): it'd load there outside class
+    # (checked here, not in safe?, which the class games use for their own "is it a calm moment")
+    return if defined?(RTJMP) && RTJMP.respond_to?(:no_save_here?) && RTJMP.no_save_here?
     if transitioning || !safe?
       if $__debug && (@dbg = (@dbg || 0) + 1) % 10 == 1
         puts "[autosave] waiting: scene=#{$scene.class} menu=#{$game_temp&.in_menu} battle=#{$game_temp&.in_battle} msg=#{$game_temp&.message_window_showing} transfer=#{$game_temp&.player_transferring} moving=#{$game_player&.moving?} forcing=#{$game_player&.move_route_forcing} interp=#{$game_system.map_interpreter.running?} trans=#{transitioning}"

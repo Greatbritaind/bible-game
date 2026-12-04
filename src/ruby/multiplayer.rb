@@ -143,7 +143,8 @@ module RTJMP
       @queue << { "k" => "warp", "to" => w }
     end
     run_queue if !@queue.empty? && safe?
-    if @active && safe? && Input.trigger?(Input::USE)
+    # the action button on a classmate (in Wolves: scatter, or find someone asleep), even mid-step
+    if @active && Input.trigger?(Input::USE) && (safe? || (@wolf_on && wolf_here? && !@busy && RTJAutoSave.safe?(true)))
       @wolf_on && wolf_here? ? wolf_action : talk_to_classmate
     end
   rescue StandardError => e
@@ -1321,7 +1322,10 @@ module RTJMP
       RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "wolf_act", "target" => b["uid"].to_s, "body" => true }))
       return
     end
-    g = @ghosts.values.find { |gh| gh.x == fx && gh.y == fy }
+    # a classmate right in front (or, if nobody's there, right next to you or on your tile)
+    px, py = $game_player.x, $game_player.y
+    g = @ghosts.values.find { |gh| gh.x == fx && gh.y == fy } ||
+        @ghosts.values.select { |gh| (gh.x - px).abs <= 1 && (gh.y - py).abs <= 1 }.min_by { |gh| (gh.x - px).abs + (gh.y - py).abs }
     RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "wolf_act", "target" => g.uid.to_s, "body" => false })) if g
   end
 
