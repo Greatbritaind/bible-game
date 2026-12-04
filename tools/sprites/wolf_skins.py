@@ -10,6 +10,15 @@ PICK = ['Bride NPC', 'Groom NPC', 'Man 2', 'Man 6', 'Market Vendor2'] + [f'NPC {
     'aMarket Vendor1', 'aOld Man 1', 'aWoman 1', 'aWoman 2', 'aRoman Soldier1', 'trainer_AROMALADY', 'trainer_BAKER',
     'trainer_ELDER_F', 'trainer_GENTLEMAN', 'trainer_HIKER', 'trainer_POKEMONBREEDER', 'trainer_RUINMANIAC',
     'trainer_SPICETRADER', 'trainer_WEAVER', 'trainer_YOUNGCOUPLE', 'trainer_YOUNGCOUPLE_2', 'trainer_POKEMONTRAINER_Leaf']
+# only looks that really walk: a picture whose walking frames are all the same just slides along
+def walks(n):
+    im = Image.open(G + n + '.png').convert('RGBA')
+    fw, fh = im.width // 4, im.height // 4
+    for r in range(4):
+        fr = [im.crop((c * fw, r * fh, (c + 1) * fw, (r + 1) * fh)).tobytes() for c in range(4)]
+        if all(f == fr[0] for f in fr): return False
+    return True
+PICK = [n for n in PICK if walks(n)]
 out = Image.new('RGBA', (32 * len(PICK), 48))
 for i, n in enumerate(PICK):
     im = Image.open(G + n + '.png').convert('RGBA')

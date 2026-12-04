@@ -9,7 +9,7 @@ export const PACK_SIZE = 3;
 /** a look you already have gives back this many coins */
 export const DUPE_REFUND = 10;
 /** everyone starts with these */
-export const STARTER = ["NPC 01", "NPC 03", "NPC 05", "NPC 09"];
+export const STARTER = ["NPC 01", "NPC 02", "NPC 05", "NPC 09"];
 const EPIC = ["aRoman Soldier1", "NPC Zealot", "NPC Zealot Woman", "Bride NPC", "Groom NPC", "trainer_POKEMONTRAINER_Leaf", "Trainer_BIG MAN"];
 const RARE = ["NPC Gad", "NPC Hannah", "NPC Jotham", "NPC Miriam", "NPC Tirzah", "NPC Apprentice", "NPC Stonecutter", "NPC Stonecutter Woman",
   "Trainer_SHEPHERD", "Trainer_FISHERMAN", "Trainer_OLD FISHERMAN", "Trainer_TENTMAKER", "aMarket Vendor1", "trainer_SPICETRADER", "trainer_WEAVER",

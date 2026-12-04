@@ -1320,7 +1320,7 @@ module RTJMP
   def self.class_lobby? = @active == true && !$game_map.nil? && CLASS_MAPS.include?($game_map.map_id)
   # In the Wolves game nobody plays as their own game character (it would give away who they are):
   # no class look picked = a starter one. In the Game Corner their own look is fine.
-  WOLF_STARTER = ["NPC 01", "NPC 03", "NPC 05", "NPC 09"].freeze
+  WOLF_STARTER = ["NPC 01", "NPC 02", "NPC 05", "NPC 09"].freeze
   def self.wolf_skin
     return nil unless class_lobby?
     return @wolf_skin if @wolf_skin
