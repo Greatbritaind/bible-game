@@ -654,7 +654,7 @@ export class ClassPlay {
     this.disguise.timer = window.setTimeout(() => { this.disguise.until = 0; put(real()); }, ms);
   }
   /** the night on the wolves map: how far I can see (tiles; 0: no dark) and running shoes */
-  wolfLook(light: number, shoes: boolean, flickerMs = 0, outMs = 0) { this.send({ k: "wolf_light", r: light, shoes, flick: flickerMs, out: outMs }); }
+  wolfLook(light: number, shoes: boolean, flickerMs = 0, outMs = 0, outLight = 0) { this.send({ k: "wolf_light", r: light, shoes, flick: flickerMs, out: outMs, outr: outLight }); }
   /** Wolves long jobs: how far along my job is (0: not working), shown over my head */
   private workSent = -1;
   setWork(pct: number) {

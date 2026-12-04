@@ -424,6 +424,7 @@ module RTJMP
       # a wolf's Blackout: flicker, then out (times from now)
       @flick_until = now + m["flick"].to_f.clamp(0, 10_000) / 1000.0
       @out_until = now + m["out"].to_f.clamp(0, 60_000) / 1000.0
+      @out_r = m["outr"].to_i.clamp(0, 12)
     when "hold", "free"
       # only the latest one counts, but a "free" right behind a "hold" that hasn't run yet still
       # starts them in the Game Corner (with the door open)
@@ -1327,9 +1328,9 @@ module RTJMP
         left = @flick_until - t
         @flick_next = t + (@flick_on ? 0.05 + rand * 0.25 * left / 3 : 0.04 + rand * 0.12)
       end
-      r = @flick_on ? r : 14
+      r = @flick_on ? r : (@out_r.to_i > 0 ? @out_r * 32 + 16 : 14)
     elsif @out_until && t < @out_until
-      r = 14            # out: you can only just see yourself
+      r = @out_r.to_i > 0 ? @out_r * 32 + 16 : 14   # out: you can only just see yourself (wolves: a small light)
     end
     [[$game_player.screen_x, $game_player.screen_y - 16, r]]
   end

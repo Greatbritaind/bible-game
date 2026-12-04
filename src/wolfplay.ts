@@ -479,16 +479,17 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const dark = !!g && g.state === "play" && !!role;
     const r = !dark ? 0 : g!.asleep[me()] ? 6 : owned.has("lantern") ? 5 : 3;
     const shoes = !!g && g.state !== "done" && owned.has("shoes");
-    // a wolf's Blackout: the sheep's lights flicker, then go out (the wolves still see)
+    // a wolf's Blackout: the sheep's lights flicker, then go out. The wolves' screens flicker and dim
+    // a little too (so a wolf's screen doesn't stand out), but they can still see.
     const now = play.now();
-    const bo = dark && role !== "wolf" && g!.dark && now < g!.dark.until ? g!.dark : null;
+    const bo = dark && g!.dark && now < g!.dark.until ? g!.dark : null;
     const k = `${r}|${shoes}|${bo?.id ?? ""}`;
     if (k === lookSent) return;
     lookSent = k;
     if (bo) {
       const flick = Math.max(0, bo.at + BLACKOUT_FLICKER_MS - now);
-      play.wolfLook(r, shoes, flick, Math.max(0, bo.until - now));
-      tell("💡 Your light is flickering...");
+      if (role === "wolf") play.wolfLook(r, shoes, flick, Math.max(0, bo.until - now), 2);
+      else { play.wolfLook(r, shoes, flick, Math.max(0, bo.until - now)); tell("💡 Your light is flickering..."); }
     } else play.wolfLook(r, shoes);
   }
 
