@@ -4,7 +4,7 @@ import { mixAnswers } from "./mix";
 import type { ClassPlay } from "./mp";
 import { escapeCloses, makeMinimizable } from "./boxes";
 import { WOLF_SKINS } from "./wolfskins";
-import { Locker, PACK_PRICE, lookName, lookPic, showPack } from "./locker";
+import { Locker, PACK_PRICE, STARTER, lookName, lookPic, showPack } from "./locker";
 import { ALARM_CHARGE, BLACKOUT_FLICKER_MS, CHARGE_NEEDED, HELP_MAX, LONG_STEPS, QUICK_COOLDOWN_MS, STATIONS, isLong, jobsFor, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -135,7 +135,10 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
 
   // ---- picking how you look: the looks in your locker (open packs to get more)
   // (kept on this computer; the game uses it only in the class games: see wolf_skin in multiplayer.rb)
-  let skin = (() => { try { const v = localStorage.getItem("classLook") ?? ""; return WOLF_SKINS.includes(v) ? v : ""; } catch { return ""; } })();
+  // (nobody shows up as their own game character in the class games: no look picked yet = a starter one,
+  // so a classmate can't be told apart by the outfit they wear in their own game)
+  let skin = (() => { try { const v = localStorage.getItem("classLook") ?? ""; return WOLF_SKINS.includes(v) ? v : ""; } catch { return ""; } })()
+    || STARTER[Math.floor(Math.random() * STARTER.length)];
   let skinSent: string | null = null;
   const locker = new Locker(play);
   const skinGrid = document.createElement("div");

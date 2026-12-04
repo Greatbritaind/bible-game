@@ -100,6 +100,7 @@ module RTJMP
       if @map_id != $game_map.map_id
         clear
         $game_player.refresh_charset rescue nil   # (the class character on and off)
+        (FollowingPkmn.refresh(false) rescue nil) if defined?(FollowingPkmn)   # (no Pokémon following in the class games)
       end
       @map_id = $game_map.map_id
       s = state
@@ -140,6 +141,12 @@ module RTJMP
       $game_player.refresh_charset rescue nil
     end
     (pbDismountBike rescue nil) if $PokemonGlobal&.bicycle && class_lobby?   # (no bikes in the class game rooms)
+    # nothing from the class games goes out with the player: a ghost (see-through, walks through
+    # walls) or a power-up wears off as soon as they're out of those rooms
+    unless wolf_here?
+      wolf_wake if @wolf_asleep || @wolf_shoes || @wolf_frozen
+    end
+    @fx_until = nil if @fx_until && $game_map.map_id != FC_MAP
     @fc_stray = 0 unless $game_map.map_id == FC_MAP
     @wolf_stray = 0 unless wolf_here?
     return if @busy
@@ -1807,6 +1814,15 @@ module RTJMP
     Game_Player.prepend(RTJMPFxPlayer) if defined?(Game_Player) && !(Game_Player < RTJMPFxPlayer)
     Input.singleton_class.prepend(RTJMPRush) unless Input.singleton_class < RTJMPRush
     Scene_Map.prepend(RTJMPRushMap) if defined?(Scene_Map) && !(Scene_Map < RTJMPRushMap)
+    # no Pokémon following the player in the class games (checked before the plugin's own rules)
+    if defined?(EventHandlers) && defined?(FollowingPkmn)
+      ev = (EventHandlers.class_variable_get(:@@events)[:following_pkmn_appear] rescue nil)
+      cbs = ev&.instance_variable_get(:@callbacks)
+      if cbs.is_a?(Hash) && !cbs.key?(:rtj_class_games)
+        mine = { rtj_class_games: proc { |_pk| RTJMP.class_lobby? ? false : nil } }
+        cbs.replace(mine.merge(cbs))
+      end
+    end
     # no bike or other key items (the Ready menu) in the class game rooms
     if defined?(pbUseKeyItem) && !defined?(rtj_pbUseKeyItem)
       Object.class_eval do
