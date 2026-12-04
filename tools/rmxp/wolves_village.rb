@@ -66,7 +66,9 @@ def door_ev(id, name, x, y, map, to_x, to_y)
   e = deep(DOOR_T)
   setv(e, id: id, name: name, x: x, y: y)
   iv(e, :pages).each do |pg|
-    setv(iv(pg, :graphic), character_name: "", tile_id: 0)
+    # the door picture (the same brown door as the one drawn on the house) so it swings open; the
+    # synagogue is an open doorway: no door picture there
+    setv(iv(pg, :graphic), character_name: name.include?("Synagogue") ? "" : "doors10", tile_id: 0)
     iv(pg, :list).each { |c| setv(c, parameters: [0, map, to_x, to_y, 8, 1]) if iv(c, :code) == 201 }
   end
   # coming out: the door tile can't be walked off, so the step out goes "through"

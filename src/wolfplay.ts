@@ -93,6 +93,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     myJobs = jobsFor(g.id, me());
     missed = [];
     lastQ = -1;
+    helpedAt.clear();
     owned = new Set();
     if (summaryFor && summaryFor !== g.id) { card.hidden = true; summaryFor = ""; }
     for (const k of Object.keys(workDone)) delete workDone[k];
@@ -108,6 +109,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
 
   // ---- picking a name for this game (no two alike; the teacher's page checks)
   let asked = "";
+  /** helping (after their own 4 jobs): each work spot once, so nobody repeats the same job */
+  const helpedAt = new Set<string>();
   /** closes the card that is up (locker, question or market) */
   let cardClose: (() => void) | null = null;
   /** the name used last game: they pick a different one */
@@ -243,6 +246,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     // after their own 4 jobs, sheep keep helping: every job adds one more to the class bar
     const helping = role === "sheep" && myTasks() >= TASKS_EACH;
     if (!inline && helping && (acts.help ?? 0) >= HELP_MAX) { tell("✔ You've helped a lot! Keep watching for wolves."); play.gcClosed(false); return; }
+    if (!inline && helping && (helpedAt.has(station) || acts.tasks[station])) { tell("✔ You already did this one. Help at a different ❗ spot!"); play.gcClosed(false); return; }
     if (!inline && role === "sheep" && !helping && !myJobs.includes(station)) {
       tell(`That's not one of your jobs. Look at your list (the ❗ marks show where to go).`); play.gcClosed(false); return;
     }
@@ -282,6 +286,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
             msg.textContent = (charge >= CHARGE_NEEDED ? "✔ Right! ⚡ Fully charged. Find a sheep..." : `✔ Right! ⚡ ${charge}/${CHARGE_NEEDED}`) + " +1 ⭐";
           } else if (helping) {
             acts.help = (acts.help ?? 0) + 1;
+            helpedAt.add(station);
             save();
             msg.textContent = "✔ Right! You helped the class bar. +1 ⭐";
           } else {
@@ -357,7 +362,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       if (workDone[st] >= LONG_STEPS) {
         workDone[st] = 0;
         if (!acts.tasks[st] && myTasks() < TASKS_EACH) { acts.tasks[st] = true; tell(`✔ Done: ${st} (${myTasks()}/${TASKS_EACH})`); }
-        else { acts.help = (acts.help ?? 0) + 1; tell(`✔ Done: ${st}. You helped the class bar!`); }
+        else { acts.help = (acts.help ?? 0) + 1; helpedAt.add(st); tell(`✔ Done: ${st}. You helped the class bar!`); }
         save();
         stopWork("");
         voice.say("Job done!");
@@ -587,7 +592,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const on = g.state !== "join" && g.state !== "done" && (role === "sheep" || role === "wolf") && myJobs.length > 0;
     jobsBox.hidden = !on;
     const helping = role === "sheep" && myTasks() >= TASKS_EACH;
-    const marks = !on ? [] : role === "wolf" ? myJobs : helping ? STATIONS.map((s) => s.name) : myJobs.filter((j) => !acts.tasks[j]);
+    const marks = !on ? [] : role === "wolf" ? myJobs : helping ? STATIONS.map((s) => s.name).filter((n) => !acts.tasks[n] && !helpedAt.has(n)) : myJobs.filter((j) => !acts.tasks[j]);
     const mk = JSON.stringify(marks);
     if (mk !== marksSent) { marksSent = mk; play.wolfMarks(marks); }
     if (!on) return;
