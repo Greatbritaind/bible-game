@@ -1041,3 +1041,4 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .corners.wolves.side .corners-q { font-size: 17px; }
 .corners.wolves.side .corners-note, .corners.wolves.side .corners-news { font-size: 14px; }
 .corners.wolves.side .corners-list { grid-template-columns: 1fr; }
+.corners.wolves.side .corners-title { padding-right: 30px; }
