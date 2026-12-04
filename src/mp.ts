@@ -801,6 +801,13 @@ export class ClassPlay {
     await db.set(`sessions/${this.code}/answers/wa_${id}/${db.uid}`, acts).catch((e) => console.warn("wolves: acts", e));
   }
 
+  /** what this student already did in this game (after a reload) */
+  async wolfActsGet(id: string): Promise<WolfActs | null> {
+    const db = this.db;
+    if (!db || !this.code) return null;
+    try { return (await db.get(`sessions/${this.code}/answers/wa_${id}/${db.uid}`)) as WolfActs | null; } catch { return null; }
+  }
+
   /** I'm still in this Four Corners game. */
   cornersAlive(): boolean {
     const c = this.corners;

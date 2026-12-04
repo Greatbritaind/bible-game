@@ -104,6 +104,12 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     nameMsg.textContent = "";
     lastName = (() => { try { return sessionStorage.getItem("wolfName") ?? ""; } catch { return ""; } })();
     locker.refresh();
+    // came back after a reload: what they already did this game still counts (jobs done, score...)
+    const old = await play.wolfActsGet(g.id);
+    if (old && gid === g.id && typeof old === "object") {
+      acts = { ...emptyActs(play.myName), ...old, tasks: { ...(old.tasks ?? {}) } };
+      // (the long job parts and the helping spots aren't kept: those start over)
+    }
     await play.wolfKey(g.id, key, "");
   }
 
@@ -303,7 +309,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
           const good = list.querySelectorAll("button")[q.a];
           if (good) { good.classList.add("answer"); good.textContent = `✔ ${good.textContent}`; }
           if (!missed.includes(qi)) missed.push(qi);
-          msg.textContent = `✗ Not quite. The answer is: ${label(q.c[q.a])}.${inline ? "" : " Try this spot again!"}`;
+          msg.textContent = `✗ Not quite. The answer is: ${label(q.c[q.a])}.${inline ? ` This job needs ${LONG_STEPS} right answers (${workDone[station] ?? 0}/${LONG_STEPS} so far).` : " Try this spot again!"}`;
           voice.say(`Not quite. The answer is ${label(q.c[q.a])}.`);
           // a short wait so the right answer gets read, with a bar that fills up first
           x.disabled = true;
