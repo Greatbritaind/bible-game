@@ -76,7 +76,7 @@ def door_ev(id, name, x, y, map, to_x, to_y)
 end
 
 def task_ev(id, x, y, station) = mk(id, "Task: #{station}", x, y, [script("RTJMP.wolf_task(\"#{station}\")")])
-def torch_ev(id, x, y, r = 4) = mk(id, "Torch #{r}", x, y, [])
+# (no torches: Britain wants only your own light in the dark)
 
 # ------------------------------------------------------------------ the insides
 MAPS = {}
@@ -94,7 +94,6 @@ ev = iv(m, :events)
 ev[1] = exit_ev(1, 5, 7, 20, 7)
 ev[2] = task_ev(2, 4, 1, "Put away the dishes")
 ev[3] = task_ev(3, 5, 1, "Put away the dishes")
-ev[4] = torch_ev(4, 10, 6, 3)
 EAST = m
 
 # 138 West house: house 80 turned left-to-right (x -> 12 - x; furniture keeps its own picture)
@@ -130,7 +129,6 @@ ev = iv(m, :events)
 ev[1] = exit_ev(1, 7, 7, 8, 7)
 ev[2] = task_ev(2, 2, 4, "Set the table")
 ev[3] = task_ev(3, 3, 4, "Set the table")
-ev[4] = torch_ev(4, 2, 6, 3)
 
 # Back doors for the two top houses (the same doorway as Eli's back door in Nazareth): on the back
 # wall where the windows were. They let out onto the path along the village fence beside the house
@@ -162,7 +160,6 @@ m = new_map(140, 92, "Wolves: Stair House")
 ev = iv(m, :events)
 ev[1] = exit_ev(1, 9, 10, 5, 23)
 ev[2] = task_ev(2, 7, 4, "Light the fire")
-ev[3] = torch_ev(3, 9, 6, 3)
 
 # 141 Stair house (upstairs): house 93
 m = new_map(141, 93, "Wolves: Stair House Upstairs")
@@ -170,7 +167,6 @@ ev = iv(m, :events)
 ev[1] = exit_ev(1, 9, 10, 7, 21)
 ev[2] = task_ev(2, 12, 4, "Grind the grain")
 ev[3] = task_ev(3, 13, 4, "Grind the grain")
-ev[4] = torch_ev(4, 9, 6, 3)
 
 # 142 Long house: one long room with two doors, furnished with house 80's pieces
 m = new_map(142, 80, "Wolves: Long House")
@@ -201,8 +197,6 @@ ev[3] = task_ev(3, 3, 1, "Stack the pots")
 ev[4] = task_ev(4, 4, 1, "Stack the pots")
 ev[5] = task_ev(5, 9, 4, "Wipe the table")
 ev[6] = task_ev(6, 10, 4, "Wipe the table")
-ev[7] = torch_ev(7, 4, 6, 3)
-ev[8] = torch_ev(8, 14, 6, 3)
 
 # 143 Synagogue: Capernaum's synagogue without the benches (more room for meetings)
 m = new_map(143, 81, "Wolves: Synagogue")
@@ -216,7 +210,6 @@ ev[1] = exit_ev(1, 11, 25, 14, 14)
 ev[2] = mk(2, "Meeting", 11, 20, [])
 ev[3] = task_ev(3, 13, 14, "Put away the scrolls")
 ev[4] = mk(4, "Upstairs", 11, 13, [text("The stairs up are closed today.")], trigger: 1)
-ev[5] = torch_ev(5, 11, 17, 6)
 
 # ------------------------------------------------------------------ the village
 v = load_map(VILLAGE)
@@ -259,7 +252,6 @@ add.(mk(0, "Well", 22, 15, [script("RTJMP.wolf_well")]))
 [19, 20, 22, 23].each { |x| add.(task_ev(0, x, 11, "Sweep the benches")) }
 add.(mk(0, "Task: Find the lost lamb", 5, 13, [script("RTJMP.wolf_task(\"Find the lost lamb\")")], graphic: "Followers/WOOLOO", step: true))
 add.(mk(0, "Market", 13, 5, [script("RTJMP.wolf_shop")]))
-[[14, 6, 4], [14, 15, 4], [21, 16, 4], [8, 24, 3], [20, 24, 3], [5, 14, 3]].each { |x, y, r| add.(torch_ev(0, x, y, r)) }
 File.binwrite(format('game/Data/Map%03d.rxdata', VILLAGE), Marshal.dump(v))
 
 # ------------------------------------------------------------------ save the insides

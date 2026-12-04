@@ -1242,21 +1242,15 @@ module RTJMP
 
   # ---------------------------------------------------------------- the wolves' night
   # A dark night on the wolves map: each student sees a soft circle around them (@wolf_light tiles,
-  # set by the page: bigger with a Lantern or as a ghost); events named "Torch N" light N tiles
-  # around them. Classmates and sleeping students outside the light are hidden. The page draws the
+  # set by the page: bigger with a Lantern or as a ghost). Nothing else gives light. Classmates and sleeping students outside the light are hidden. The page draws the
   # dark picture (bmp_dark in src/engine.ts: dark everywhere, soft holes for the lights).
   DARK = 246        # how dark the dark is (0..255)
   def self.dark_on? = on_map? && @wolf_on && wolf_here? && @wolf_light.to_i > 0
 
   # the lights on screen: [x, y, radius in pixels]
   def self.lights
-    out = [[$game_player.screen_x, $game_player.screen_y - 16, @wolf_light.to_i * 32 + 16]]
-    if @torch_map != $game_map.map_id
-      @torch_map = $game_map.map_id
-      @torches = $game_map.events.values.filter_map { |e| (t = e.name.to_s[/\ATorch\s*(\d+)/i, 1]) ? [e, t.to_i] : nil }
-    end
-    (@torches || []).each { |e, t| out << [e.screen_x, e.screen_y - 16, t * 32 + 16] }
-    out
+    # only your own light (no torches, no light from classmates)
+    [[$game_player.screen_x, $game_player.screen_y - 16, @wolf_light.to_i * 32 + 16]]
   end
 
   # Wolves: a bouncing yellow ! over each work spot on this student's list (seen even in the dark)
