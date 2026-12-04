@@ -703,6 +703,7 @@ export class ClassPlay {
   private wolfBackTimer = 0;
   private wolfSent = "";
   private wolfSpread = "";
+  private wolfMet = false;
   private wolfRaw: Json | null = null;
   private wolfStartTimer = 0;
   private wolvesState(v: Json | null) {
@@ -766,7 +767,10 @@ export class ClassPlay {
         if (w.state === "meeting" && w.meeting && was[3] !== w.meeting.id) {
           const seats = Object.keys(w.sealed).sort();
           this.send({ k: "wolf_meet", i: Math.max(0, seats.indexOf(this.uid)), of: seats.length });
+          this.wolfMet = true;
         }
+        // after the vote: everyone back where they were
+        if (w.state === "play" && this.wolfMet) { this.wolfMet = false; this.send({ k: "wolf_unmeet" }); }
       }
     } else if (this.wolfIn && !this.wolfBackTimer) {
       if (w?.state === "done") this.send({ k: "wolf_over" });

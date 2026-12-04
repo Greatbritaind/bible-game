@@ -421,6 +421,7 @@ module RTJMP
     when "wolf_go"
       @wolf_on = true
       @wolf_over = false
+      @meet_return = nil
       @wolf_map = m["map"].to_i
       @wolf_maps = (m["maps"].is_a?(Array) ? m["maps"].map(&:to_i) : []) | [@wolf_map]
       @meet_map = m["meet"].to_i > 0 ? m["meet"].to_i : @wolf_map
@@ -431,7 +432,7 @@ module RTJMP
       @wolf_on = false
       @queue.reject! { |q| %w[wolf_go wolf_meet wolf_sleep].include?(q["k"]) }
       @queue << m
-    when "wolf_meet", "wolf_sleep", "wolf_scatter", "wolf_pounce" then @queue << m
+    when "wolf_meet", "wolf_sleep", "wolf_scatter", "wolf_pounce", "wolf_unmeet" then @queue << m
     when "wolf_over"
       @wolf_over = true
       @queue.reject! { |q| %w[wolf_sleep wolf_meet wolf_pounce].include?(q["k"]) }
@@ -502,6 +503,7 @@ module RTJMP
     when "wolf_back" then run_wolf_back
     when "wolf_meet" then run_wolf_meet(m["i"].to_i, m["of"].to_i)
     when "wolf_scatter" then run_wolf_scatter(m["x"].to_i, m["y"].to_i)
+    when "wolf_unmeet" then run_wolf_unmeet
     when "wolf_pounce" then run_wolf_pounce
     when "wolf_sleep" then run_wolf_sleep(m["body"] != false, m["last"] == true)
     when "hold" then run_hold(m["free"] == true)
@@ -1171,12 +1173,22 @@ module RTJMP
     dx, dy = cx - spots[0][0], cy - spots[0][1]
     dir = dx.abs > dy.abs ? (dx > 0 ? 6 : 4) : (dy > 0 ? 2 : 8)
     pbSEPlay("GUI sel decision") rescue nil
-    # everyone to the synagogue first (from a house or the village)
+    # remember where they were (they go back after the vote)
+    @meet_return ||= [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction]
+    # everyone to the synagogue (from a house or the village): fade out, move, fade in
     if $game_map.map_id != meet
-      teleport(meet, cx, cy, dir)
-      x, y = spots.find { |sx, sy| $game_map.valid?(sx, sy) && $game_map.passable?(sx, sy, 0) } || [cx, cy]
-      $game_player.moveto(x, y)
-      $game_player.center(x, y) rescue nil
+      pbFadeOutIn do
+        $game_temp.player_new_map_id    = meet
+        $game_temp.player_new_x         = cx
+        $game_temp.player_new_y         = cy
+        $game_temp.player_new_direction = dir
+        $scene.transfer_player
+        $game_map.autoplay
+        $game_map.refresh
+        x, y = spots.find { |sx, sy| $game_map.valid?(sx, sy) && $game_map.passable?(sx, sy, 0) } || [cx, cy]
+        $game_player.moveto(x, y)
+        $game_player.center(x, y) rescue nil
+      end
       return
     end
     x, y = spots.find { |sx, sy| $game_map.valid?(sx, sy) && $game_map.passable?(sx, sy, 0) } || [cx, cy]
@@ -1185,6 +1197,22 @@ module RTJMP
       $game_player.center(x, y) rescue nil
       dx, dy = cx - x, cy - y
       dx.abs > dy.abs ? (dx > 0 ? $game_player.turn_right : $game_player.turn_left) : (dy > 0 ? $game_player.turn_down : $game_player.turn_up)
+    end
+  end
+
+  # after the vote: back to where they were before the meeting (fade out, move, fade in)
+  def self.run_wolf_unmeet
+    back = @meet_return
+    @meet_return = nil
+    return unless back && @wolf_on && wolf_here?
+    map, x, y, dir = back
+    if map == $game_map.map_id
+      pbFadeOutIn do
+        $game_player.moveto(x, y)
+        $game_player.center(x, y) rescue nil
+      end
+    else
+      teleport(map, x, y, dir)
     end
   end
 
