@@ -581,7 +581,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (g.state === "done" && summaryFor !== g.id && role) { summaryFor = g.id; if (work) stopWork(""); gameOver(g, () => { if (w()?.id === g.id) summary(g); }); }
     // after a game: the result box goes away once everyone is back in the Game Corner
     if (g.state === "done") {
-      doneAt[g.id] ??= play.now();
+      if (doneAt[g.id] === undefined) { doneAt[g.id] = play.now(); window.setTimeout(render, 16500); }
       if (play.now() - doneAt[g.id] > 16000) { box.hidden = true; inGame(false); jobsBox.hidden = true; return; }
     }
     box.hidden = false;
