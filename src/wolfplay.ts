@@ -47,7 +47,6 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let myJobs: string[] = [];
   let marksSent = "";
   let summaryFor = "";
-  const doneAt: Record<string, number> = {};
   let news = "";
   let newsTimer = 0;
   let spoken = "";
@@ -579,10 +578,12 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     play.setGameName(g.state !== "done" && g.names[me()] ? g.names[me()] : "");
     if (g.state === "done" && cardOpen) { card.hidden = true; cardOpen = false; play.gcClosed(false); }
     if (g.state === "done" && summaryFor !== g.id && role) { summaryFor = g.id; if (work) stopWork(""); gameOver(g, () => { if (w()?.id === g.id) summary(g); }); }
-    // after a game: the result box goes away once everyone is back in the Game Corner
+    // after a game: no box (GAME OVER and the summary card say who won); the winners get paid
     if (g.state === "done") {
-      if (doneAt[g.id] === undefined) { doneAt[g.id] = play.now(); window.setTimeout(render, 16500); }
-      if (play.now() - doneAt[g.id] > 16000) { box.hidden = true; inGame(false); jobsBox.hidden = true; return; }
+      const won = (g.winner === "sheep" && role === "sheep") || (g.winner === "wolves" && role === "wolf");
+      if (won) pay(`${g.id}:win`, WIN_COINS);
+      box.hidden = true; inGame(false); jobsBox.hidden = true; count.hidden = true; workBar.hidden = true;
+      return;
     }
     box.hidden = false;
     const L: HTMLElement[] = [];
@@ -591,7 +592,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const secs = (t: number) => Math.max(0, Math.ceil((t - now) / 1000));
     const ghost = !!g.asleep[me()];
     L.push(p("corners-title", "🐺🐑 Wolves Among the Sheep"));
-    inGame(g.state !== "done");
+    inGame(true);
     const bar = () => {
       const pct = g.tasksGoal ? Math.min(100, Math.round((g.tasksDone / g.tasksGoal) * 100)) : 0;
       const wrap = document.createElement("div");
@@ -621,13 +622,6 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       say(`join${g.id}`, "Pick how you look. Your secret role is coming.");
       box.replaceChildren(...L);
       return;
-    } else if (g.state === "done") {
-      const won = (g.winner === "sheep" && role === "sheep") || (g.winner === "wolves" && role === "wolf");
-      L.push(p("corners-q ok", g.winner === "wolves" ? "🐺 The wolves win!" : "🐑 The sheep win!"));
-      L.push(p("corners-note", `The wolves were: ${g.wolves.map(name).join(", ") || "nobody"}`));
-      if (won) { L.push(p("corners-note", `Your team won! +${WIN_COINS} 🪙`)); pay(`${g.id}:win`, WIN_COINS); }
-      L.push(p("corners-note", "Everyone goes back to the Game Corner in a few seconds."));
-      say(`done${g.id}`, g.winner === "wolves" ? "The wolves win!" : "The sheep win!");
     } else if (role === "late") {
       L.push(p("corners-q", "You joined in the middle of a game."), p("corners-note", "Watch this one. You'll get a role in the next game!"), bar());
     } else if (g.state === "meeting" || g.state === "vote") {
@@ -679,7 +673,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     box.replaceChildren(...L);
     look();
     drawJobs(g);
-    inGame(g.state !== "done");
+    inGame(true);
     // the countdown once everyone is spread out
     const left = g.state === "play" ? g.starts - now : -9999;
     const ct = left > 3000 ? "Get ready..." : left > 0 ? String(Math.ceil(left / 1000)) : left > -1200 ? "Go!" : "";
