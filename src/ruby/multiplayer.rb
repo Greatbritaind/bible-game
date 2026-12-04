@@ -96,7 +96,10 @@ module RTJMP
     end
     return unless on_map?
     if @active
-      clear if @map_id != $game_map.map_id
+      if @map_id != $game_map.map_id
+        clear
+        $game_player.refresh_charset rescue nil   # (the class character on and off)
+      end
       @map_id = $game_map.map_id
       s = state
       if s != @last
@@ -1090,9 +1093,7 @@ module RTJMP
     @wolf_bodies = []
     @wolf_light = 0
     @wolf_shoes = false
-    @wolf_skin = nil
     @wolf_marks = []
-    $game_player.refresh_charset rescue nil
     $game_player.opacity = 255
     $game_player.through = false
   end
@@ -1204,8 +1205,17 @@ module RTJMP
   end
 
   def self.wolf_frozen? = @wolf_frozen == true && @wolf_on == true && wolf_here?
-  # the look picked for this game (src/wolfskins.ts), while it's on
-  def self.wolf_skin = @wolf_on == true ? @wolf_skin : nil
+  # the character picked from the locker (src/locker.ts): only in the class games (the Game Corner,
+  # the Four Corners room, the wolves village), only while in a class
+  CLASS_MAPS = [124, 136] + (137..143).to_a
+  def self.class_lobby? = @active == true && !$game_map.nil? && CLASS_MAPS.include?($game_map.map_id)
+  def self.wolf_skin = class_lobby? ? @wolf_skin : nil
+
+  # the pause menu in the class games: only Characters (the locker) and Options
+  def self.open_locker
+    open_card({ "k" => "locker_open" })
+    $game_player.refresh_charset rescue nil
+  end
   def self.wolf_shoes? = @wolf_shoes == true && @wolf_on == true && wolf_here?
 
   # a task station (map event): the page asks a question
@@ -1638,6 +1648,20 @@ module RTJMP
   def self.install_late
     @late_done = true
     Game_Player.prepend(RTJMPFxPlayer) if defined?(Game_Player) && !(Game_Player < RTJMPFxPlayer)
+    if defined?(MenuHandlers) && !(MenuHandlers.singleton_class < RTJMPMenu)
+      MenuHandlers.singleton_class.prepend(RTJMPMenu)
+      MenuHandlers.add(:pause_menu, :rtj_characters, {
+        "name"      => _INTL("Characters"),
+        "order"     => 5,
+        "condition" => proc { next RTJMP.class_lobby? },
+        "effect"    => proc { |menu|
+          pbPlayDecisionSE
+          RTJMP.open_locker
+          menu.pbRefresh rescue nil
+          next false
+        }
+      })
+    end
     if defined?(Battle) && Battle.method_defined?(:pbGainMoney) && !Battle.method_defined?(:__rtj_pbGainMoney)
       Battle.class_eval do
         alias_method :__rtj_pbGainMoney, :pbGainMoney
@@ -1685,6 +1709,14 @@ module RTJMP
 end
 
 # Four Corners power-ups on the player (RTJMP.start_fx): frozen can't walk, slowed walks at half speed
+# in the class games the pause menu only has Characters and Options (no Pokémon, bag, saving...)
+module RTJMPMenu
+  def each_available(menu, *args, &blk)
+    return super unless menu == :pause_menu && RTJMP.class_lobby?
+    super(menu, *args) { |option, hash, name| blk.call(option, hash, name) if [:rtj_characters, :options].include?(option) }
+  end
+end
+
 module RTJMPFxPlayer
   def set_movement_type(type)
     super

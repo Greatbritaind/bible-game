@@ -669,6 +669,8 @@ export class ClassPlay {
   /** the locker (looks collected from packs, kept in the save file) */
   onLocker: (m: { skins: string[]; coins: number; res: string }) => void = () => {};
   lockerGet() { this.send({ k: "locker_get" }); }
+  /** Characters in the pause menu (class games): the locker card (closes with gcClosed) */
+  onLockerOpen: () => void = () => this.gcClosed(false);
   packBuy(price: number, got: string[], refund: number) { this.send({ k: "pack_buy", price, got, refund }); }
   /** Wolves: the work spots to mark with a ❗ (station names) */
   wolfMarks(list: string[]) { this.send({ k: "wolf_marks", list }); }
@@ -834,6 +836,7 @@ export class ClassPlay {
     if (k === "wolf_alarm") { this.onWolfAlarm(); return; }
     if (k === "wolf_shop") { this.onWolfShop(); return; }
     if (k === "wolf_scared") { this.onWolfScared(); return; }
+    if (k === "locker_open") { this.onLockerOpen(); return; }
     if (k === "locker") {
       this.onLocker({ skins: Array.isArray(m.skins) ? (m.skins as unknown[]).map(String) : [], coins: Number(m.coins) | 0, res: String(m.res ?? "") });
       return;

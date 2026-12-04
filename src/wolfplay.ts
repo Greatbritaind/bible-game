@@ -89,9 +89,6 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     stopWork("");
     // the name from last game (this visit) goes in by itself; otherwise they pick one
     asked = (() => { try { return sessionStorage.getItem("wolfName") ?? ""; } catch { return ""; } })();
-    skin = (() => { try { return sessionStorage.getItem("wolfSkin") ?? ""; } catch { return ""; } })();
-    if (!WOLF_SKINS.includes(skin)) skin = "";
-    play.wolfSkin(skin);
     locker.refresh();
     await play.wolfKey(g.id, key, asked);
   }
@@ -119,7 +116,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   nameForm.onsubmit = pickName;
 
   // ---- picking how you look: the looks in your locker (open packs to get more)
-  let skin = "";
+  // (kept on this computer; the game uses it only in the class games: see wolf_skin in multiplayer.rb)
+  let skin = (() => { try { const v = localStorage.getItem("classLook") ?? ""; return WOLF_SKINS.includes(v) ? v : ""; } catch { return ""; } })();
+  let skinSent: string | null = null;
   const locker = new Locker(play);
   const skinGrid = document.createElement("div");
   skinGrid.className = "wolf-skins";
@@ -127,8 +126,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   packRow.className = "wolf-packs";
   const setSkin = (s2: string) => {
     skin = s2;
-    try { sessionStorage.setItem("wolfSkin", skin); } catch { /* ignore */ }
+    try { localStorage.setItem("classLook", skin); } catch { /* ignore */ }
     play.wolfSkin(skin);
+    skinSent = skin;
     skinGrid.querySelectorAll<HTMLElement>(".wolf-skin").forEach((x) => x.classList.toggle("on", (x.dataset.s ?? "") === skin));
   };
   function buildLooks() {
@@ -149,13 +149,13 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       } else {
         b.classList.add("locked");
         b.disabled = true;
-        b.title = "Not found yet: open packs!";
+        b.title = "Not found yet: open character packs!";
       }
       list.push(b);
     }
     skinGrid.replaceChildren(...list);
     skinGrid.querySelectorAll<HTMLElement>(".wolf-skin").forEach((x) => x.classList.toggle("on", (x.dataset.s ?? "") === skin));
-    const open = Object.assign(document.createElement("button"), { type: "button", className: "wolf-vote pack-btn", textContent: `🎁 Open a pack · ${PACK_PRICE} 🪙` });
+    const open = Object.assign(document.createElement("button"), { type: "button", className: "wolf-vote pack-btn", textContent: `🎁 Open a character pack · ${PACK_PRICE} 🪙` });
     open.disabled = locker.coins >= 0 && locker.coins < PACK_PRICE;
     open.onclick = async () => {
       open.disabled = true;
@@ -164,10 +164,26 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       showPack(r.got, r.dupes, () => { $<HTMLCanvasElement>("screen")?.focus(); });
       voice.say("You opened a pack!");
     };
-    packRow.replaceChildren(open, Object.assign(document.createElement("span"), { textContent: `${locker.coins >= 0 ? `You have ${locker.coins} 🪙 · ` : ""}${locker.count()}/${WOLF_SKINS.length} looks` }));
+    packRow.replaceChildren(open, Object.assign(document.createElement("span"), { textContent: `${locker.coins >= 0 ? `You have ${locker.coins} 🪙 · ` : ""}${locker.count()}/${WOLF_SKINS.length} characters` }));
   }
   locker.onChange = buildLooks;
   buildLooks();
+  // tell the game who I play as (again after joining or reloading)
+  window.setInterval(() => { if (play.joined && skinSent !== skin) { skinSent = skin; play.wolfSkin(skin); locker.refresh(); } }, 1500);
+  // Characters (from the pause menu in the class games): the locker
+  play.onLockerOpen = () => {
+    locker.refresh();
+    const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
+    const x = Object.assign(document.createElement("button"), { type: "button", className: "wolf-card-x", textContent: "✕" });
+    const close = () => { card.hidden = true; card.classList.remove("locker"); nameView = ""; play.gcClosed(false); $<HTMLCanvasElement>("screen")?.focus(); render(); };
+    x.onclick = close;
+    const done = Object.assign(document.createElement("button"), { type: "button", className: "pack-ok", textContent: "Done" });
+    done.onclick = close;
+    card.replaceChildren(x, p("wolf-card-title", "🧑 Characters"), p("wolf-card-q", "Who do you want to play as?"),
+      p("wolf-card-msg", "Your characters are used in the class games. Open a character pack to find new people!"), skinGrid, packRow, done);
+    card.classList.add("locker");
+    card.hidden = false;
+  };
   nameGo.onclick = pickName;
   let learning = false;
   async function learnRole(g: WolfGame) {
@@ -575,7 +591,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       const view = `${g.id}|named|${g.names[me()]}`;
       if (view === nameView && box.contains(skinGrid)) return;
       nameView = view;
-      L.push(p("corners-q", `You're ${g.names[me()]}. Get ready!`), p("corners-note", "Pick a look from your locker, or open a pack to find new ones. Walk around while everyone joins. Your secret role is coming: don't tell anyone!"), skinGrid, packRow);
+      L.push(p("corners-q", `You're ${g.names[me()]}. Get ready!`), p("corners-note", "Pick your character (or open a character pack). You can change it any time in the menu: Characters. Walk around while everyone joins!"), skinGrid, packRow);
       say(`join${g.id}`, "Pick how you look. Your secret role is coming.");
       box.replaceChildren(...L);
       return;

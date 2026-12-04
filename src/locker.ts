@@ -101,6 +101,6 @@ export function showPack(got: string[], dupes: boolean[], onClose: () => void) {
   });
   const ok = Object.assign(document.createElement("button"), { type: "button", className: "pack-ok", textContent: "Nice!" });
   ok.onclick = () => { wrap.remove(); onClose(); };
-  wrap.append(Object.assign(document.createElement("p"), { className: "pack-title", textContent: "🎁 Your pack" }), row, ok);
+  wrap.append(Object.assign(document.createElement("p"), { className: "pack-title", textContent: "🎁 New characters!" }), row, ok);
   document.body.append(wrap);
 }
