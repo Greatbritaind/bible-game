@@ -197,7 +197,7 @@ module RTJMP
         tag.instance_variable_set(:@label, g.label)
         b = tag.bitmap
         b.clear
-        b.font.size = 16
+        b.font.size = 13
         b.font.bold = true
         b.font.color = Color.new(40, 40, 48)
         [[-1, 0], [1, 0], [0, -1], [0, 1]].each { |ox, oy| b.draw_text(ox, 2 + oy, NAME_W, 16, g.label.to_s, 1) }
@@ -205,7 +205,7 @@ module RTJMP
         b.draw_text(0, 2, NAME_W, 16, g.label.to_s, 1)
       end
       tag.x = g.screen_x - NAME_W / 2
-      tag.y = g.screen_y - 70
+      tag.y = g.screen_y - 68
       tag.z = 3500
       # the wolves' night: classmates out of the light are as dim as the map (the dark covers them);
       # their names only show in the light
