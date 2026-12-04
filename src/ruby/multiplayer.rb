@@ -139,6 +139,7 @@ module RTJMP
       $game_player.instance_variable_set(:@charsetData, nil) if want.nil?   # (makes the game work out the player's own picture again)
       $game_player.refresh_charset rescue nil
     end
+    (pbDismountBike rescue nil) if $PokemonGlobal&.bicycle && class_lobby?   # (no bikes in the class game rooms)
     @fc_stray = 0 unless $game_map.map_id == FC_MAP
     @wolf_stray = 0 unless wolf_here?
     return if @busy
@@ -1806,6 +1807,16 @@ module RTJMP
     Game_Player.prepend(RTJMPFxPlayer) if defined?(Game_Player) && !(Game_Player < RTJMPFxPlayer)
     Input.singleton_class.prepend(RTJMPRush) unless Input.singleton_class < RTJMPRush
     Scene_Map.prepend(RTJMPRushMap) if defined?(Scene_Map) && !(Scene_Map < RTJMPRushMap)
+    # no bike or other key items (the Ready menu) in the class game rooms
+    if defined?(pbUseKeyItem) && !defined?(rtj_pbUseKeyItem)
+      Object.class_eval do
+        alias_method :rtj_pbUseKeyItem, :pbUseKeyItem
+        def pbUseKeyItem(*a)
+          return if RTJMP.class_lobby?
+          rtj_pbUseKeyItem(*a)
+        end
+      end
+    end
     if defined?(MenuHandlers) && !(MenuHandlers.singleton_class < RTJMPMenu)
       MenuHandlers.singleton_class.prepend(RTJMPMenu)
       MenuHandlers.add(:pause_menu, :rtj_characters, {
@@ -1876,6 +1887,11 @@ module RTJMPMenu
 end
 
 module RTJMPFxPlayer
+  # no running shoes from the real game in the class game rooms (only the wolves market's shoes count)
+  def can_run?
+    return false if RTJMP.class_lobby?
+    super
+  end
   # The class character (only in the class games). Essentials remembers which picture it last gave
   # the player and skips giving it again, so when the class character comes off, forget that first
   # (or the class character would stay on outside, and into the save).
