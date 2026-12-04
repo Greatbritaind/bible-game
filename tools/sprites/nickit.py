@@ -64,7 +64,7 @@ icon_from(flood_clear(Image.open(f'{SRC}/icon.png'))).save(f'{P}/Icons/NICKIT.pn
 def t_front(im): return im.resize((192, 192), Image.NEAREST)
 def t_back(im):
     bb = im.getbbox(); w, h = bb[2] - bb[0], bb[3] - bb[1]
-    s = next(k for k in (4, 3, 2, 1) if w * k <= 156 and h * k * 0.68 <= 150)
+    s = 2   # (Britain: twice the size it came out at; a pixel or two off each side is fine)
     big = im.resize((96 * s, 96 * s), Image.NEAREST)
     cx = (bb[0] + bb[2]) * s // 2; top = bb[1] * s; vis = int(h * s * 0.68)
     out = Image.new('RGBA', (160, 160)); y0 = top + vis - 160
