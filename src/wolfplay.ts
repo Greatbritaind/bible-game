@@ -1,6 +1,7 @@
 // Wolves Among the Sheep (students): the role card, the task questions, scattering, meetings and
 // voting. The rules and the database layout are in wolves.ts; the teacher's page runs the game.
 import type { ClassPlay } from "./mp";
+import { escapeCloses, makeMinimizable } from "./boxes";
 import { WOLF_SKINS } from "./wolfskins";
 import { Locker, PACK_PRICE, lookName, lookPic, showPack } from "./locker";
 import { BLACKOUT_FLICKER_MS, CHARGE_NEEDED, HELP_MAX, LONG_STEPS, QUICK_COOLDOWN_MS, STATIONS, isLong, jobsFor, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
@@ -17,9 +18,12 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   box.hidden = true;
   box.setAttribute("aria-live", "polite");
   document.body.append(box);
+  makeMinimizable(box);
+  escapeCloses();
   // the job list (top left, like Among Us)
   const jobsBox = document.createElement("div");
   jobsBox.className = "wolf-jobs";
+  makeMinimizable(jobsBox);
   jobsBox.hidden = true;
   document.body.append(jobsBox);
   const count = document.createElement("div");

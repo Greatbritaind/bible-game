@@ -5,6 +5,7 @@
 // ⭐ stars buy power-ups during a question (one per question): Slow or Freeze a random classmate
 // in the room for a few seconds, or a Shield that blocks the next one aimed at you.
 import type { ClassPlay } from "./mp";
+import { makeMinimizable } from "./boxes";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 export const CORNER_NAMES = ["Red · top left", "Blue · top right", "Green · bottom left", "Yellow · bottom right"];
@@ -19,6 +20,7 @@ const POWERS = [
 
 export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void }, label: (t: string) => string) {
   const box = $("corners");
+  makeMinimizable(box);
   const paid = new Set<string>();
   let spoken = "";
   let closed = "";          // the game id whose "game over" box the student closed (or that timed out)
