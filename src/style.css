@@ -999,3 +999,23 @@ kbd {
 .wolf-over-small { margin: 14px 0 0; font-size: clamp(24px, 5vw, 46px); font-weight: 800; color: #fff; }
 .wolf-over.go .wolf-over-small { animation: wolfScareIn .6s ease-out 1.5s both; }
 @keyframes wolfZoom { from { opacity: 0; transform: scale(3.2); filter: blur(14px); } to { opacity: 1; transform: scale(1); filter: blur(0); } }
+
+/* Wolves: the locker and packs (src/locker.ts) */
+.wolf-skin.locked { filter: brightness(0); opacity: .3; cursor: default; }
+.wolf-skin.me { font: inherit; font-weight: 800; font-size: 14px; color: #1b2347; }
+.wolf-packs { pointer-events: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 0; font-weight: 700; font-size: 14px; }
+.wolf-packs .pack-btn { padding: 6px 12px; font-size: 16px; }
+.wolf-packs .pack-btn:disabled { opacity: .5; cursor: default; }
+.wolf-pack { position: fixed; inset: 0; z-index: 55; display: grid; place-content: center; justify-items: center; gap: 16px; background: rgba(10, 12, 30, .82); }
+.pack-title { margin: 0; font-size: 30px; font-weight: 900; color: #fff3c4; text-shadow: 3px 3px 0 #000; }
+.pack-row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; perspective: 900px; }
+.pack-card { position: relative; width: 150px; height: 210px; transform-style: preserve-3d; transition: transform .6s ease; }
+.pack-card.open { transform: rotateY(180deg); }
+.pack-back, .pack-front { position: absolute; inset: 0; backface-visibility: hidden; border: 4px solid #1b2347; border-radius: 12px; display: grid; place-items: center; }
+.pack-back { background: repeating-linear-gradient(45deg, #8a4b1c 0 10px, #a35d26 10px 20px); color: #fff3c4; font-size: 70px; font-weight: 900; text-shadow: 3px 3px 0 #000; }
+.pack-front { transform: rotateY(180deg); background: #fffaf0; color: #1b2347; grid-template-rows: auto 1fr auto auto; padding: 8px; text-align: center; }
+.pack-front b { font-size: 18px; } .pack-front span { font-weight: 800; font-size: 16px; } .pack-front em { font-style: normal; font-size: 12px; font-weight: 700; color: #1d7a3a; }
+.pack-pic { width: 64px; height: 96px; image-rendering: pixelated; align-self: center; }
+.pack-card.rare .pack-front { background: #e8f1ff; border-color: #2b66c9; } .pack-card.rare b { color: #2b66c9; }
+.pack-card.epic .pack-front { background: linear-gradient(160deg, #fff3c4, #ffd36b); border-color: #b8860b; box-shadow: 0 0 24px #ffd36b; } .pack-card.epic b { color: #8a4b1c; }
+.pack-ok { padding: 10px 28px; font: inherit; font-size: 20px; font-weight: 800; border: 3px solid #1b2347; border-radius: 10px; background: #ffe08a; color: #1b2347; cursor: pointer; }

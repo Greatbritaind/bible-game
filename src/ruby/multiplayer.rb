@@ -408,6 +408,8 @@ module RTJMP
       s = m["s"].to_s[0, 64]
       @wolf_skin = !s.empty? && (pbResolveBitmap("Graphics/Characters/" + s) rescue nil) ? s : nil
       $game_player&.refresh_charset rescue nil
+    when "locker_get" then send_locker
+    when "pack_buy" then buy_pack(m)
     when "wolf_marks" then @wolf_marks = (m["list"].is_a?(Array) ? m["list"].map(&:to_s) : [])
     when "wolf_light"
       @wolf_light = m["r"].to_i.clamp(0, 12)
@@ -1300,6 +1302,31 @@ module RTJMP
   def self.lights
     # only your own light (no torches, no light from classmates)
     [[$game_player.screen_x, $game_player.screen_y - 16, @wolf_light.to_i * 32 + 16]]
+  end
+
+  # ---------------------------------------------------------------- the locker
+  # Looks collected from packs (src/locker.ts), kept in the save file. Packs cost Game Corner coins.
+  def self.skins_owned
+    g = $PokemonGlobal
+    return [] unless g
+    g.instance_variable_set(:@rtj_skins, []) unless g.instance_variable_get(:@rtj_skins).is_a?(Array)
+    g.instance_variable_get(:@rtj_skins)
+  end
+
+  def self.send_locker(res = "")
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "locker", "skins" => skins_owned, "coins" => ($player ? coins : 0), "res" => res }))
+  end
+
+  def self.buy_pack(m)
+    price = m["price"].to_i.clamp(1, 10_000)
+    return send_locker("coins") unless $player && coins >= price
+    got = (m["got"].is_a?(Array) ? m["got"] : []).map(&:to_s).first(5).select { |s| (pbResolveBitmap("Graphics/Characters/" + s) rescue nil) }
+    self.coins = coins - price
+    list = skins_owned
+    got.each { |s| list << s unless list.include?(s) }
+    self.coins = coins + m["refund"].to_i.clamp(0, price)
+    pbSEPlay("Mart buy item") rescue nil
+    send_locker("ok")
   end
 
   # Wolves: a bouncing yellow ! over each work spot on this student's list (seen even in the dark)

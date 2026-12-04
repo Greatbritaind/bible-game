@@ -2,6 +2,7 @@
 // voting. The rules and the database layout are in wolves.ts; the teacher's page runs the game.
 import type { ClassPlay } from "./mp";
 import { WOLF_SKINS } from "./wolfskins";
+import { Locker, PACK_PRICE, lookName, lookPic, showPack } from "./locker";
 import { CHARGE_NEEDED, HELP_MAX, LONG_STEPS, QUICK_COOLDOWN_MS, STATIONS, isLong, jobsFor, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -91,6 +92,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     skin = (() => { try { return sessionStorage.getItem("wolfSkin") ?? ""; } catch { return ""; } })();
     if (!WOLF_SKINS.includes(skin)) skin = "";
     play.wolfSkin(skin);
+    locker.refresh();
     await play.wolfKey(g.id, key, asked);
   }
 
@@ -116,23 +118,56 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   };
   nameForm.onsubmit = pickName;
 
-  // ---- picking how you look (any person from the game; your own look if you don't pick)
+  // ---- picking how you look: the looks in your locker (open packs to get more)
   let skin = "";
+  const locker = new Locker(play);
   const skinGrid = document.createElement("div");
   skinGrid.className = "wolf-skins";
-  WOLF_SKINS.forEach((s, i) => {
-    const b = Object.assign(document.createElement("button"), { type: "button", className: "wolf-skin", title: s });
-    b.style.backgroundImage = "url(wolfskins.png)";
-    b.style.backgroundPosition = `${-i * 40}px 0`;
-    b.onclick = () => {
-      skin = skin === s ? "" : s;
-      try { sessionStorage.setItem("wolfSkin", skin); } catch { /* ignore */ }
-      play.wolfSkin(skin);
-      skinGrid.querySelectorAll(".wolf-skin").forEach((x) => x.classList.toggle("on", (x as HTMLElement).title === skin));
-      $<HTMLCanvasElement>("screen")?.focus();
+  const packRow = document.createElement("div");
+  packRow.className = "wolf-packs";
+  const setSkin = (s2: string) => {
+    skin = s2;
+    try { sessionStorage.setItem("wolfSkin", skin); } catch { /* ignore */ }
+    play.wolfSkin(skin);
+    skinGrid.querySelectorAll<HTMLElement>(".wolf-skin").forEach((x) => x.classList.toggle("on", (x.dataset.s ?? "") === skin));
+  };
+  function buildLooks() {
+    if (skin && locker.coins >= 0 && !locker.has(skin)) setSkin("");
+    const mine = Object.assign(document.createElement("button"), { type: "button", className: "wolf-skin me", textContent: "Me" });
+    mine.dataset.s = "";
+    mine.title = "Your own look";
+    mine.onclick = () => { setSkin(""); $<HTMLCanvasElement>("screen")?.focus(); };
+    const list: HTMLElement[] = [mine];
+    // yours first, then the ones still to find
+    for (const s2 of [...WOLF_SKINS.filter((x) => locker.has(x)), ...WOLF_SKINS.filter((x) => !locker.has(x))]) {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "wolf-skin" });
+      b.dataset.s = s2;
+      lookPic(b, s2);
+      if (locker.has(s2)) {
+        b.title = lookName(s2);
+        b.onclick = () => { setSkin(skin === s2 ? "" : s2); $<HTMLCanvasElement>("screen")?.focus(); };
+      } else {
+        b.classList.add("locked");
+        b.disabled = true;
+        b.title = "Not found yet: open packs!";
+      }
+      list.push(b);
+    }
+    skinGrid.replaceChildren(...list);
+    skinGrid.querySelectorAll<HTMLElement>(".wolf-skin").forEach((x) => x.classList.toggle("on", (x.dataset.s ?? "") === skin));
+    const open = Object.assign(document.createElement("button"), { type: "button", className: "wolf-vote pack-btn", textContent: `🎁 Open a pack · ${PACK_PRICE} 🪙` });
+    open.disabled = locker.coins >= 0 && locker.coins < PACK_PRICE;
+    open.onclick = async () => {
+      open.disabled = true;
+      const r = await locker.buy();
+      if (typeof r === "string") { tell(r === "coins" ? "Not enough coins. Answer questions in class games to earn more!" : "The pack didn't open. Try again."); buildLooks(); return; }
+      showPack(r.got, r.dupes, () => { $<HTMLCanvasElement>("screen")?.focus(); });
+      voice.say("You opened a pack!");
     };
-    skinGrid.append(b);
-  });
+    packRow.replaceChildren(open, Object.assign(document.createElement("span"), { textContent: `${locker.coins >= 0 ? `You have ${locker.coins} 🪙 · ` : ""}${locker.count()}/${WOLF_SKINS.length} looks` }));
+  }
+  locker.onChange = buildLooks;
+  buildLooks();
   nameGo.onclick = pickName;
   let learning = false;
   async function learnRole(g: WolfGame) {
@@ -540,8 +575,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       const view = `${g.id}|named|${g.names[me()]}`;
       if (view === nameView && box.contains(skinGrid)) return;
       nameView = view;
-      skinGrid.querySelectorAll(".wolf-skin").forEach((x) => x.classList.toggle("on", (x as HTMLElement).title === skin));
-      L.push(p("corners-q", `You're ${g.names[me()]}. Get ready!`), p("corners-note", "Pick how you look (or keep your own), and walk around while everyone joins. Your secret role is coming: don't tell anyone!"), skinGrid);
+      L.push(p("corners-q", `You're ${g.names[me()]}. Get ready!`), p("corners-note", "Pick a look from your locker, or open a pack to find new ones. Walk around while everyone joins. Your secret role is coming: don't tell anyone!"), skinGrid, packRow);
       say(`join${g.id}`, "Pick how you look. Your secret role is coming.");
       box.replaceChildren(...L);
       return;
