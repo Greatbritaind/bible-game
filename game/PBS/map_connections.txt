@@ -57,3 +57,6 @@
 # Route 4 (125) - Nain (126)
 125,East,14,126,West,24
 85,South,18,134,North,27
+#-------------------------------
+# Wolves village (137) - Hedge Maze (144)
+137,West,12,144,East,8

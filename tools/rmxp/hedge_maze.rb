@@ -1,17 +1,15 @@
 # encoding: utf-8
 # Wolves Among the Sheep: the hedge maze (map 144, under the wolves village), made from Britain's
 # maze picture (10 x 10 rooms -> 21 x 21 tiles: "#" hedge, "." path) with the village's hedge tiles.
-# The way in is on the left (row 11) and the way out on the right (row 9): both lead back to the
-# village (MAZE_IN / MAZE_OUT below, until Britain puts the entrance on the village map).
-# Re-runnable: it rebuilds map 144.
+# Britain closed the left side; the right side (rows 8-10) joins the village's left edge (rows 12-14)
+# with a map connection (walk straight across, no door). Re-runnable: it keeps Britain's tile edits
+# (REBUILD_TILES=1 starts over from GRID).
 require_relative 'stubs'
 require_relative 'lib'
 module GameData; class MapMetadata; end; end
 
 ID = 144
 VILLAGE = 137
-MAZE_IN = [3, 14]     # where the left way out puts you in the village
-MAZE_OUT = [3, 14]    # where the right way out puts you
 GRID = <<~M.split("\n")
   #####################
   #.......#.#...#...#.#
@@ -71,16 +69,21 @@ end
 t = iv(m, :data)
 t.instance_variable_set(:@d, [3, W, H, 3, W * H * 3].pack("l<5") + cells.pack("s<*"))
 setv(m, width: W, height: H)
-
-# the ways out (walk off the edge of the maze)
-door = iv(load_map(80), :events)[1]    # a plain touch -> transfer event
-ev = iv(m, :events)
-[[1, "Way out (left)", 0, 11, MAZE_IN, 4], [2, "Way out (right)", W - 1, 9, MAZE_OUT, 6]].each do |id, nm, x, y, to, dir|
-  e = deep(door)
-  setv(e, id: id, name: nm, x: x, y: y)
-  iv(iv(e, :pages)[0], :list).each { |c| setv(c, parameters: [0, VILLAGE, to[0], to[1], dir, 1]) if iv(c, :code) == 201 }
-  ev[id] = e
+f = format('game/Data/Map%03d.rxdata', ID)
+if File.exist?(f) && !ENV["REBUILD_TILES"]
+  old = Marshal.load(File.binread(f))
+  setv(m, data: iv(old, :data), width: iv(old, :width), height: iv(old, :height))
 end
+
+# joined to the village: the maze's right edge (rows 8-10) is the village's left edge (rows 12-14)
+CONN = [VILLAGE, "W", 12, ID, "E", 8]
+conns = Marshal.load(File.binread('game/Data/map_connections.dat'))
+conns.reject! { |c| [c[0], c[3]].sort == [VILLAGE, ID].sort }
+conns << CONN
+File.binwrite('game/Data/map_connections.dat', Marshal.dump(conns))
+cp = 'game/PBS/map_connections.txt'
+ct = File.read(cp, encoding: "bom|utf-8").sub(/#-+\n# Wolves village \(137\) - Hedge Maze \(144\)\n[^\n]*\n/, "")
+File.write(cp, "\uFEFF" + ct.rstrip + "\n#-------------------------------\n# Wolves village (137) - Hedge Maze (144)\n137,West,12,144,East,8\n")
 File.binwrite(format('game/Data/Map%03d.rxdata', ID), Marshal.dump(m))
 
 infos = Marshal.load(File.binread('game/Data/MapInfos.rxdata'))
