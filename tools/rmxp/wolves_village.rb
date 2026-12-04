@@ -251,7 +251,7 @@ add.(mk(0, "Well", 20, 15, [script("RTJMP.wolf_well")]))
 add.(mk(0, "Well", 22, 15, [script("RTJMP.wolf_well")]))
 [19, 20, 22, 23].each { |x| add.(task_ev(0, x, 11, "Sweep the benches")) }
 add.(mk(0, "Task: Find the lost lamb", 5, 13, [script("RTJMP.wolf_task(\"Find the lost lamb\")")], graphic: "Followers/WOOLOO", step: true))
-add.(mk(0, "Market", 13, 5, [script("RTJMP.wolf_shop")]))
+add.(mk(0, "Market vendor", 14, 5, [script("RTJMP.wolf_shop")], graphic: "aMarket Vendor1"))   # (like the market tents in the towns)
 File.binwrite(format('game/Data/Map%03d.rxdata', VILLAGE), Marshal.dump(v))
 
 # ------------------------------------------------------------------ save the insides
