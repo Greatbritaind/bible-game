@@ -172,6 +172,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   window.setInterval(() => { if (play.joined && skinSent !== skin) { skinSent = skin; play.wolfSkin(skin); locker.refresh(); } }, 1500);
   // Characters (from the pause menu in the class games): the locker
   play.onLockerOpen = () => {
+    // not in the middle of a game (only in the lobby before it starts)
+    const g0 = w();
+    if (g0 && g0.state !== "join" && g0.state !== "done") { tell("You can change your character before the next game starts."); play.gcClosed(false); return; }
     locker.refresh();
     const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
     const x = Object.assign(document.createElement("button"), { type: "button", className: "wolf-card-x", textContent: "✕" });
@@ -526,6 +529,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     card.hidden = false;
   }
 
+  /** in a class game: no downloading the save (hidden while it's on) */
+  function inGame(on: boolean) { document.body.classList.toggle("in-class-game", on); }
+
   // ---- the job list and the ❗ marks over the work spots still to do
   function drawJobs(g: WolfGame) {
     const on = g.state !== "join" && g.state !== "done" && (role === "sheep" || role === "wolf") && myJobs.length > 0;
@@ -565,7 +571,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   // ---- the box
   function render() {
     const g = w();
-    if (!g || !play.joined || !g.map) { box.hidden = true; card.hidden = true; count.hidden = true; jobsBox.hidden = true; if (marksSent !== "[]") { marksSent = "[]"; play.wolfMarks([]); } play.setGameName(""); if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
+    if (!g || !play.joined || !g.map) { inGame(false); box.hidden = true; card.hidden = true; count.hidden = true; jobsBox.hidden = true; if (marksSent !== "[]") { marksSent = "[]"; play.wolfMarks([]); } play.setGameName(""); if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
     if (g.id !== gid) { void startGame(g); }
     if (g.state !== "join" && !role) void learnRole(g);
     play.setGameName(g.state !== "done" && g.names[me()] ? g.names[me()] : "");
@@ -578,6 +584,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const secs = (t: number) => Math.max(0, Math.ceil((t - now) / 1000));
     const ghost = !!g.asleep[me()];
     L.push(p("corners-title", "🐺🐑 Wolves Among the Sheep"));
+    inGame(g.state !== "done");
     const bar = () => {
       const pct = g.tasksGoal ? Math.min(100, Math.round((g.tasksDone / g.tasksGoal) * 100)) : 0;
       const wrap = document.createElement("div");
@@ -665,6 +672,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     box.replaceChildren(...L);
     look();
     drawJobs(g);
+    inGame(g.state !== "done");
     // the countdown once everyone is spread out
     const left = g.state === "play" ? g.starts - now : -9999;
     const ct = left > 3000 ? "Get ready..." : left > 0 ? String(Math.ceil(left / 1000)) : left > -1200 ? "Go!" : "";

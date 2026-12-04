@@ -1019,3 +1019,6 @@ kbd {
 .pack-card.rare .pack-front { background: #e8f1ff; border-color: #2b66c9; } .pack-card.rare b { color: #2b66c9; }
 .pack-card.epic .pack-front { background: linear-gradient(160deg, #fff3c4, #ffd36b); border-color: #b8860b; box-shadow: 0 0 24px #ffd36b; } .pack-card.epic b { color: #8a4b1c; }
 .pack-ok { padding: 10px 28px; font: inherit; font-size: 20px; font-weight: 800; border: 3px solid #1b2347; border-radius: 10px; background: #ffe08a; color: #1b2347; cursor: pointer; }
+
+/* in a class game (Wolves, Four Corners): no downloading the save */
+body.in-class-game #hud-save, body.in-class-game #download-save-start { display: none !important; }

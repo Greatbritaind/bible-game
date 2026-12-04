@@ -1285,7 +1285,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
   setupGameCorner(classPlay.play, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, () => classPlay.play.myName);
   setupCorners(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel);
   setupWolves(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel);
-  hudClick("hud-save", () => void downloadSave(title));
+  hudClick("hud-save", () => { if (!document.body.classList.contains("in-class-game")) void downloadSave(title); });
   hudClick("hud-full", () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void document.documentElement.requestFullscreen().catch(() => {});

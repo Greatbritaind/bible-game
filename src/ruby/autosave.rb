@@ -71,6 +71,8 @@ module RTJAutoSave
     # never save while the player is hidden (cutscenes, the Fly animation), or they load invisible
     return false if $game_player.transparent
     return false if $game_system.map_interpreter.running?
+    # never in a class game's room (Four Corners, the wolves village): it'd load there outside class
+    return false if defined?(RTJMP) && RTJMP.respond_to?(:no_save_here?) && RTJMP.no_save_here?
     return false if defined?(pbMapInterpreterRunning?) && pbMapInterpreterRunning?
     true
   end

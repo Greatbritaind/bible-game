@@ -118,8 +118,12 @@ module RTJMP
     update_marks
     update_maze_spots
     @fc_stray = 0 unless $game_map.map_id == FC_MAP
+    @wolf_stray = 0 unless wolf_here?
     return if @busy
-    check_fc_room if safe?
+    if safe?
+      check_fc_room
+      check_wolf_room
+    end
     if !@checked_pending && pending && safe? && (@pending_retry_at.nil? || now > @pending_retry_at)
       @checked_pending = true
       check_pending
@@ -1050,6 +1054,12 @@ module RTJMP
   end
 
   # someone in the room with no game on (a save from the middle of a game): back to the Game Corner
+  def self.check_wolf_room
+    return unless wolf_here? && !@wolf_on && @queue.empty?
+    @wolf_stray = (@wolf_stray || 0) + 1
+    @queue << { "k" => "wolf_back" } if @wolf_stray > 300
+  end
+
   def self.check_fc_room
     return unless $game_map.map_id == FC_MAP && !@fc_on && @queue.empty?
     @fc_stray = (@fc_stray || 0) + 1
@@ -1070,7 +1080,10 @@ module RTJMP
   end
 
   # the village and its houses (each house inside is its own map)
-  def self.wolf_here?(map = $game_map&.map_id) = !map.nil? && (@wolf_maps || [@wolf_map]).include?(map)
+  WOLF_MAPS_ALL = (137..144).to_a
+  def self.wolf_here?(map = $game_map&.map_id) = !map.nil? && (@wolf_maps || WOLF_MAPS_ALL).include?(map)
+  # class-game rooms: never saved there (a save would put the student in them outside class)
+  def self.no_save_here? = !$game_map.nil? && ([FC_MAP] + WOLF_MAPS_ALL).include?($game_map.map_id)
 
   def self.run_wolf_go
     return unless @wolf_on && @wolf_map.to_i > 0
@@ -1082,7 +1095,8 @@ module RTJMP
       self.gc_released = released if released
     end
     @wolf_asleep = false
-    pbMessage(_INTL("\\se[GUI sel decision]Wolves Among the Sheep!\nEveryone to the village!"))
+    # straight to the lobby (no message to press past: the name and character are picked there)
+    pbSEPlay("GUI sel decision") rescue nil
     x, y = wolf_spot(@wolf_map, "Start")
     teleport(@wolf_map, x, y, 2)
   end

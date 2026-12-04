@@ -100,9 +100,10 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
 
   const render = () => {
     const c = play.corners;
-    if (!c || !play.joined || (c.state === "done" && closed === c.id)) { box.hidden = true; return; }
+    if (!c || !play.joined || (c.state === "done" && closed === c.id)) { box.hidden = true; if (!document.querySelector(".corners.wolves:not([hidden])")) document.body.classList.remove("in-class-game"); return; }
     if (c.id !== gameId) { gameId = c.id; stars = 0; shield = false; usedOn = ""; lastTarget = ""; }
     box.hidden = false;
+    document.body.classList.toggle("in-class-game", c.state !== "done");   // (no save downloads while it's on)
     const me = play.uid;
     const mine = Number(c.scores?.[me] ?? 0);
     const pts = `${mine} right so far`;
