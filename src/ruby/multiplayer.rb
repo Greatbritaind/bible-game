@@ -135,6 +135,7 @@ module RTJMP
       @skin_checked = true
       @skin_shown = want
       @skin_map = $game_map.map_id
+      $game_player.instance_variable_set(:@charsetData, nil) if want.nil?   # (makes the game work out the player's own picture again)
       $game_player.refresh_charset rescue nil
     end
     @fc_stray = 0 unless $game_map.map_id == FC_MAP
@@ -1844,16 +1845,34 @@ module RTJMPMenu
 end
 
 module RTJMPFxPlayer
-  def set_movement_type(type)
-    super
+  # The class character (only in the class games). Essentials remembers which picture it last gave
+  # the player and skips giving it again, so when the class character comes off, forget that first
+  # (or the class character would stay on outside, and into the save).
+  def rtj_skin_check
     s = RTJMP.wolf_skin
-    @character_name = s if s
+    if s.nil? && @rtj_skinned
+      @rtj_skinned = false
+      @charsetData = nil
+    end
+    s
+  end
+
+  def set_movement_type(type)
+    s = rtj_skin_check
+    super
+    if s
+      @character_name = s
+      @rtj_skinned = true
+    end
   end
 
   def refresh_charset
+    s = rtj_skin_check
     super
-    s = RTJMP.wolf_skin
-    @character_name = s if s
+    if s
+      @character_name = s
+      @rtj_skinned = true
+    end
   end
 
   def update_command_new
