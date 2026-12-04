@@ -2,7 +2,7 @@
 // It hands out the sealed roles, counts tasks, checks scatters, runs meetings and votes, and
 // decides who wins. The database calls come in through HostDB so this can be tested on its own.
 import type { GCQuestion as GCQ } from "./mp";
-import { COUNTDOWN_MS, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
+import { BAR_EACH, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
 
 export interface HostDB {
   set(path: string, v: unknown): Promise<void>;
@@ -34,7 +34,7 @@ export class WolfHost {
   /** questions each student answered right / answered */
   scores: Record<string, { r: number; n: number }> = {};
   private keys: Record<string, string> = {};
-  private seen: Record<string, { tag: number; report: number; alarm: number; tasks: Set<string> }> = {};
+  private seen: Record<string, { tag: number; report: number; alarm: number; tasks: Set<string>; help: number }> = {};
   private votes: Record<string, string> = {};
   private alarmsUsed = new Map<string, number>();
   private lastScatter: Record<string, number> = {};
@@ -128,16 +128,16 @@ export class WolfHost {
   // ---- roles
   private async deal(players: string[]) {
     const n = players.length;
-    const wolvesN = Math.max(1, Math.min(Math.floor((n - 1) / 2), this.o.wolves || Math.round(n / 7) || 1));
+    const wolvesN = Math.max(1, Math.min(Math.floor((n - 1) / 2), this.o.wolves || Math.round(n / 6) || 1));
     const shuffled = [...players].sort(() => Math.random() - 0.5);
     const wolves = shuffled.slice(0, wolvesN);
     for (const u of players) this.roles[u] = wolves.includes(u) ? "wolf" : "sheep";
     for (const u of players) {
       if (!this.g.names[u]) this.g.names[u] = this.o.name(u);
       this.g.sealed[u] = await seal(this.keys[u], this.roles[u] === "wolf" ? `wolf|${wolves.filter((x) => x !== u).join(",")}` : "sheep");
-      this.seen[u] = { tag: 0, report: 0, alarm: 0, tasks: new Set() };
+      this.seen[u] = { tag: 0, report: 0, alarm: 0, tasks: new Set(), help: 0 };
     }
-    this.g.tasksGoal = (n - wolvesN) * TASKS_EACH;
+    this.g.tasksGoal = (n - wolvesN) * BAR_EACH;
     this.g.state = "play";
     this.g.starts = this.db.now() + COUNTDOWN_MS;
     this.g.calm = this.g.starts + CALM_MS;
@@ -160,6 +160,11 @@ export class WolfHost {
         s.tasks.add(st);
         g.tasksDone++;
         changed = true;
+      }
+      // helping after their own 4
+      if (this.roles[u] === "sheep") {
+        const h = Math.min(HELP_MAX, Number(a.help) | 0);
+        if (s.tasks.size >= TASKS_EACH && h > s.help) { g.tasksDone += h - s.help; s.help = h; changed = true; }
       }
       if (g.state === "play") {
         // a scatter

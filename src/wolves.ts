@@ -43,12 +43,17 @@ export function spawnFor(gameId: string, uids: string[], uid: string): [number, 
   const i = Math.max(0, [...uids].sort().indexOf(uid));
   return order[i % order.length];
 }
-/** tasks each sheep does to fill their part of the task bar */
+/** each sheep's own jobs (4 different work spots) */
 export const TASKS_EACH = 4;
+/** the class task bar: this many jobs per sheep, so sheep keep helping after their own 4 */
+export const BAR_EACH = 6;
+/** most helping jobs one sheep can add to the bar */
+export const HELP_MAX = 8;
 /** Long jobs: stand there while a bar fills (seconds of work); a question every LONG_QUESTION_MS.
  *  Walk away and the progress waits for you. Everyone near you sees your bar (an alibi!). */
-export const LONG_TASKS: Record<string, number> = { "Grind the grain": 40, "Sweep the benches": 40, "Draw water": 40, "Put away the scrolls": 40 };
-export const LONG_QUESTION_MS = 15000;
+// (spread out: upstairs in the stair house, the well, the long house, the west house)
+export const LONG_TASKS: Record<string, number> = { "Grind the grain": 40, "Draw water": 40, "Stack the pots": 40, "Set the table": 40 };
+export const LONG_QUESTION_MS = 10000;
 /** a wrong answer stops the work this long */
 export const LONG_WRONG_MS = 4000;
 /** right answers a wolf needs for one scatter */
@@ -109,8 +114,10 @@ export interface WolfActs {
   quick: boolean;
   /** questions answered right / answered (shown at the end) */
   score: { r: number; n: number };
+  /** helping jobs done after their own 4 (each adds one to the class bar) */
+  help: number;
 }
-export const emptyActs = (n: string): WolfActs => ({ ok: true, n, tasks: {}, tag: { seq: 0, to: "" }, report: { seq: 0, body: "" }, alarm: { seq: 0 }, vote: { meeting: "", to: "" }, bells: 0, quick: false, score: { r: 0, n: 0 } });
+export const emptyActs = (n: string): WolfActs => ({ ok: true, n, tasks: {}, tag: { seq: 0, to: "" }, report: { seq: 0, body: "" }, alarm: { seq: 0 }, vote: { meeting: "", to: "" }, bells: 0, quick: false, score: { r: 0, n: 0 }, help: 0 });
 
 // ---------------------------------------------------------------- sealing roles
 // A simple lock: the text XOR a stream made from SHA-256(key + counter). Good enough to keep a

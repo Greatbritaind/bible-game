@@ -993,7 +993,7 @@ $("wolf-start").onclick = async () => {
   const usable = st ? st.qs.filter((q) => q.c.length >= 2 && q.c.length <= 4) : [];
   if (!usable.length) return flash("fc-msg", "Pick a question set first.");
   wolf?.stop();
-  wolf = new WolfHost(hostDB, code, { map: WOLF_MAP, qs: usable, wolves: Number(val("wolf-n")), talkS: Number(val("wolf-talk")), voteS: 30, expected: fcExpected, name: fcName });
+  wolf = new WolfHost(hostDB, code, { map: WOLF_MAP, qs: usable, wolves: Number(val("wolf-n")), talkS: Number(val("wolf-talk")), voteS: 20, expected: fcExpected, name: fcName });
   wolf.onChange = wolfRender;
   try {
     await wolf.start();

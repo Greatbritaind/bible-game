@@ -2,7 +2,7 @@
 // voting. The rules and the database layout are in wolves.ts; the teacher's page runs the game.
 import type { ClassPlay } from "./mp";
 import { WOLF_SKINS } from "./wolfskins";
-import { CHARGE_NEEDED, LONG_QUESTION_MS, LONG_TASKS, LONG_WRONG_MS, QUICK_COOLDOWN_MS, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
+import { CHARGE_NEEDED, HELP_MAX, LONG_QUESTION_MS, LONG_TASKS, LONG_WRONG_MS, QUICK_COOLDOWN_MS, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const RIGHT_COINS = 3;
@@ -72,6 +72,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     alarmsLeft = 1;
     stars = 0;
     scatters = 0;
+    missed = [];
+    lastQ = -1;
     owned = new Set();
     if (summaryFor && summaryFor !== g.id) { card.hidden = true; summaryFor = ""; }
     for (const k of Object.keys(workDone)) delete workDone[k];
@@ -142,17 +144,28 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
 
   // ---- the question card (task stations)
   let cardOpen = false;
+  /** questions this student missed: they come back later in the game */
+  let missed: number[] = [];
+  let lastQ = -1;
+  function pickQ(n: number) {
+    const again = missed.filter((x) => x !== lastQ);
+    lastQ = again.length && Math.random() < 0.6 ? again[0] : n > 1 ? (() => { let i; do i = Math.floor(Math.random() * n); while (i === lastQ); return i; })() : 0;
+    return lastQ;
+  }
   /** inline: a question in the middle of a long job (the game keeps running; done(right) after) */
   function ask(station: string, inline?: (right: boolean) => void) {
     const g = w();
     if (!g || g.state !== "play" || !role || role === "late" || play.now() < g.starts) { play.gcClosed(false); return; }
-    if (!inline && role === "sheep" && LONG_TASKS[station] && !acts.tasks[station] && myTasks() < TASKS_EACH) { play.gcClosed(false); startWork(station); return; }
+    // after their own 4 jobs, sheep keep helping: every job adds one more to the class bar
+    const helping = role === "sheep" && myTasks() >= TASKS_EACH;
+    if (!inline && helping && (acts.help ?? 0) >= HELP_MAX) { tell("✔ You've helped a lot! Keep watching for wolves."); play.gcClosed(false); return; }
+    if (!inline && role === "sheep" && LONG_TASKS[station] && (!acts.tasks[station] || helping)) { play.gcClosed(false); startWork(station); return; }
     if (role === "wolf" && g.asleep[me()]) { tell("You were sent out. Watch the rest of the game!"); play.gcClosed(false); return; }
-    if (!inline && role === "sheep" && acts.tasks[station]) { tell("✔ You already did this one. Find another work spot!"); play.gcClosed(false); return; }
-    if (role === "sheep" && myTasks() >= TASKS_EACH) { tell("✔ All your tasks are done! Keep watching for wolves."); play.gcClosed(false); return; }
+    if (!inline && !helping && role === "sheep" && acts.tasks[station]) { tell("✔ You already did this one. Find another work spot!"); play.gcClosed(false); return; }
     if (!g.qs.length) { play.gcClosed(false); return; }
     cardOpen = true;
-    const q = g.qs[Math.floor(Math.random() * g.qs.length)];
+    const qi = pickQ(g.qs.length);
+    const q = g.qs[qi];
     const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
     const head = p("wolf-card-title", `🛠️ ${station || "Task"}`);
     const quest = p("wolf-card-q", q.q);
@@ -176,18 +189,26 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
           else if (role === "wolf") {
             charge = Math.min(CHARGE_NEEDED, charge + 1);
             msg.textContent = (charge >= CHARGE_NEEDED ? "✔ Right! ⚡ Fully charged. Find a sheep..." : `✔ Right! ⚡ ${charge}/${CHARGE_NEEDED}`) + " +1 ⭐";
+          } else if (helping) {
+            acts.help = (acts.help ?? 0) + 1;
+            save();
+            msg.textContent = "✔ Right! You helped the class bar. +1 ⭐";
           } else {
             acts.tasks[station] = true;
             save();
             msg.textContent = `✔ Right! Task done (${myTasks()}/${TASKS_EACH}). +1 ⭐`;
           }
+          missed = missed.filter((x) => x !== qi);
           voice.say("Right!");
           setTimeout(close, 1200);
         } else {
           b.classList.add("wrong");
-          msg.textContent = inline ? "✗ Not quite. Your work stops for a few seconds." : "✗ Not quite. Try this spot again!";
-          voice.say("Not quite.");
-          setTimeout(close, 1500);
+          // show the right answer (and ask this one again later in the game)
+          list.querySelectorAll("button")[q.a]?.classList.add("answer");
+          if (!missed.includes(qi)) missed.push(qi);
+          msg.textContent = `✗ Not quite. The answer is: ${label(q.c[q.a])}.${inline ? " Your work stops for a few seconds." : " Try this spot again!"}`;
+          voice.say(`Not quite. The answer is ${label(q.c[q.a])}.`);
+          setTimeout(close, 3200);
         }
       };
       list.append(b);
@@ -248,10 +269,11 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const total = LONG_TASKS[st] * 1000;
     workDone[st] = Math.min(total, workDone[st] + dt);
     if (workDone[st] >= total) {
-      acts.tasks[st] = true;
+      workDone[st] = 0;
+      if (!acts.tasks[st] && myTasks() < TASKS_EACH) { acts.tasks[st] = true; tell(`✔ Done: ${st} (${myTasks()}/${TASKS_EACH})`); }
+      else { acts.help = (acts.help ?? 0) + 1; tell(`✔ Done: ${st}. You helped the class bar!`); }
       save();
       stopWork("");
-      tell(`✔ Done: ${st} (${myTasks()}/${TASKS_EACH})`);
       voice.say("Task done!");
       return;
     }
@@ -486,7 +508,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     } else if (role === "sheep") {
       L.push(p("corners-q", ghost ? "👻 You're asleep (a ghost)" : "🐑 You're a SHEEP"));
       L.push(p("corners-note", ghost ? "Keep doing tasks to help the sheep win!" : "Work spots are in the houses, at the well, the benches and the hedge maze. Find someone asleep? Face them and press the action button. Spend ⭐ at the market tent."));
-      L.push(p("corners-time", `Your tasks: ${myTasks()}/${TASKS_EACH} · ⭐ ${stars}`), bar());
+      L.push(p("corners-time", `Your tasks: ${myTasks()}/${TASKS_EACH}${myTasks() >= TASKS_EACH ? ` · helping ${acts.help ?? 0}` : ""} · ⭐ ${stars}`), bar());
+      if (myTasks() >= TASKS_EACH && !ghost) L.push(p("corners-note", "Your jobs are done! Keep working at any spot to help fill the class bar."));
     } else if (role === "wolf") {
       L.push(p("corners-q", ghost ? "🐺 You were sent out." : "🐺 You're a WOLF (secret!)"));
       if (!ghost) {

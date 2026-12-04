@@ -226,7 +226,7 @@ add.(mk(0, "Well", 22, 15, [script("RTJMP.wolf_well")]))
 [19, 20, 22, 23].each { |x| add.(task_ev(0, x, 11, "Sweep the benches")) }
 add.(mk(0, "Task: Find the lost lamb", 5, 13, [script("RTJMP.wolf_task(\"Find the lost lamb\")")], graphic: "Followers/WOOLOO", step: true))
 add.(mk(0, "Market", 13, 5, [script("RTJMP.wolf_shop")]))
-[[14, 6, 4], [14, 15, 4], [21, 16, 4], [8, 24, 3], [20, 24, 3]].each { |x, y, r| add.(torch_ev(0, x, y, r)) }
+[[14, 6, 4], [14, 15, 4], [21, 16, 4], [8, 24, 3], [20, 24, 3], [5, 14, 3]].each { |x, y, r| add.(torch_ev(0, x, y, r)) }
 File.binwrite(format('game/Data/Map%03d.rxdata', VILLAGE), Marshal.dump(v))
 
 # ------------------------------------------------------------------ save the insides

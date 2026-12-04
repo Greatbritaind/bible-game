@@ -963,7 +963,7 @@ kbd {
 .wolf-card-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .wolf-ans { padding: 12px; font: inherit; font-size: 19px; font-weight: 700; color: #fff; border: 0; border-radius: 8px; cursor: pointer; }
 .wolf-ans.wa0 { background: #d6453b; } .wolf-ans.wa1 { background: #2b66c9; } .wolf-ans.wa2 { background: #2e9648; } .wolf-ans.wa3 { background: #c98a1c; }
-.wolf-ans:disabled { opacity: .55; } .wolf-ans.right { opacity: 1; outline: 4px solid #1d6b33; } .wolf-ans.wrong { opacity: 1; outline: 4px solid #8e2b25; }
+.wolf-ans:disabled { opacity: .45; } .wolf-ans.right, .wolf-ans.answer { opacity: 1; outline: 5px solid #1d6b33; } .wolf-ans.wrong { opacity: .8; outline: 4px solid #8e2b25; text-decoration: line-through; }
 .wolf-card-msg { margin: 10px 0 0; font-size: 17px; font-weight: 700; }
 .wolf-card-x { position: absolute; top: 8px; right: 10px; border: 0; background: transparent; color: #1b2347; font-size: 22px; font-weight: 700; cursor: pointer; }
 .wolf-stats { margin: 8px 0; padding-left: 20px; font-size: 18px; font-weight: 700; }
