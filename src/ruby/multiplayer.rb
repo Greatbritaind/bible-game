@@ -1146,6 +1146,7 @@ module RTJMP
 
   def self.run_wolf_go
     return unless @wolf_on && @wolf_map.to_i > 0
+    wolf_wake   # (a new game: nobody is a ghost any more, even when "Play again" finds them still in the village)
     return if wolf_here?
     unless [GC_MAP, FC_MAP].include?($game_map.map_id) && gc_return
       released = gc_released
