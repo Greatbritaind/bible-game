@@ -144,7 +144,7 @@ module RTJMP
     # nothing from the class games goes out with the player: a ghost (see-through, walks through
     # walls) or a power-up wears off as soon as they're out of those rooms
     unless wolf_here?
-      wolf_wake if @wolf_asleep || @wolf_shoes || @wolf_frozen
+      unghost if @wolf_asleep
     end
     @fx_until = nil if @fx_until && $game_map.map_id != FC_MAP
     @fc_stray = 0 unless $game_map.map_id == FC_MAP
@@ -1146,7 +1146,7 @@ module RTJMP
 
   def self.run_wolf_go
     return unless @wolf_on && @wolf_map.to_i > 0
-    wolf_wake   # (a new game: nobody is a ghost any more, even when "Play again" finds them still in the village)
+    unghost   # (a new game: nobody is a ghost any more, even when "Play again" finds them still in the village)
     return if wolf_here?
     unless [GC_MAP, FC_MAP].include?($game_map.map_id) && gc_return
       released = gc_released
@@ -1169,6 +1169,13 @@ module RTJMP
     self.gc_return ||= GC_OUTSIDE
     teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
     self.gc_released = keep
+  end
+
+  # just the ghost look (keeps the light and the job marks the page has already sent)
+  def self.unghost
+    @wolf_asleep = false
+    $game_player.opacity = 255
+    $game_player.through = false
   end
 
   def self.wolf_wake
