@@ -81,7 +81,8 @@ end
 SPOTS = [[9, 1], [19, 1], [3, 7], [13, 7], [7, 9], [19, 13], [7, 15], [1, 17], [5, 17], [13, 17], [17, 19]]
 tmpl = iv(load_map(80), :events)[1]
 ev = iv(m, :events)
-if File.exist?(f) && !ENV["REBUILD_SPOTS"] && iv(Marshal.load(File.binread(f)), :events).values.any? { |e| iv(e, :name) =~ /\AMaze spot/ }
+if File.exist?(f) && !ENV["REBUILD_SPOTS"] && iv(Marshal.load(File.binread(f)), :events).values.any? { |e| iv(e, :name) =~ /\AMaze spot/ } &&
+   !File.binread(f).include?("wolf_spot(")
   ev.replace(iv(Marshal.load(File.binread(f)), :events))     # (keep Britain's spots)
 else
   ev.clear
@@ -89,7 +90,7 @@ else
     e = deep(tmpl)
     setv(e, id: i + 1, name: "Maze spot #{i + 1}", x: x, y: y)
     pg = iv(e, :pages)[0]
-    setv(pg, trigger: 0, list: [cmd(355, 0, ["RTJMP.wolf_spot(#{i + 1})"]), cmd(0, 0, [])])
+    setv(pg, trigger: 0, list: [cmd(355, 0, ["RTJMP.maze_spot(#{i + 1})"]), cmd(0, 0, [])])
     setv(iv(pg, :graphic), character_name: "", tile_id: 0)
     ev[i + 1] = e
   end

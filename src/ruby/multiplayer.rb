@@ -1243,7 +1243,7 @@ module RTJMP
                 "Fill the water jug" => ["Object jug", 2, false] }
   def self.maze_job(n) = @wolf_on && wolf_here? ? (@maze_spots || {})[n.to_s] : nil
 
-  def self.wolf_spot(n)
+  def self.maze_spot(n)
     st = maze_job(n)
     return wolf_task(st) if st
     pbMessage(_INTL("Just hedges and grass here."))
