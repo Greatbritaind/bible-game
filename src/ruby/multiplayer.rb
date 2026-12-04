@@ -597,8 +597,15 @@ module RTJMP
     g = @ghosts.values.find { |gh| gh.x == fx && gh.y == fy && !gh.moving? }
     return unless g
     @busy = true
-    pick = pbMessage(_INTL("What do you want to do with {1}?", g.label.to_s),
-                     [_INTL("Battle"), _INTL("Trade"), _INTL("Cancel")], 3)
+    # no battles in the Game Corner and the class game rooms: battle out in the game
+    if class_lobby?
+      pick = pbMessage(_INTL("What do you want to do with {1}?\nBattles happen outside the Game Corner.", g.label.to_s),
+                       [_INTL("Trade"), _INTL("Cancel")], 2)
+      pick = pick == 0 ? 1 : 2
+    else
+      pick = pbMessage(_INTL("What do you want to do with {1}?", g.label.to_s),
+                       [_INTL("Battle"), _INTL("Trade"), _INTL("Cancel")], 3)
+    end
     case pick
     when 0 then battle_classmate(g)
     when 1 then ask_trade(g)
