@@ -613,3 +613,8 @@ MapPosition = 2,16,3
 Name = Hideout Cave
 BattleBack = cave1
 Environment = Cave
+#-------------------------------
+[146]   # Hideout Cave B1F
+Name = Hideout Cave
+BattleBack = cave1
+Environment = Cave

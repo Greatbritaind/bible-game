@@ -27,6 +27,7 @@ for y in range(H):
 for (x,y),c in feat.items():
     i=x+y*W
     if c=='L': L[2][i]=2070
+    if c=='U': L[2][i]=2077
     if c=='c':
         for dx,dy,t in [(0,0,2096),(1,0,2097),(0,1,2104),(1,1,2105)]: L[2][(x+dx)+(y+dy)*W]=t
     if c=='o':

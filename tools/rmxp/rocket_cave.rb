@@ -10,8 +10,10 @@ require_relative "lib"
 module GameData; class MapMetadata; end; end
 
 FLOOR = (ARGV[0] || "1").to_i
-ID = { 1 => 145 }[FLOOR] or abort "no map id for floor #{FLOOR}"
-NAME = { 1 => "Hideout Cave 1F" }[FLOOR]
+IDS = { 1 => 145, 2 => 146 }
+NAMES = { 1 => "Hideout Cave 1F", 2 => "Hideout Cave B1F" }
+ID = IDS[FLOOR] or abort "no map id for floor #{FLOOR}"
+NAME = NAMES[FLOOR]
 src = JSON.parse(File.read(File.join(__dir__, "cave", "floor#{FLOOR}.json")))
 W, H = src["w"], src["h"]
 base = load_map(120)                      # Nazareth Caves: same tiles, music and settings
@@ -29,6 +31,7 @@ end
 
 b = iv(base, :events)
 item_t = b.values.find { |e| iv(e, :name) == "Item POTION" }
+exit_t = b.values.find { |e| iv(e, :name) == "Exit to Route 3" }   # sound, fade, transfer
 evs = iv(m, :events)
 evs.clear
 add = lambda do |tmpl, name, x, y|
@@ -47,8 +50,9 @@ plain = lambda do |name, x, y, graphic, dir, lines, trigger = 0|
 end
 
 ITEMS = %i[POTION ESCAPEROPE SUPERPOTION REPEL ETHER MOONSTONE]
+HIDDEN = %i[ETHER TINYMUSHROOM BIGMUSHROOM]   # (Mt. Moon's B1F has hidden mushrooms)
 LOOKS = ["trainer_HIKER", "NPC Stonecutter", "trainer_RUINMANIAC", "NPC Apprentice", "Trainer_SHEPHERD", "NPC Stonecutter Woman", "trainer_BAKER"]
-n_item = n_tr = n_lad = 0
+n_item = n_tr = n_lad = n_up = n_hid = 0
 src["feat"].sort_by { |x, y, _| [y, x] }.each do |x, y, c|
   case c
   when "I"
@@ -61,6 +65,14 @@ src["feat"].sort_by { |x, y, _| [y, x] }.each do |x, y, c|
   when "L"
     n_lad += 1
     plain.("Ladder down #{n_lad}", x, y, "", 2, ["(This ladder goes down to the next floor. Not built yet.)"], 1)
+  when "U"
+    n_up += 1
+    plain.("Ladder up #{n_up}", x, y, "", 2, ["(Up)"], 1)
+  when "H"
+    it = HIDDEN[n_hid % HIDDEN.size]; n_hid += 1
+    e = add.(item_t, "HiddenItem", x, y)
+    iv(iv(e, :pages)[0], :list).each { |cm| iv(cm, :parameters)[1] = "pbItemBall(:#{it})" if iv(cm, :code) == 111 }
+    iv(e, :pages).each { |pg| setv(iv(pg, :graphic), character_name: ""); setv(pg, through: true) }
   when "E"
     [x, x + 1].each { |xx| plain.("Way out", xx, y, "", 2, ["(The way out. Not joined to a map yet.)"], 1) }
   end
@@ -70,6 +82,30 @@ if File.exist?(f) && !ENV["REBUILD_EVENTS"]
   evs.replace(iv(Marshal.load(File.binread(f)), :events))
 end
 File.binwrite(f, Marshal.dump(m))
+
+# ladders: a ladder down on one floor and the ladder up at the same spot on the floor below are a
+# pair; you come out on the tile just below the other ladder, facing down
+def go_to(ev, tmpl, map, x, y)
+  list = deep(iv(iv(tmpl, :pages)[0], :list))
+  list.each { |c| iv(c, :parameters).replace([0, map, x, y, 2, 1]) if iv(c, :code) == 201 }
+  iv(c = list.find { |cc| iv(cc, :code) == 250 }, :parameters)[0].instance_variable_set(:@name, "Stairs") if list.find { |cc| iv(cc, :code) == 250 }
+  pg = iv(ev, :pages)[0]
+  setv(pg, list: list, trigger: 1)
+end
+IDS.each_cons(2) do |(fa, upper), (fb, lower)|
+  fu = format("game/Data/Map%03d.rxdata", upper); fl = format("game/Data/Map%03d.rxdata", lower)
+  next unless File.exist?(fu) && File.exist?(fl)
+  mu = Marshal.load(File.binread(fu)); ml = Marshal.load(File.binread(fl))
+  downs = iv(mu, :events).values.select { |e| iv(e, :name).start_with?("Ladder down") }
+  ups = iv(ml, :events).values.select { |e| iv(e, :name).start_with?("Ladder up") }
+  downs.each do |d|
+    u = ups.min_by { |e| (iv(e, :x) - iv(d, :x)).abs + (iv(e, :y) - iv(d, :y)).abs }
+    next unless u && (iv(u, :x) - iv(d, :x)).abs + (iv(u, :y) - iv(d, :y)).abs <= 2
+    go_to(d, exit_t, lower, iv(u, :x), iv(u, :y) + 1)
+    go_to(u, exit_t, upper, iv(d, :x), iv(d, :y) + 1)
+  end
+  File.binwrite(fu, Marshal.dump(mu)); File.binwrite(fl, Marshal.dump(ml))
+end
 
 infos = Marshal.load(File.binread("game/Data/MapInfos.rxdata"))
 info = infos[ID] || deep(infos[120]).tap { |x| setv(x, order: infos.values.map { |i| iv(i, :order) }.max + 1) }
