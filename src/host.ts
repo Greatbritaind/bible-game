@@ -1,3 +1,4 @@
+import { mixAnswers } from "./mix";
 // The teacher's page for class sessions: start a session to get a 4-digit code, watch who joined,
 // and end it. Students join from the game (☰ → 👥 Join class).
 import "@fontsource/atkinson-hyperlegible/400.css";
@@ -918,7 +919,7 @@ $("fc-auto").onclick = () => {
 async function fcAsk() {
   if (!fc || fc.state === "ask" || fc.state === "done") return;
   if (fc.qn >= fc.order.length) return void fcFinish("Out of questions!");
-  const q = fc.qs[fc.order[fc.qn]];
+  const q = mixAnswers(fc.qs[fc.order[fc.qn]]);
   fc.qn++;
   fc.cur = q;
   fc.state = "ask";

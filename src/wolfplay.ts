@@ -1,3 +1,4 @@
+import { mixAnswers } from "./mix";
 // Wolves Among the Sheep (students): the role card, the task questions, scattering, meetings and
 // voting. The rules and the database layout are in wolves.ts; the teacher's page runs the game.
 import type { ClassPlay } from "./mp";
@@ -242,7 +243,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (!g.qs.length) { play.gcClosed(false); return; }
     cardOpen = true;
     const qi = pickQ(g.qs.length);
-    const q = g.qs[qi];
+    const q = mixAnswers(g.qs[qi]);
     const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
     const head = p("wolf-card-title", `🛠️ ${station || "Task"}${inline ? ` · ${workDone[station] ?? 0}/${LONG_STEPS}` : ""}`);
     const quest = p("wolf-card-q", q.q);
