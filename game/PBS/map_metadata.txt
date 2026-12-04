@@ -608,4 +608,8 @@ MapPosition = 2,16,3
 [143]   # Wolves: Synagogue
 Name = Wolves village
 MapPosition = 2,16,3
-
+#-------------------------------
+[145]   # Hideout Cave 1F
+Name = Hideout Cave
+BattleBack = cave1
+Environment = Cave
