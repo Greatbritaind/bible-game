@@ -320,6 +320,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     coolUntil = now + (owned.has("paws") ? QUICK_COOLDOWN_MS : SCATTER_COOLDOWN_MS);
     acts.tag = { seq: acts.tag.seq + 1, to: target };
     scatters++;
+    play.wolfPounce();
     save();
     tell(`🐺 You scattered ${name(target)}!`);
   };
@@ -380,6 +381,42 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     voice.say("The market. Spend your stars.");
   }
   play.onWolfShop = () => shop();
+
+  // ---- scattered! (after the game knocks you over: a scary picture, then you're a ghost)
+  const scare = document.createElement("div");
+  scare.className = "wolf-scare";
+  scare.hidden = true;
+  document.body.append(scare);
+  play.onWolfScared = () => {
+    if (work) stopWork("");
+    if (cardOpen) { cardOpen = false; card.hidden = true; }
+    scare.replaceChildren(Object.assign(document.createElement("div"), { className: "wolf-scare-wolf", textContent: "🐺" }),
+      Object.assign(document.createElement("p"), { className: "wolf-scare-big", textContent: "SCATTERED!" }),
+      Object.assign(document.createElement("p"), { className: "wolf-scare-small", textContent: "A wolf got you. You're a ghost now." }));
+    scare.hidden = false;
+    scare.classList.remove("go");
+    void scare.offsetWidth;
+    scare.classList.add("go");
+    voice.say("Scattered! A wolf got you.");
+    window.setTimeout(() => { scare.hidden = true; }, 2600);
+  };
+
+  // ---- GAME OVER: the screen goes dark, the words zoom in, then the summary
+  const over = document.createElement("div");
+  over.className = "wolf-over";
+  over.hidden = true;
+  document.body.append(over);
+  function gameOver(g: WolfGame, then: () => void) {
+    over.replaceChildren(Object.assign(document.createElement("p"), { className: "wolf-over-big", textContent: "GAME OVER" }),
+      Object.assign(document.createElement("p"), { className: "wolf-over-small", textContent: g.winner === "wolves" ? "🐺 The wolves win!" : g.winner === "sheep" ? "🐑 The sheep win!" : "" }));
+    over.hidden = false;
+    over.classList.remove("go", "out");
+    void over.offsetWidth;
+    over.classList.add("go");
+    voice.say(`Game over! ${g.winner === "wolves" ? "The wolves win!" : g.winner === "sheep" ? "The sheep win!" : ""}`);
+    window.setTimeout(() => over.classList.add("out"), 3600);
+    window.setTimeout(() => { over.hidden = true; then(); }, 4300);
+  }
 
   // ---- the night: how far I can see (bigger with a lantern or as a ghost), running shoes
   function look() {
@@ -470,7 +507,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (g.state !== "join" && !role) void learnRole(g);
     play.setGameName(g.state !== "done" && g.names[me()] ? g.names[me()] : "");
     if (g.state === "done" && cardOpen) { card.hidden = true; cardOpen = false; play.gcClosed(false); }
-    if (g.state === "done" && summaryFor !== g.id && role) { summaryFor = g.id; summary(g); }
+    if (g.state === "done" && summaryFor !== g.id && role) { summaryFor = g.id; if (work) stopWork(""); gameOver(g, () => { if (w()?.id === g.id) summary(g); }); }
     box.hidden = false;
     const L: HTMLElement[] = [];
     const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });

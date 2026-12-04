@@ -44,6 +44,8 @@ export class WolfHost {
   private stops: (() => void)[] = [];
   private timer = 0;
   private busy = false;
+  /** the last scatter won it for the wolves: a few seconds for it to sink in before GAME OVER */
+  private ending = false;
   onChange: () => void = () => {};
 
   constructor(private db: HostDB, private code: string, private o: WolfOpts) {
@@ -149,7 +151,9 @@ export class WolfHost {
   // ---- what the students did
   private async onActs(all: Record<string, WolfActs>) {
     const g = this.g;
+    if (this.ending) return;
     let changed = false;
+    let scattered = false;
     for (const [u, a] of Object.entries(all)) {
       const s = this.seen[u];
       if (a?.score) this.scores[u] = { r: Number(a.score.r) | 0, n: Number(a.score.n) | 0 };
@@ -179,6 +183,7 @@ export class WolfHost {
             g.asleep[to] = { n: this.nm(to), m: Number(p.m) | 0, x: Number(p.x) | 0, y: Number(p.y) | 0, s: String(p.s ?? SPRITE), body: true } as Sleeper;
             this.say(`🐺 ${this.nm(u)} scattered ${this.nm(to)}.`);
             changed = true;
+            scattered = true;
           }
         }
         // found someone asleep
@@ -201,14 +206,18 @@ export class WolfHost {
       // a vote
       if (g.state === "vote" && g.meeting && a.vote?.meeting === g.meeting.id && this.awake(u)) this.votes[u] = String(a.vote.to);
     }
-    if (changed && !(await this.checkWin())) await this.write();
+    if (changed && scattered && this.count("wolf") > 0 && this.count("wolf") >= this.count("sheep")) {
+      this.ending = true;
+      await this.write();
+      window.setTimeout(() => void this.checkWin(), 6000);
+    } else if (changed && !(await this.checkWin())) await this.write();
     this.onChange();
   }
 
   // ---- meetings
   async meeting(why: string) {
     const g = this.g;
-    if (g.state !== "play") return;
+    if (g.state !== "play" || this.ending) return;
     const now = this.db.now();
     g.meeting = { id: now.toString(36), why, talkEnds: now + this.o.talkS * 1000, voteEnds: now + (this.o.talkS + this.o.voteS) * 1000 };
     g.state = "meeting";

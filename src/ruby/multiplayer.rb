@@ -401,7 +401,7 @@ module RTJMP
       @wolf_on = false
       @queue.reject! { |q| %w[wolf_go wolf_meet wolf_sleep].include?(q["k"]) }
       @queue << m
-    when "wolf_meet", "wolf_sleep", "wolf_scatter" then @queue << m
+    when "wolf_meet", "wolf_sleep", "wolf_scatter", "wolf_pounce" then @queue << m
     when "wolf_freeze" then @wolf_frozen = m["on"] ? true : false
     when "wolf_bodies" then @wolf_bodies = (m["list"].is_a?(Array) ? m["list"] : [])
     when "wolf_skin"
@@ -462,6 +462,7 @@ module RTJMP
     when "wolf_back" then run_wolf_back
     when "wolf_meet" then run_wolf_meet(m["i"].to_i, m["of"].to_i)
     when "wolf_scatter" then run_wolf_scatter(m["x"].to_i, m["y"].to_i)
+    when "wolf_pounce" then run_wolf_pounce
     when "wolf_sleep" then run_wolf_sleep(m["body"] != false)
     when "hold" then run_hold(m["free"] == true)
     when "free" then run_free
@@ -1142,14 +1143,63 @@ module RTJMP
   def self.run_wolf_sleep(body)
     return if @wolf_asleep
     @wolf_asleep = true
-    $game_player.opacity = 130
-    $game_player.through = true
     if body
-      pbMessage(_INTL("\\se[Battle effect message]Zzz... A wolf got you!\nYou fell asleep."))
+      # knocked over: a hit, a hop, then lying flat for a moment...
+      pbSEPlay("Battle damage super") rescue nil
+      $game_screen.start_shake(7, 9, 16) rescue nil
+      $game_screen.start_flash(Color.new(200, 0, 0, 200), 14) rescue nil
+      $game_player.jump(0, 0) rescue nil
+      wait_secs(0.45)
+      pbSEPlay("Pkmn faint") rescue nil
+      wait_secs(2.0) { lie_down(true) }
+      # ...then the scare on the page, then fade to black and back as a ghost
+      RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "wolf_scared" }))
+      wait_secs(2.6) { lie_down(true) }
+      pbFadeOutIn do
+        lie_down(false)
+        $game_player.opacity = 130
+        $game_player.through = true
+      end
     else
+      $game_player.opacity = 130
+      $game_player.through = true
       pbMessage(_INTL("You were sent out of the village."))
     end
     pbMessage(_INTL("You're a ghost now. Walk anywhere\nand keep doing tasks to help the sheep!"))
+  end
+
+  # the wolf's pounce (on the wolf's own screen)
+  def self.run_wolf_pounce
+    pbSEPlay("Battle damage normal") rescue nil
+    $game_screen.start_shake(4, 9, 8) rescue nil
+    $game_player.jump(0, 0) rescue nil
+    wait_secs(0.4)
+  end
+
+  # wait (the map keeps moving), doing something every frame
+  def self.wait_secs(s)
+    t = now + s
+    while now < t
+      Graphics.update
+      Input.update
+      pbUpdateSceneMap rescue nil
+      yield if block_given?
+    end
+  end
+
+  # the player's own picture lying on its side (or back up)
+  def self.lie_down(on)
+    ss = ($scene.spriteset rescue nil)
+    sp = (ss&.instance_variable_get(:@character_sprites) || []).find { |c| c.character == $game_player }
+    return unless sp
+    if on
+      sp.ox = sp.src_rect.width / 2
+      sp.oy = sp.src_rect.height / 2
+      sp.angle = 90
+      sp.y = $game_player.screen_y - 12
+    else
+      sp.angle = 0
+    end
   end
 
   def self.wolf_frozen? = @wolf_frozen == true && @wolf_on == true && wolf_here?

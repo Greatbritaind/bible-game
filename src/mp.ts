@@ -689,6 +689,10 @@ export class ClassPlay {
   onWolfAlarm: () => void = () => {};
   /** the market tent on the wolves map (the card closes with gcClosed) */
   onWolfShop: () => void = () => {};
+  /** I was just scattered (the game has knocked me over): the scary picture */
+  onWolfScared: () => void = () => {};
+  /** my pounce (the game hops and shakes) */
+  wolfPounce() { this.send({ k: "wolf_pounce" }); }
   private wolfIn = "";
   private wolfBackTimer = 0;
   private wolfSent = "";
@@ -825,6 +829,7 @@ export class ClassPlay {
     if (k === "wolf_act") { this.onWolfAct(String(m.target ?? ""), !!m.body); return; }
     if (k === "wolf_alarm") { this.onWolfAlarm(); return; }
     if (k === "wolf_shop") { this.onWolfShop(); return; }
+    if (k === "wolf_scared") { this.onWolfScared(); return; }
     if (k === "ack") {
       const upto = Number(m.id);
       this.inbox = this.inbox.filter((x) => x.id > upto);

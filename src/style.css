@@ -979,3 +979,23 @@ kbd {
 .wolf-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 12px; font: inherit; text-align: left; color: #1b2347; background: #fff; border: 3px solid #1b2347; border-radius: 8px; cursor: pointer; }
 .wolf-item b { font-size: 18px; } .wolf-item span { grid-column: 1; font-size: 15px; } .wolf-item em { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-style: normal; font-weight: 700; font-size: 18px; }
 .wolf-item:disabled { opacity: .5; cursor: default; } .wolf-item:not(:disabled):hover { background: #fff3d6; }
+
+/* Wolves: scattered! (the scare) and GAME OVER */
+.wolf-scare { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; text-align: center; pointer-events: none; background: radial-gradient(circle at 50% 45%, rgba(170, 0, 0, .92), rgba(20, 0, 0, .97) 70%); }
+.wolf-scare.go { animation: wolfScareIn .18s ease-out, wolfScareOut .5s ease-in 2.1s forwards; }
+.wolf-scare-wolf { font-size: clamp(140px, 34vw, 320px); line-height: 1; filter: drop-shadow(0 0 30px #000); }
+.wolf-scare.go .wolf-scare-wolf { animation: wolfLunge .35s cubic-bezier(.2, 1.6, .4, 1), wolfShake .09s linear .35s 12; }
+.wolf-scare-big { margin: 8px 0 0; font-size: clamp(44px, 11vw, 110px); font-weight: 900; letter-spacing: .06em; color: #fff; text-shadow: 4px 4px 0 #000, 0 0 24px #f00; }
+.wolf-scare-small { margin: 6px 0 0; font-size: clamp(18px, 3vw, 28px); font-weight: 700; color: #ffd9d9; }
+@keyframes wolfScareIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wolfScareOut { to { opacity: 0; } }
+@keyframes wolfLunge { from { transform: scale(.1) rotate(-20deg); } to { transform: scale(1) rotate(0); } }
+@keyframes wolfShake { 0% { transform: translate(-6px, 3px); } 50% { transform: translate(6px, -3px); } 100% { transform: translate(-6px, 3px); } }
+.wolf-over { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; text-align: center; pointer-events: none; background: #000; opacity: 0; }
+.wolf-over.go { animation: wolfScareIn .5s ease-out forwards; }
+.wolf-over.out { opacity: 1; animation: wolfScareOut .6s ease-in forwards; }
+.wolf-over-big { margin: 0; font-size: clamp(56px, 14vw, 150px); font-weight: 900; letter-spacing: .08em; color: #fff3c4; text-shadow: 5px 5px 0 #7a1c12; }
+.wolf-over.go .wolf-over-big { animation: wolfZoom 1s cubic-bezier(.2, .9, .3, 1) .45s both; }
+.wolf-over-small { margin: 14px 0 0; font-size: clamp(24px, 5vw, 46px); font-weight: 800; color: #fff; }
+.wolf-over.go .wolf-over-small { animation: wolfScareIn .6s ease-out 1.5s both; }
+@keyframes wolfZoom { from { opacity: 0; transform: scale(3.2); filter: blur(14px); } to { opacity: 1; transform: scale(1); filter: blur(0); } }
