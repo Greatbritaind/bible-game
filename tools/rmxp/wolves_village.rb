@@ -199,6 +199,7 @@ ev[6] = task_ev(6, 10, 4, "Wipe the table")
 
 # 143 Synagogue: Capernaum's synagogue without the benches (more room for meetings)
 m = new_map(143, 81, "Wolves: Synagogue")
+setv(m, autoplay_bgm: false)   # (quiet inside: multiplayer.rb stops the music and starts it again outside)
 n = cells_of(m)
 [7, 8, 14, 15].each { |x| (17..23).each { |y| n[at(m, x, y, 1)] = 0 } }
 n[at(m, 7, 16, 2)] = 0

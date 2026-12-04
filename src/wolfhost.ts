@@ -2,7 +2,7 @@
 // It hands out the sealed roles, counts tasks, checks scatters, runs meetings and votes, and
 // decides who wins. The database calls come in through HostDB so this can be tested on its own.
 import type { GCQuestion as GCQ } from "./mp";
-import { hideMazeJobs, BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
+import { hideMazeJobs, MEET_GAP_MS, BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
 
 export interface HostDB {
   set(path: string, v: unknown): Promise<void>;
@@ -64,6 +64,8 @@ export class WolfHost {
       for (const [uid, x] of Object.entries((v ?? {}) as Record<string, { key?: string; n?: string }>)) {
         if (!x?.key) continue;
         this.keys[uid] = String(x.key);
+        // joined after the roles were handed out: a sheep
+        if (this.g.state !== "join" && this.g.state !== "done" && !this.roles[uid]) { void this.lateSheep(uid, String(x.n ?? "")); continue; }
         // names: picked in the join step, first come first served (no two alike)
         const want = cleanName(String(x.n ?? ""));
         if (this.g.state !== "join" || !nameOk(want) || this.g.names[uid] === want) continue;
@@ -121,7 +123,7 @@ export class WolfHost {
         const voters = Object.keys(this.roles).filter((u) => this.awake(u));
         if (now >= g.meeting.voteEnds || voters.every((u) => this.votes[u])) await this.tally();
       } else if (g.state === "result" && now >= g.ends) {
-        if (!(await this.checkWin())) { g.state = "play"; g.result = null; g.calm = now + CALM_MS; await this.write(); }
+        if (!(await this.checkWin())) { g.state = "play"; g.result = null; g.calm = now + CALM_MS; g.meetOk = now + MEET_GAP_MS; await this.write(); }
       }
     } finally { this.busy = false; }
     this.onChange();
@@ -143,10 +145,28 @@ export class WolfHost {
     this.g.state = "play";
     this.g.starts = this.db.now() + COUNTDOWN_MS;
     this.g.calm = this.g.starts + CALM_MS;
+    this.g.meetOk = this.g.starts + 20000;
     this.say(`Roles handed out: ${n} players, ${wolvesN} ${wolvesN > 1 ? "wolves" : "wolf"} (${wolves.map(this.nm).join(", ")}).`);
     await this.write();
   }
   nm = (u: string) => this.g.names[u] || this.o.name(u);
+
+  /** a student who joins mid-game is a sheep (their name: the one they asked for, if it's free) */
+  private async lateSheep(u: string, asked: string) {
+    if (this.roles[u] || !this.keys[u]) return;
+    this.roles[u] = "sheep";
+    const taken = (n: string) => Object.entries(this.g.names).some(([v, x]) => v !== u && x.toLowerCase() === n.toLowerCase());
+    let n = cleanName(asked);
+    if (!nameOk(n)) n = cleanName(this.o.name(u)) || "Sheep";
+    for (let i = 2; taken(n); i++) n = `${cleanName(asked) || cleanName(this.o.name(u)) || "Sheep"}`.slice(0, 10) + i;
+    this.g.names[u] = n;
+    this.g.sealed[u] = await seal(this.keys[u], "sheep");
+    this.seen[u] = { tag: 0, report: 0, alarm: 0, tasks: new Set(), help: 0, dark: 0 };
+    this.g.tasksGoal += BAR_EACH;
+    this.say(`🐑 ${n} joined late: a sheep.`);
+    await this.write();
+    this.onChange();
+  }
 
   // ---- what the students did
   private async onActs(all: Record<string, WolfActs>) {
@@ -200,13 +220,13 @@ export class WolfHost {
         if ((a.report?.seq ?? 0) > s.report) {
           s.report = a.report.seq;
           const b = g.asleep[String(a.report.body)];
-          if (this.awake(u) && b?.body && this.nearSpot(u, b.m, b.x, b.y, 2)) { await this.meeting(`${this.nm(u)} found ${b.n} asleep!`); return; }
+          if (this.awake(u) && b?.body && this.db.now() >= (g.meetOk ?? 0) - 2000 && this.nearSpot(u, b.m, b.x, b.y, 2)) { await this.meeting(`${this.nm(u)} found ${b.n} asleep!`); return; }
         }
         // the alarm
         if ((a.alarm?.seq ?? 0) > s.alarm) {
           s.alarm = a.alarm.seq;
           const used = this.alarmsUsed.get(u) ?? 0;
-          if (this.awake(u) && used < 1 + Math.min(3, Number(a.bells) | 0)) { this.alarmsUsed.set(u, used + 1); await this.meeting(`${this.nm(u)} rang the alarm!`); return; }
+          if (this.awake(u) && this.db.now() >= (g.meetOk ?? 0) - 2000 && used < 1 + Math.min(3, Number(a.bells) | 0)) { this.alarmsUsed.set(u, used + 1); await this.meeting(`${this.nm(u)} rang the alarm!`); return; }
         }
       } else {
         s.tag = Math.max(s.tag, a.tag?.seq ?? 0);

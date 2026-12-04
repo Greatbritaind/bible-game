@@ -199,6 +199,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (learning) return;
     const sealed = g.sealed[me()];
     if (!sealed) { if (g.state !== "join") role = "late"; return; }
+    // (joined late: the teacher's page makes them a sheep in a moment)
     learning = true;
     const text = await unseal(key, sealed);
     learning = false;
@@ -365,6 +366,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (g.asleep[me()]) { if (body) tell("👻 Ghosts can't call meetings."); return; }
     if (body) {
       if (!g.asleep[target]?.body) return;
+      if (play.now() < (g.meetOk ?? 0)) { tell(`⏳ Too soon for another meeting. Try again in ${Math.ceil(((g.meetOk ?? 0) - play.now()) / 1000)} seconds.`); return; }
       acts.report = { seq: acts.report.seq + 1, body: target };
       save();
       tell(`📢 You found ${name(target)} asleep! Meeting!`);
@@ -388,6 +390,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const g = w();
     if (!g || g.state !== "play" || !role || role === "late") return;
     if (g.asleep[me()]) { tell("👻 Ghosts can't ring the alarm."); return; }
+    if (play.now() < (g.meetOk ?? 0)) { tell(`⏳ Too soon for another meeting. Try again in ${Math.ceil(((g.meetOk ?? 0) - play.now()) / 1000)} seconds.`); return; }
     if (alarmsLeft <= 0) { tell(owned.has("bell") ? "You've used all your alarms this game." : "You already rang the alarm this game. (A 🔔 Bell from the market gives you one more.)"); return; }
     alarmsLeft--;
     acts.alarm = { seq: acts.alarm.seq + 1 };
@@ -580,7 +583,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const g = w();
     if (!g || !play.joined || !g.map) { inGame(false); box.hidden = true; card.hidden = true; count.hidden = true; jobsBox.hidden = true; if (marksSent !== "[]") { marksSent = "[]"; play.wolfMarks([]); } play.setGameName(""); if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
     if (g.id !== gid) { void startGame(g); }
-    if (g.state !== "join" && !role) void learnRole(g);
+    if (g.state !== "join" && (!role || (role === "late" && g.sealed[me()]))) void learnRole(g);
     play.setGameName(g.state !== "done" && g.names[me()] ? g.names[me()] : "");
     if (g.state === "done" && cardOpen) { card.hidden = true; cardOpen = false; play.gcClosed(false); }
     if (g.state === "done" && summaryFor !== g.id && role) { summaryFor = g.id; if (work) stopWork(""); gameOver(g, () => { if (w()?.id === g.id) summary(g); }); }

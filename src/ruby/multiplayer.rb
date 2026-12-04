@@ -117,6 +117,17 @@ module RTJMP
     update_dark
     update_marks
     update_maze_spots
+    # the synagogue (wolves, map 143) is quiet: the music stops inside and comes back outside
+    if @music_map != $game_map.map_id
+      if $game_map.map_id == 143
+        @quiet_bgm = $game_system.playing_bgm rescue nil
+        pbBGMFade(0.6) rescue nil
+      elsif @music_map == 143 && @quiet_bgm
+        pbBGMPlay(@quiet_bgm) rescue nil
+        @quiet_bgm = nil
+      end
+      @music_map = $game_map.map_id
+    end
     # the class character only in the class games (and only while in class): put the player's own
     # look back as soon as that's no longer true (also after loading a save made with it on)
     want = wolf_skin

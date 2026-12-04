@@ -726,6 +726,7 @@ export class ClassPlay {
       wolves: Array.isArray(v.wolves) ? (v.wolves as unknown[]).map(String) : [],
       calm: Number(v.calm) || 0,
       starts: Number(v.starts) || 0,
+      meetOk: Number(v.meetOk) || 0,
       ending: v.ending === true,
       maze: v.maze && typeof v.maze === "object" ? Object.fromEntries(Object.entries(v.maze as Json).map(([k, x]) => [k, String(x)])) : {},
       dark: v.dark && typeof v.dark === "object" ? { id: String((v.dark as Json).id ?? ""), at: Number((v.dark as Json).at) || 0, until: Number((v.dark as Json).until) || 0 } : null,

@@ -27,6 +27,8 @@ export const WOLF_MAP = 137;
 export const WOLF_MAPS = [137, 138, 139, 140, 141, 142, 143, 144];
 /** the synagogue: where meetings happen */
 export const MEET_MAP = 143;
+/** students can't call another meeting (alarm or report) until this long after the last one */
+export const MEET_GAP_MS = 45000;
 /** the countdown after everyone is spread out over the village */
 export const COUNTDOWN_MS = 6000;
 /** where students are spread out when the game starts (open village tiles, 4+ steps apart) */
@@ -130,6 +132,8 @@ export interface WolfGame {
   calm: number;
   /** when the game really starts (everyone is spread out, then a countdown) */
   starts: number;
+  /** students can call a meeting (alarm, report) from then on */
+  meetOk?: number;
   /** the hedge maze: hiding place number -> the job hidden there this game */
   maze?: Record<string, string>;
   /** a wolf's Blackout: the sheep's lights flicker from `at`, are out until `until` */
