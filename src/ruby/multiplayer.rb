@@ -207,9 +207,9 @@ module RTJMP
       tag.x = g.screen_x - NAME_W / 2
       tag.y = g.screen_y - 70
       tag.z = 3500
-      # the wolves' night: classmates out of the light can't be seen
+      # the wolves' night: classmates out of the light are as dim as the map (the dark covers them);
+      # their names only show in the light
       seen = lit(g.screen_x, g.screen_y - 16)
-      sp.opacity = (255 * seen).round
       tag.visible = sp.visible && seen > 0.05
       tag.opacity = (255 * seen).round
       update_work_bar(uid, g, sp, seen)
@@ -1295,9 +1295,6 @@ module RTJMP
       zz.x = ch.screen_x + 4
       zz.y = ch.screen_y - 46 + ((Graphics.frame_count / 20) % 2) * 3
       zz.z = sp.z + 1
-      seen = lit(ch.screen_x, ch.screen_y - 16)
-      sp.opacity = (255 * seen).round
-      zz.opacity = (255 * seen).round
     end
   end
 
