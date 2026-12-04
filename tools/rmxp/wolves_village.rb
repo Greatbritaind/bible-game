@@ -95,6 +95,7 @@ ev[1] = exit_ev(1, 5, 7, 20, 7)
 ev[2] = task_ev(2, 4, 1, "Put away the dishes")
 ev[3] = task_ev(3, 5, 1, "Put away the dishes")
 ev[4] = torch_ev(4, 10, 6, 3)
+EAST = m
 
 # 138 West house: house 80 turned left-to-right (x -> 12 - x; furniture keeps its own picture)
 m = new_map(138, 80, "Wolves: West House")
@@ -130,6 +131,31 @@ ev[1] = exit_ev(1, 7, 7, 8, 7)
 ev[2] = task_ev(2, 2, 4, "Set the table")
 ev[3] = task_ev(3, 3, 4, "Set the table")
 ev[4] = torch_ev(4, 2, 6, 3)
+
+# Back doors for the two top houses (the same doorway as Eli's back door in Nazareth): on the back
+# wall where the windows were. They let out onto the path along the village fence beside the house
+# (there's no room behind the houses: the roofs touch the fence).
+ELI_BACK = iv(load_map(113), :events)[6]
+def back_door(m, x0, ev, id, out_x, out_dir)
+  c = cells_of(m)
+  w, h = iv(m, :width), iv(m, :height)
+  [[389, 390, 391], [397, 398, 399]].each_with_index do |row, y|
+    row.each_with_index do |v, i|
+      x = x0 + i
+      c[x + y * w] = y == 0 ? 1399 : 1407          # the wall under it
+      c[x + y * w + w * h] = v
+      c[x + y * w + 2 * w * h] = 0                 # (the windows go)
+    end
+  end
+  put_cells(m, c)
+  e = deep(ELI_BACK)
+  setv(e, id: id, name: "Back door", x: x0 + 1, y: 1)
+  iv(iv(e, :pages)[0], :list).each { |cm| setv(cm, parameters: [0, VILLAGE, out_x, 5, out_dir, 1]) if iv(cm, :code) == 201 }
+  ev[id] = e
+end
+back_door(m, 3, ev, 5, 3, 4)
+
+back_door(EAST, 7, iv(EAST, :events), 5, 25, 6)
 
 # 140 Stair house (downstairs): house 92
 m = new_map(140, 92, "Wolves: Stair House")
@@ -206,6 +232,13 @@ add.(door_ev(0, "Door Stair house upstairs", 7, 21, 141, 9, 9))
 add.(door_ev(0, "Door Long house left", 18, 23, 142, 4, 8))
 add.(door_ev(0, "Door Long house right", 23, 23, 142, 14, 8))
 add.(door_ev(0, "Door Synagogue", 14, 14, 143, 11, 24))
+# the back doors (no door picture outside, like Eli's: walk into the side of the house from the path)
+[["Back door West house", 4, 138, 4], ["Back door East house", 24, 139, 8]].each do |nm, x, map, ix|
+  e = deep(iv(load_map(112), :events)[31])
+  setv(e, name: nm, x: x, y: 5)
+  iv(iv(e, :pages)[0], :list).each { |cm| setv(cm, parameters: [0, map, ix, 2, 2, 1]) if iv(cm, :code) == 201 }
+  add.(e)
+end
 # the outside stairs: walk into them and you climb up (or down) to the upstairs door
 up = mk(0, "Stairs up", 8, 23, [], trigger: 1, tmpl: STAIR_T)
 setv(iv(up, :pages)[0], list: [
