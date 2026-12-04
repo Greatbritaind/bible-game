@@ -47,6 +47,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let myJobs: string[] = [];
   let marksSent = "";
   let summaryFor = "";
+  const doneAt: Record<string, number> = {};
   let news = "";
   let newsTimer = 0;
   let spoken = "";
@@ -524,6 +525,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const list = document.createElement("ul");
     list.className = "wolf-stats";
     stats.forEach((t) => list.append(Object.assign(document.createElement("li"), { textContent: t })));
+    window.setTimeout(() => { if (summaryFor === g.id && !card.hidden && card.contains(x)) x.click(); }, 30000);   // (goes away by itself too)
     card.replaceChildren(x, p("wolf-card-title", "Game over"), p("wolf-card-q", g.winner === "wolves" ? "🐺 The wolves win!" : g.winner === "sheep" ? "🐑 The sheep win!" : "The game ended."),
       p("wolf-card-msg", mine), list, teams);
     card.hidden = false;
@@ -577,6 +579,11 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     play.setGameName(g.state !== "done" && g.names[me()] ? g.names[me()] : "");
     if (g.state === "done" && cardOpen) { card.hidden = true; cardOpen = false; play.gcClosed(false); }
     if (g.state === "done" && summaryFor !== g.id && role) { summaryFor = g.id; if (work) stopWork(""); gameOver(g, () => { if (w()?.id === g.id) summary(g); }); }
+    // after a game: the result box goes away once everyone is back in the Game Corner
+    if (g.state === "done") {
+      doneAt[g.id] ??= play.now();
+      if (play.now() - doneAt[g.id] > 16000) { box.hidden = true; inGame(false); jobsBox.hidden = true; return; }
+    }
     box.hidden = false;
     const L: HTMLElement[] = [];
     const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
