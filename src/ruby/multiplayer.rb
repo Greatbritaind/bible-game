@@ -1602,7 +1602,8 @@ module RTJMP
 
   # free: joining a class that was already let go: start in the Game Corner with the door open
   def self.run_hold(free = false)
-    if $game_map.map_id == FC_MAP   # in a Four Corners game: they go back to the Game Corner after it
+    # in a Four Corners or Wolves game (a late joiner is sent straight in): they go back to the Game Corner after it
+    if $game_map.map_id == FC_MAP || (@wolf_on && wolf_here?)
       self.gc_return ||= GC_OUTSIDE
       self.gc_released = free
       return
