@@ -1035,3 +1035,9 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 @keyframes wolf-wait { to { width: 100%; } }
 .wolf-card .pack-ok { display: block; margin: 12px auto 2px; }
 .wolf-card-x:disabled { opacity: 0.25; cursor: default; }
+/* during play the wolves box moves into the black space at the side of the 4:3 game */
+.corners.wolves.side { top: 70px; left: auto; right: 8px; transform: none; width: clamp(200px, calc((100vw - 100vh * 4 / 3) / 2 - 16px), 300px); padding: 8px 12px; border-width: 3px; }
+.corners.wolves.side .corners-title { font-size: 13px; }
+.corners.wolves.side .corners-q { font-size: 17px; }
+.corners.wolves.side .corners-note, .corners.wolves.side .corners-news { font-size: 14px; }
+.corners.wolves.side .corners-list { grid-template-columns: 1fr; }

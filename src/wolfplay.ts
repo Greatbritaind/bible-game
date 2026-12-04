@@ -20,7 +20,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   document.body.append(box);
   const boxFold = makeMinimizable(box);
   escapeCloses();
-  // the box folds itself up once the game is going (it takes room); meetings open it again
+  // meetings open the box again if it was folded up
   let folded = "";
   // the job list (top left, like Among Us)
   const jobsBox = document.createElement("div");
@@ -315,6 +315,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     voice.say(`${q.q} ... ${q.c.map((c) => label(c)).join(". ")}`);
   }
   play.onWolfTask = (station) => ask(station);
+  if (/[?&]debug/.test(location.search)) (window as unknown as { __wolfAsk: typeof ask }).__wolfAsk = ask;
 
   // ---- long jobs: questions one after another; each right answer moves the job forward.
   // Walk away (or close the card) and the progress waits for you.
@@ -707,8 +708,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     look();
     drawJobs(g);
     inGame(true);
-    if (g.state === "play" && now > g.starts + 8000 && folded !== `${g.id}:${g.meeting?.id ?? g.calm}`) { folded = `${g.id}:${g.meeting?.id ?? g.calm}`; boxFold.set(true); }
-    if (g.state === "meeting" || g.state === "vote" || g.state === "result") boxFold.set(false);
+    // while playing, the box sits off to the side (in the black space beside the 4:3 game); meetings bring it back to the middle
+    box.classList.toggle("side", g.state === "play");
+    if ((g.state === "meeting" || g.state === "vote" || g.state === "result") && folded !== `${g.id}:${g.state}:${g.meeting?.id ?? ""}`) { folded = `${g.id}:${g.state}:${g.meeting?.id ?? ""}`; boxFold.set(false); }
     if (g.state === "meeting" && g.meeting && chargedFor !== g.meeting.id) { chargedFor = g.meeting.id; alarmCharge = 0; }   // (charge up again after every meeting)
     // the countdown once everyone is spread out
     const left = g.state === "play" ? g.starts - now : -9999;
