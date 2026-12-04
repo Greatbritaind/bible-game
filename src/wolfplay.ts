@@ -216,6 +216,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
 
   // ---- the question card (task stations)
   let cardOpen = false;
+  /** after a wrong answer, wait this long before moving on */
+  const WRONG_WAIT_MS = 4500;
   /** questions this student missed: they come back later in the game */
   let missed: number[] = [];
   let lastQ = -1;
@@ -287,7 +289,21 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
           if (!missed.includes(qi)) missed.push(qi);
           msg.textContent = `✗ Not quite. The answer is: ${label(q.c[q.a])}.${inline ? "" : " Try this spot again!"}`;
           voice.say(`Not quite. The answer is ${label(q.c[q.a])}.`);
-          setTimeout(close, 3200);
+          // a short wait so the right answer gets read, with a bar that fills up first
+          x.disabled = true;
+          const bar = Object.assign(document.createElement("div"), { className: "wolf-wait" });
+          const fill = document.createElement("i");
+          fill.style.animationDuration = `${WRONG_WAIT_MS}ms`;
+          bar.append(fill);
+          card.append(bar);
+          setTimeout(() => {
+            if (card.hidden || !bar.isConnected) return;
+            x.disabled = false;
+            const ok = Object.assign(document.createElement("button"), { type: "button", className: "pack-ok", textContent: "Got it" });
+            ok.onclick = close;
+            bar.replaceWith(ok);
+            ok.focus();
+          }, WRONG_WAIT_MS);
         }
       };
       list.append(b);

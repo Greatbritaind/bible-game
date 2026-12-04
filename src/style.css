@@ -1029,3 +1029,9 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .corners.min > :not(.box-min):not(.corners-title):not(.corners-news), .wolf-jobs.min > :not(.box-min):not(.wolf-jobs-title) { display: none !important; }
 .corners.min { width: auto; min-width: 260px; padding-right: 46px; }
 .wolf-jobs.min { width: auto; padding-right: 46px; }
+/* after a wrong answer: a bar fills, then "Got it" lets them move on */
+.wolf-wait { height: 12px; margin: 12px auto 2px; width: 80%; border: 2px solid #1b2347; border-radius: 8px; background: #f3ead2; overflow: hidden; }
+.wolf-wait i { display: block; height: 100%; width: 0; background: #e0a23a; animation: wolf-wait linear forwards; }
+@keyframes wolf-wait { to { width: 100%; } }
+.wolf-card .pack-ok { display: block; margin: 12px auto 2px; }
+.wolf-card-x:disabled { opacity: 0.25; cursor: default; }
