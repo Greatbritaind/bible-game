@@ -1270,11 +1270,9 @@ module RTJMP
       pbFadeOutIn do
         lie_down(false)
         $game_player.opacity = 130
-        $game_player.through = true
       end
     else
       $game_player.opacity = 130
-      $game_player.through = true
       pbMessage(_INTL("You were sent out of the village.")) unless @wolf_over
     end
     # (no ghost talk when that was the end of the game)
