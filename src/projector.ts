@@ -191,7 +191,7 @@ function renderWolves(body: HTMLElement, title: HTMLElement, time: HTMLElement) 
     d.append(el("p", "pj-label", `${head} (${list.length})`), el("p", "pj-wolf-names", list.join(" · ") || "—"));
     return d;
   };
-  lists.append(col("🐑 Still in the village", alive, "alive"), col("👻 Ghosts", ghosts, "ghosts"));
+  lists.append(col("🏠 Still in", alive, "alive"), col("👻 Ghosts", ghosts, "ghosts"));
   let top: HTMLElement;
   if (g.state === "done") {
     const wolvesWon = g.winner === "wolves";
