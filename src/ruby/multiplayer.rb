@@ -1189,8 +1189,7 @@ module RTJMP
 
   # the player's own picture lying on its side (or back up)
   def self.lie_down(on)
-    ss = ($scene.spriteset rescue nil)
-    sp = (ss&.instance_variable_get(:@character_sprites) || []).find { |c| c.character == $game_player }
+    sp = ($scene.instance_variable_get(:@spritesetGlobal)&.playersprite rescue nil)
     return unless sp
     if on
       sp.ox = sp.src_rect.width / 2
