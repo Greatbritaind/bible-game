@@ -727,6 +727,7 @@ export class ClassPlay {
       calm: Number(v.calm) || 0,
       starts: Number(v.starts) || 0,
       ending: v.ending === true,
+      maze: v.maze && typeof v.maze === "object" ? Object.fromEntries(Object.entries(v.maze as Json).map(([k, x]) => [k, String(x)])) : {},
       dark: v.dark && typeof v.dark === "object" ? { id: String((v.dark as Json).id ?? ""), at: Number((v.dark as Json).at) || 0, until: Number((v.dark as Json).until) || 0 } : null,
     } : null;
     const hideWas = JSON.stringify(Object.keys(this.wolves?.asleep ?? {}));
@@ -753,11 +754,12 @@ export class ClassPlay {
       }
       // (sent out by a vote: only once play goes on, so a vote that ends the game makes no ghost)
       const sleeping = me && (me.body || w.state === "play") ? 1 : 0;
-      const key = JSON.stringify([sleeping, bodies, frozen, w.state === "meeting" ? w.meeting?.id : ""]);
+      const key = JSON.stringify([sleeping, bodies, frozen, w.state === "meeting" ? w.meeting?.id : "", w.maze]);
       if (key !== this.wolfSent) {
         const was = this.wolfSent ? JSON.parse(this.wolfSent) : [0, [], false, ""];
         this.wolfSent = key;
         if (sleeping && !was[0]) this.send({ k: "wolf_sleep", body: me!.body, last: !!w.ending });
+        if (JSON.stringify(w.maze) !== JSON.stringify(was[4])) this.send({ k: "wolf_maze", spots: w.maze ?? {} });
         this.send({ k: "wolf_bodies", list: bodies });
         this.send({ k: "wolf_freeze", on: frozen });
         if (w.state === "meeting" && w.meeting && was[3] !== w.meeting.id) {

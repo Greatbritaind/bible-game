@@ -574,6 +574,11 @@ MapPosition = 2,16,3
 Name = Four Corners
 MapPosition = 2,13,5
 #-------------------------------
+[144]   # Wolves: Hedge Maze
+Name = Hedge Maze
+Outdoor = true
+MapPosition = 0,13,12
+#-------------------------------
 [137]   # Wolves village
 Name = Wolves Among Sheep Map
 Outdoor = true
@@ -603,9 +608,4 @@ MapPosition = 2,16,3
 [143]   # Wolves: Synagogue
 Name = Wolves village
 MapPosition = 2,16,3
-#-------------------------------
-[144]   # Wolves: Hedge Maze
-Name = Hedge Maze
-Outdoor = true
-MapPosition = 0,13,12
 

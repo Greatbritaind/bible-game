@@ -116,6 +116,7 @@ module RTJMP
     update_bodies
     update_dark
     update_marks
+    update_maze_spots
     @fc_stray = 0 unless $game_map.map_id == FC_MAP
     return if @busy
     check_fc_room if safe?
@@ -417,6 +418,7 @@ module RTJMP
       $game_player&.refresh_charset rescue nil
     when "locker_get" then send_locker
     when "pack_buy" then buy_pack(m)
+    when "wolf_maze" then @maze_spots = (m["spots"].is_a?(Hash) ? m["spots"].transform_keys(&:to_s).transform_values(&:to_s) : {})
     when "wolf_marks" then @wolf_marks = (m["list"].is_a?(Array) ? m["list"].map(&:to_s) : [])
     when "wolf_light"
       @wolf_light = m["r"].to_i.clamp(0, 12)
@@ -1234,6 +1236,36 @@ module RTJMP
     open_card({ "k" => "wolf_task", "station" => name.to_s })
   end
 
+  # ---------------------------------------------------------------- the hedge maze
+  # Each game the teacher's page hides the maze jobs at different "Maze spot N" events; the job
+  # hidden at a spot shows its picture there (a spot with nothing is just hedge and grass).
+  MAZE_PICS = { "Find the lost lamb" => ["Followers/WOOLOO", 2, true], "Pick the berries" => ["berrytree_CHERIBERRY", 8, false],
+                "Fill the water jug" => ["Object jug", 2, false] }
+  def self.maze_job(n) = @wolf_on && wolf_here? ? (@maze_spots || {})[n.to_s] : nil
+
+  def self.wolf_spot(n)
+    st = maze_job(n)
+    return wolf_task(st) if st
+    pbMessage(_INTL("Just hedges and grass here."))
+  end
+
+  def self.update_maze_spots
+    return unless on_map?
+    key = [$game_map.map_id, @wolf_on && wolf_here? ? @maze_spots : nil, Graphics.frame_count / 120]   # (again now and then, in case the events reset)
+    return if key == @maze_key
+    @maze_key = key
+    $game_map.events.each_value do |e|
+      next unless e.name.to_s =~ /\AMaze spot (\d+)/
+      pic, dir, anim = MAZE_PICS[maze_job($1).to_s]
+      e.instance_variable_set(:@character_name, pic || "")
+      e.instance_variable_set(:@tile_id, 0)
+      e.instance_variable_set(:@direction, dir || 2)
+      e.instance_variable_set(:@direction_fix, true)
+      e.instance_variable_set(:@step_anime, anim ? true : false)
+      e.instance_variable_set(:@through, pic.nil?)
+    end
+  end
+
   # the village well: draw water (a task) or ring the alarm
   def self.wolf_well
     return pbMessage(_INTL("A deep well. The water is cold.")) unless @active && @wolf_on && wolf_here?
@@ -1370,13 +1402,13 @@ module RTJMP
   # Wolves: a bouncing yellow ! over each work spot on this student's list (seen even in the dark)
   def self.update_marks
     want = on_map? && @wolf_on && wolf_here? ? (@wolf_marks || []) : []
-    key = [$game_map&.map_id, want]
+    key = [$game_map&.map_id, want, @maze_spots]
     if key != @marks_key
       @marks_key = key
       (@mark_sprites || []).each { |sp, _| sp.dispose }
       seen = {}
       @mark_sprites = want.empty? ? [] : $game_map.events.values.filter_map do |e|
-        st = e.name.to_s =~ /\ATask:\s*(.+)/ ? $1.strip : (e.name.to_s == "Well" ? "Draw water" : nil)
+        st = e.name.to_s =~ /\ATask:\s*(.+)/ ? $1.strip : e.name.to_s =~ /\AMaze spot (\d+)/ ? (@maze_spots || {})[$1] : (e.name.to_s == "Well" ? "Draw water" : nil)
         next nil unless st && want.include?(st) && !seen[st]
         seen[st] = true
         sp = Sprite.new(Spriteset_Map.viewport)

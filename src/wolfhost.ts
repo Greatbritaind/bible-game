@@ -2,7 +2,7 @@
 // It hands out the sealed roles, counts tasks, checks scatters, runs meetings and votes, and
 // decides who wins. The database calls come in through HostDB so this can be tested on its own.
 import type { GCQuestion as GCQ } from "./mp";
-import { BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
+import { hideMazeJobs, BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
 
 export interface HostDB {
   set(path: string, v: unknown): Promise<void>;
@@ -51,7 +51,7 @@ export class WolfHost {
   constructor(private db: HostDB, private code: string, private o: WolfOpts) {
     this.g = {
       id: db.now().toString(36), state: "join", map: o.map, qs: o.qs, sealed: {}, names: {}, taken: {}, asleep: {},
-      tasksDone: 0, tasksGoal: 0, ends: db.now() + JOIN_MS, meeting: null, result: null, winner: "", wolves: [], calm: 0, starts: 0,
+      tasksDone: 0, tasksGoal: 0, ends: db.now() + JOIN_MS, meeting: null, result: null, winner: "", wolves: [], calm: 0, starts: 0, maze: hideMazeJobs(),
     };
   }
   private base = () => `sessions/${this.code}`;

@@ -75,6 +75,26 @@ if File.exist?(f) && !ENV["REBUILD_TILES"]
   setv(m, data: iv(old, :data), width: iv(old, :width), height: iv(old, :height))
 end
 
+# Hiding places (dead ends): each game the teacher's page hides the maze jobs (the lost lamb, the
+# berries, the water jug) at some of them, so nobody can learn where things are. Move or add
+# "Maze spot N" events in the editor (then MAZE_SPOTS in src/wolves.ts is how many there are).
+SPOTS = [[9, 1], [19, 1], [3, 7], [13, 7], [7, 9], [19, 13], [7, 15], [1, 17], [5, 17], [13, 17], [17, 19]]
+tmpl = iv(load_map(80), :events)[1]
+ev = iv(m, :events)
+if File.exist?(f) && !ENV["REBUILD_SPOTS"] && iv(Marshal.load(File.binread(f)), :events).values.any? { |e| iv(e, :name) =~ /\AMaze spot/ }
+  ev.replace(iv(Marshal.load(File.binread(f)), :events))     # (keep Britain's spots)
+else
+  ev.clear
+  SPOTS.each_with_index do |(x, y), i|
+    e = deep(tmpl)
+    setv(e, id: i + 1, name: "Maze spot #{i + 1}", x: x, y: y)
+    pg = iv(e, :pages)[0]
+    setv(pg, trigger: 0, list: [cmd(355, 0, ["RTJMP.wolf_spot(#{i + 1})"]), cmd(0, 0, [])])
+    setv(iv(pg, :graphic), character_name: "", tile_id: 0)
+    ev[i + 1] = e
+  end
+end
+
 # joined to the village: the maze's right edge (rows 8-10) is the village's left edge (rows 12-14)
 CONN = [VILLAGE, "W", 12, ID, "E", 8]
 conns = Marshal.load(File.binread('game/Data/map_connections.dat'))

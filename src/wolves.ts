@@ -49,19 +49,30 @@ export const HELP_MAX = 8;
 /** The work spots (the map events call RTJMP.wolf_task with these names) and where they are.
  *  Long jobs take LONG_STEPS right answers in a row of questions (walk away and it waits for you);
  *  everyone near you sees your bar over your head (an alibi!). Quick jobs take one right answer. */
-export const STATIONS: { name: string; place: string; long?: boolean }[] = [
+export const STATIONS: { name: string; place: string; long?: boolean; maze?: boolean }[] = [
   { name: "Draw water", place: "Well", long: true },
   { name: "Grind the grain", place: "Stair house (upstairs)", long: true },
   { name: "Stack the pots", place: "Long house", long: true },
   { name: "Set the table", place: "West house", long: true },
   { name: "Sweep the benches", place: "Benches" },
-  { name: "Find the lost lamb", place: "Hedge maze" },
+  { name: "Find the lost lamb", place: "Hedge maze", maze: true },
+  { name: "Pick the berries", place: "Hedge maze", maze: true },
+  { name: "Fill the water jug", place: "Hedge maze", maze: true },
   { name: "Put away the dishes", place: "East house" },
   { name: "Light the fire", place: "Stair house" },
   { name: "Wipe the table", place: "Long house" },
   { name: "Put away the scrolls", place: "Synagogue" },
 ];
 export const LONG_STEPS = 4;
+/** the hedge maze's hiding places ("Maze spot 1".."Maze spot N" on map 144): each game the maze jobs
+ *  are hidden at different ones, so nobody can learn where things are */
+export const MAZE_SPOTS = 11;
+export function hideMazeJobs(): Record<string, string> {
+  const spots = Array.from({ length: MAZE_SPOTS }, (_, i) => String(i + 1)).sort(() => Math.random() - 0.5);
+  const out: Record<string, string> = {};
+  STATIONS.filter((s) => s.maze).forEach((s, i) => (out[spots[i]] = s.name));
+  return out;
+}
 export const isLong = (name: string) => !!STATIONS.find((s) => s.name === name)?.long;
 /** each student's own list: 1 long job and 3 quick ones (wolves get a pretend list to look busy) */
 export function jobsFor(gameId: string, uid: string): string[] {
@@ -119,6 +130,8 @@ export interface WolfGame {
   calm: number;
   /** when the game really starts (everyone is spread out, then a countdown) */
   starts: number;
+  /** the hedge maze: hiding place number -> the job hidden there this game */
+  maze?: Record<string, string>;
   /** a wolf's Blackout: the sheep's lights flicker from `at`, are out until `until` */
   dark?: { id: string; at: number; until: number } | null;
   /** the last scatter just won it for the wolves (game over in a moment) */
