@@ -1282,9 +1282,11 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
     entry.kind === "class" ? { code: entry.code, onEnded: () => { teacherPause(false); relock?.classOver(); }, onPause: teacherPause } : null);
   hudClick("hud-class", () => classPlay.toggle());
   hudClick("hud-emote", () => classPlay.toggleEmotes());
-  setupGameCorner(classPlay.play, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, () => classPlay.play.myName);
-  setupCorners(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel);
-  setupWolves(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel);
+  // class games: if one of them can't start on this computer, the game itself still runs
+  const tryPart = (name: string, f: () => void) => { try { f(); } catch (e) { console.error(e); toast(`⚠️ ${name} couldn't start: ${(e as Error)?.message ?? e}`, 15000); } };
+  tryPart("Game Corner", () => setupGameCorner(classPlay.play, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, () => classPlay.play.myName));
+  tryPart("Four Corners", () => setupCorners(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
+  tryPart("Wolves", () => setupWolves(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
   hudClick("hud-save", () => { if (!document.body.classList.contains("in-class-game")) void downloadSave(title); });
   hudClick("hud-full", () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -1461,6 +1463,8 @@ async function main() {
 
 main().catch((e) => {
   console.error(e);
+  // (if it failed after the start screen closed, show it: otherwise it's just a black screen)
+  if ($("start").hidden) showError("The game couldn't start.", `${(e as Error)?.message ?? e}\n${String((e as Error)?.stack ?? "").split("\n").slice(0, 4).join("\n")}\n\nTry refreshing the page.`);
   $("play-label").textContent = "Can't start";
   setStatus((e as Error).message);
   window.__done = true;
