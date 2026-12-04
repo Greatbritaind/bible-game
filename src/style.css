@@ -1043,3 +1043,13 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .corners.wolves.side .corners-list { grid-template-columns: 1fr; }
 .corners.wolves.side .corners-title { padding-right: 30px; }
 .wolf-vote:disabled { cursor: default; opacity: .55; } .wolf-vote.on:disabled { opacity: 1; }
+/* Wolves: the vote result, big (voted out... was a... WOLF!/SHEEP) */
+.wolf-reveal { position: fixed; inset: 0; z-index: 58; display: grid; place-content: center; justify-items: center; gap: 2vh; text-align: center; pointer-events: none; background: rgba(6, 8, 20, .86); opacity: 0; transition: opacity .45s; padding: 16px; }
+.wolf-reveal.show { opacity: 1; }
+.wolf-reveal.out { opacity: 0; }
+.wolf-reveal p { margin: 0; animation: wolfScareIn .6s ease-out both; }
+.wolf-reveal-big { font-size: clamp(34px, 7vw, 84px); font-weight: 900; color: #fff3c4; text-shadow: 4px 4px 0 #000; }
+.wolf-reveal-small { font-size: clamp(26px, 5vw, 56px); font-weight: 800; color: #d9e0ff; }
+.wolf-reveal-what { font-size: clamp(60px, 15vw, 170px); font-weight: 900; letter-spacing: .06em; animation: wolfZoom .9s cubic-bezier(.2, .9, .3, 1) both !important; }
+.wolf-reveal-what.wolf { color: #ff6a5a; text-shadow: 6px 6px 0 #3a0500, 0 0 30px #f00; }
+.wolf-reveal-what.sheep { color: #f4f8ff; text-shadow: 6px 6px 0 #1b2347, 0 0 30px #8fb0ff; }

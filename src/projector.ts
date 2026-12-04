@@ -199,7 +199,14 @@ function renderWolves(body: HTMLElement, title: HTMLElement, time: HTMLElement) 
     top = el("div");
     top.append(el("p", "pj-big", wolvesWon ? "🐺 The wolves win!" : "🐑 The sheep win!"), el("p", "pj-note", `The wolves were: ${w.join(" · ") || "—"}`));
   } else if (g.state === "meeting" || g.state === "vote" || g.state === "result") {
-    top = el("p", "pj-big", g.state === "vote" ? "🗳️ Voting!" : g.state === "result" ? (g.result?.skipped ? "Nobody was sent out." : `${g.result?.name ?? "Someone"} was sent out.`) : "📢 Meeting in the synagogue!");
+    if (g.state === "result" && g.result && !g.result.skipped) {
+      // the same reveal as on the students' screens: voted out... was a... WOLF!/SHEEP
+      const t = now() - (Number(g.ends) - 9000);
+      top = el("div");
+      top.append(el("p", "pj-big", `${g.result.name} was voted out.`));
+      if (t > 2200) top.append(el("p", "pj-note", `${g.result.name} was a...`));
+      if (t > 4600) top.append(el("p", "pj-winners", g.result.wolf ? "🐺 WOLF!" : "🐑 SHEEP"));
+    } else top = el("p", "pj-big", g.state === "vote" ? "🗳️ Voting!" : g.state === "result" ? "Nobody was voted out." : "📢 Meeting in the synagogue!");
   } else top = el("p", "pj-big", now() < Number(g.starts) ? "Get ready..." : "The night has begun...");
   body.replaceChildren(top, el("p", "pj-label", `🐑 Sheep's tasks: ${pct}%`), bar, lists);
 }

@@ -630,6 +630,44 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     render();
   }
 
+  // ---- the vote result, big on everyone's screen: "X was voted out." ... "X was a..." ... "WOLF!"
+  const reveal = document.createElement("div");
+  reveal.className = "wolf-reveal";
+  let revealFor = "";
+  let revealTimers: number[] = [];
+  function revealVote(id: string, r: WolfGame["result"]) {
+    if (revealFor === id || !r) return;
+    revealFor = id;
+    revealTimers.forEach(clearTimeout);
+    revealTimers = [];
+    const line = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
+    reveal.className = "wolf-reveal";
+    if (r.skipped) {
+      reveal.replaceChildren(line("wolf-reveal-big", "🤷 Nobody was voted out."));
+      voice.say("Nobody was voted out.");
+    } else {
+      reveal.replaceChildren(line("wolf-reveal-big", `${r.name} was voted out.`));
+      voice.say(`${r.name} was voted out.`);
+      revealTimers.push(window.setTimeout(() => {
+        reveal.append(line("wolf-reveal-small", `${r.name} was a...`));
+        voice.say(`${r.name} was a`);
+      }, 2200));
+      revealTimers.push(window.setTimeout(() => {
+        reveal.append(line(`wolf-reveal-what ${r.wolf ? "wolf" : "sheep"}`, r.wolf ? "🐺 WOLF!" : "🐑 SHEEP"));
+        voice.say(r.wolf ? "Wolf!" : "Sheep.");
+      }, 4600));
+    }
+    document.body.append(reveal);
+    requestAnimationFrame(() => reveal.classList.add("show"));
+  }
+  function revealDone() {
+    if (!reveal.isConnected || reveal.classList.contains("out")) return;
+    revealTimers.forEach(clearTimeout);
+    revealTimers = [];
+    reveal.classList.add("out");
+    window.setTimeout(() => { reveal.remove(); reveal.className = "wolf-reveal"; }, 500);
+  }
+
   // ---- the box
   function render() {
     const g = w();
@@ -712,9 +750,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       }
     } else if (g.state === "result") {
       const r = g.result;
-      L.push(p("corners-q", r?.skipped ? "🤷 Nobody was sent out." : `${r?.name ?? ""} was sent out of the village...`));
-      if (r && !r.skipped) L.push(p(r.wolf ? "corners-q ok" : "corners-q no", r.wolf ? "🐺 They WERE a wolf!" : "🐑 They were NOT a wolf."));
-      say(`res${g.meeting?.id}`, r?.skipped ? "Nobody was sent out." : `${r?.name} was sent out. ${r?.wolf ? "They were a wolf!" : "They were not a wolf."}`);
+      L.push(p("corners-q", r?.skipped ? "🤷 Nobody was sent out." : `${r?.name ?? ""} was voted out.`));
+      revealVote(`${g.id}:${g.meeting?.id ?? ""}`, r);
     } else if (role === "sheep") {
       L.push(p("corners-q", ghost ? "👻 You're asleep (a ghost)" : "🐑 You're a SHEEP"));
       L.push(p("corners-note", ghost ? "Keep doing tasks to help the sheep win!" : "Do the jobs on your list (bottom left): look for the yellow ! marks. Find someone asleep? Face them and press the action button. Spend ⭐ at the market tent."));
@@ -737,6 +774,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     look();
     drawJobs(g);
     inGame(true);
+    if (g.state !== "result") revealDone();
+    box.hidden = box.hidden || (g.state === "result" && reveal.isConnected);
     // while playing, the box sits off to the side (in the black space beside the 4:3 game); meetings bring it back to the middle
     box.classList.toggle("side", g.state === "play");
     if ((g.state === "meeting" || g.state === "vote" || g.state === "result") && folded !== `${g.id}:${g.state}:${g.meeting?.id ?? ""}`) { folded = `${g.id}:${g.state}:${g.meeting?.id ?? ""}`; boxFold.set(false); }

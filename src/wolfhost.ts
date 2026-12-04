@@ -24,7 +24,7 @@ export interface WolfOpts {
   name: (uid: string) => string;
 }
 const JOIN_MS = 60000;        // the longest the class waits for everyone to arrive and pick a name
-const RESULT_MS = 7000;       // how long the vote result stays up
+const RESULT_MS = 9000;       // how long the vote result stays up (voted out... was a... WOLF!)
 const CALM_MS = 15000;        // no scattering right after a meeting
 const SPRITE = "";            // (the sleeper's picture comes from their spot on the map)
 
