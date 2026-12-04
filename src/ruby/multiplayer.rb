@@ -117,6 +117,15 @@ module RTJMP
     update_dark
     update_marks
     update_maze_spots
+    # the class character only in the class games (and only while in class): put the player's own
+    # look back as soon as that's no longer true (also after loading a save made with it on)
+    want = wolf_skin
+    if !@skin_checked || want != @skin_shown || @skin_map != $game_map.map_id
+      @skin_checked = true
+      @skin_shown = want
+      @skin_map = $game_map.map_id
+      $game_player.refresh_charset rescue nil
+    end
     @fc_stray = 0 unless $game_map.map_id == FC_MAP
     @wolf_stray = 0 unless wolf_here?
     return if @busy
