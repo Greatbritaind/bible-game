@@ -582,7 +582,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (g.state === "done") {
       const won = (g.winner === "sheep" && role === "sheep") || (g.winner === "wolves" && role === "wolf");
       if (won) pay(`${g.id}:win`, WIN_COINS);
-      box.hidden = true; inGame(false); jobsBox.hidden = true; count.hidden = true; workBar.hidden = true;
+      box.hidden = true; inGame(false); count.hidden = true; workBar.hidden = true;
+      look();          // (the lights come back on)
+      drawJobs(g);     // (the list and the ! marks go)
       return;
     }
     box.hidden = false;
