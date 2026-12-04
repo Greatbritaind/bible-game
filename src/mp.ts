@@ -690,6 +690,8 @@ export class ClassPlay {
   onWolves: () => void = () => {};
   /** the game asks for a task question at a station (the card closes with gcClosed) */
   onWolfTask: (station: string) => void = () => {};
+  /** the teacher is moving everyone: every card on the page closes (each module adds its own) */
+  closers: (() => void)[] = [];
   /** action button facing a classmate (uid) or a sleeping classmate (body: true) */
   onWolfAct: (target: string, body: boolean) => void = () => {};
   onWolfAlarm: () => void = () => {};
@@ -843,6 +845,7 @@ export class ClassPlay {
       else this.gcClosed(false);
       return;
     }
+    if (k === "close_cards") { for (const f of this.closers) { try { f(); } catch (e) { console.warn("close", e); } } return; }
     if (k === "wolf_task") { this.onWolfTask(String(m.station ?? "").slice(0, 60)); return; }
     if (k === "wolf_act") { this.onWolfAct(String(m.target ?? ""), !!m.body); return; }
     if (k === "wolf_alarm") { this.onWolfAlarm(); return; }

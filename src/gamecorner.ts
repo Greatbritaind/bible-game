@@ -534,6 +534,7 @@ export function setupGameCorner(play: ClassPlay, voice: { say: (t: string) => vo
     $<HTMLCanvasElement>("screen").focus();
   }
   play.onGCOpen = show;
+  play.closers.push(() => close(false));
 
   // ---------------------------------------------------------------- solo rounds
   let soloSets: SoloSet[] | null = null;

@@ -97,14 +97,21 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (summaryFor && summaryFor !== g.id) { card.hidden = true; summaryFor = ""; }
     for (const k of Object.keys(workDone)) delete workDone[k];
     stopWork("");
-    // the name from last game (this visit) goes in by itself; otherwise they pick one
-    asked = (() => { try { return sessionStorage.getItem("wolfName") ?? ""; } catch { return ""; } })();
+    // a new name every game (so nobody can tell who's who from last game)
+    asked = "";
+    nameIn.value = "";
+    nameMsg.textContent = "";
+    lastName = (() => { try { return sessionStorage.getItem("wolfName") ?? ""; } catch { return ""; } })();
     locker.refresh();
-    await play.wolfKey(g.id, key, asked);
+    await play.wolfKey(g.id, key, "");
   }
 
   // ---- picking a name for this game (no two alike; the teacher's page checks)
   let asked = "";
+  /** closes the card that is up (locker, question or market) */
+  let cardClose: (() => void) | null = null;
+  /** the name used last game: they pick a different one */
+  let lastName = "";
   let nameView = "";
   const nameIn = Object.assign(document.createElement("input"), { type: "text", maxLength: 12, placeholder: "Your name", className: "wolf-name-in", autocomplete: "off", spellcheck: false });
   const nameGo = Object.assign(document.createElement("button"), { type: "button", className: "wolf-vote", textContent: "OK" });
@@ -117,6 +124,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const n = cleanName(nameIn.value);
     if (!n) return;
     if (!nameOk(n)) { nameMsg.textContent = "Use 2 to 12 letters or numbers."; return; }
+    if (lastName && n.toLowerCase() === lastName.toLowerCase()) { nameMsg.textContent = "Pick a new name. You used that one last game!"; nameIn.value = ""; return; }
     asked = n;
     try { sessionStorage.setItem("wolfName", n); } catch { /* ignore */ }
     nameMsg.textContent = "Checking...";
@@ -189,6 +197,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
     const x = Object.assign(document.createElement("button"), { type: "button", className: "wolf-card-x", textContent: "✕" });
     const close = () => { card.hidden = true; card.classList.remove("locker"); nameView = ""; play.gcClosed(false); $<HTMLCanvasElement>("screen")?.focus(); render(); };
+    cardClose = close;
     x.onclick = close;
     const done = Object.assign(document.createElement("button"), { type: "button", className: "pack-ok", textContent: "Done" });
     done.onclick = close;
@@ -253,6 +262,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     let right = false;
     let answered = false;
     const close = () => { cardOpen = false; card.hidden = true; if (inline) inline(right, answered); else play.gcClosed(false); $<HTMLCanvasElement>("screen")?.focus(); render(); };
+    cardClose = close;
     q.c.forEach((c, i) => {
       const b = Object.assign(document.createElement("button"), { type: "button", className: `wolf-ans wa${i}`, textContent: label(c) });
       b.onclick = () => {
@@ -316,6 +326,11 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     voice.say(`${q.q} ... ${q.c.map((c) => label(c)).join(". ")}`);
   }
   play.onWolfTask = (station) => ask(station);
+  // the teacher is moving everyone: close whatever card is up (and a pack being opened)
+  play.closers.push(() => {
+    document.querySelector<HTMLButtonElement>(".wolf-pack .pack-ok")?.click();
+    if (!card.hidden && cardClose) cardClose();
+  });
   if (/[?&]debug/.test(location.search)) (window as unknown as { __wolfAsk: typeof ask }).__wolfAsk = ask;
 
   // ---- long jobs: questions one after another; each right answer moves the job forward.
@@ -428,6 +443,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     cardOpen = true;
     const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
     const close = () => { cardOpen = false; card.hidden = true; play.gcClosed(false); $<HTMLCanvasElement>("screen")?.focus(); render(); };
+    cardClose = close;
     const draw = () => {
       const list = document.createElement("div");
       list.className = "wolf-shop";

@@ -90,6 +90,7 @@ module RTJMP
     install_late unless @late_done
     @active = RGSSRuntime.call(:mp_active).to_i == 1 if @frame % 30 == 1
     poll_inbox if @frame % 10 == 0
+    update_force
     unless @active
       clear unless @ghosts.empty?
       @last = nil
@@ -154,7 +155,7 @@ module RTJMP
       $__warp = nil
       @queue << { "k" => "warp", "to" => w }
     end
-    run_queue if !@queue.empty? && safe?
+    run_queue if !@queue.empty? && (safe? || (urgent? && !@busy && RTJAutoSave.safe?(true)))   # (urgent moves don't wait for the player to stop walking)
     # the action button on a classmate (in Wolves: scatter, or find someone asleep), even mid-step
     if @active && Input.trigger?(Input::USE) && (safe? || (@wolf_on && wolf_here? && !@busy && RTJAutoSave.safe?(true)))
       @wolf_on && wolf_here? ? wolf_action : talk_to_classmate
@@ -370,6 +371,24 @@ module RTJMP
   end
 
   # ---------------------------------------------------------------- the class inbox
+  # The teacher moving everyone (to a game, a meeting, back) happens right away: any card on the page
+  # closes, and open menus and message boxes close by themselves (as if the player pressed Back)
+  URGENT = %w[gc_go fc_go fc_back wolf_go wolf_back wolf_meet wolf_unmeet wolf_sleep wolf_scatter].freeze
+  def self.urgent? = !@queue.empty? && @queue.any? { |q| URGENT.include?(q["k"]) } && !($game_temp && $game_temp.in_battle)
+  def self.rush
+    # the urgent ones go first (in the order they came)
+    hot, rest = @queue.partition { |q| URGENT.include?(q["k"]) }
+    @queue.replace(hot + rest)
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "close_cards" }))
+  end
+  # true while menus and messages are being closed for an urgent move (every other frame, so each
+  # press counts once)
+  def self.forcing_back? = @force_back == true && @frame.to_i.odd?
+  def self.update_force
+    calm = on_map? && !@busy && !@in_card && defined?(RTJAutoSave) && RTJAutoSave.safe?(true)
+    @force_back = urgent? && !calm
+  end
+
   def self.poll_inbox
     text = RGSSRuntime.call(:mp_inbox).to_s
     return if text == "~" || text.empty?
@@ -381,6 +400,7 @@ module RTJMP
       next if id <= @inbox_last
       top = id if id > top
       handle(m)
+      rush if URGENT.include?(m["k"]) && urgent?
     end
     if top > @inbox_last
       @inbox_last = top
@@ -1054,7 +1074,7 @@ module RTJMP
       return
     end
     self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction]
-    pbMessage(_INTL("\\se[GUI sel decision]Your teacher is sending everyone to the Game Corner!"))
+    pbSEPlay("GUI sel decision") rescue nil
     teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
     pbMessage(_INTL("Find a seat and read\nthe parchment on the table."))
   end
@@ -1071,7 +1091,7 @@ module RTJMP
       self.gc_return ||= GC_OUTSIDE
       self.gc_released = released if released
     end
-    pbMessage(_INTL("\\se[GUI sel decision]Four Corners!\nEveryone to the Four Corners room!"))
+    pbSEPlay("GUI sel decision") rescue nil
     teleport(FC_MAP, FC_SPOT[0], FC_SPOT[1], 2)   # (the box on the page explains the rest)
   end
 
@@ -1649,6 +1669,7 @@ module RTJMP
   # the card on the page; returns what the page said when it closed
   def self.open_card(msg)
     @gc_closed = nil
+    @rush_wait = nil
     @in_card = true
     RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump(msg))
     started = now
@@ -1656,6 +1677,7 @@ module RTJMP
       Graphics.update
       poll_inbox
       break if @gc_closed
+      break if urgent? && now - (@rush_wait ||= now) > 1.5   # (the page closes its card; don't wait long)
       break if msg["solo"].nil? && !@active && now - started > 2   # left the class while the card was up
     end
     Input.update
@@ -1782,6 +1804,8 @@ module RTJMP
   def self.install_late
     @late_done = true
     Game_Player.prepend(RTJMPFxPlayer) if defined?(Game_Player) && !(Game_Player < RTJMPFxPlayer)
+    Input.singleton_class.prepend(RTJMPRush) unless Input.singleton_class < RTJMPRush
+    Scene_Map.prepend(RTJMPRushMap) if defined?(Scene_Map) && !(Scene_Map < RTJMPRushMap)
     if defined?(MenuHandlers) && !(MenuHandlers.singleton_class < RTJMPMenu)
       MenuHandlers.singleton_class.prepend(RTJMPMenu)
       MenuHandlers.add(:pause_menu, :rtj_characters, {
@@ -1891,5 +1915,23 @@ module RTJMPFxPlayer
     val = [val + 1, 5].min if RTJMP.wolf_shoes? && !@move_route_forcing   # running shoes (wolves market)
     val = [val, 2].min if RTJMP.fx?("slow") && !@move_route_forcing
     super(val)
+  end
+end
+
+# an urgent move (see RTJMP.rush): Back is pressed for the player until menus and messages are closed
+module RTJMPRush
+  def trigger?(button)
+    return true if button == Input::B && RTJMP.forcing_back?
+    super
+  end
+end
+# ...and the pause menu can't open again while that's going on
+module RTJMPRushMap
+  def call_menu
+    if RTJMP.urgent?
+      $game_temp.menu_calling = false
+      return
+    end
+    super
   end
 end
