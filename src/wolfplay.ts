@@ -408,7 +408,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (g.asleep[me()]) { if (body) tell("👻 Ghosts can't call meetings."); return; }
     if (body) {
       if (!g.asleep[target]?.body) return;
-      if (play.now() < (g.meetOk ?? 0)) { tell(`⏳ Too soon for another meeting. Try again in ${Math.ceil(((g.meetOk ?? 0) - play.now()) / 1000)} seconds.`); return; }
+      // (finding someone asleep always calls a meeting: the 2-minute wait is only for the alarm)
       acts.report = { seq: acts.report.seq + 1, body: target };
       save();
       tell(`📢 You found ${name(target)} asleep! Meeting!`);

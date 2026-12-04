@@ -221,7 +221,7 @@ export class WolfHost {
         if ((a.report?.seq ?? 0) > s.report) {
           s.report = a.report.seq;
           const b = g.asleep[String(a.report.body)];
-          if (this.awake(u) && b?.body && this.db.now() >= (g.meetOk ?? 0) - 2000 && this.nearSpot(u, b.m, b.x, b.y, 2)) { await this.meeting(`${this.nm(u)} found ${b.n} asleep!`); return; }
+          if (this.awake(u) && b?.body && this.nearSpot(u, b.m, b.x, b.y, 3)) { await this.meeting(`${this.nm(u)} found ${b.n} asleep!`); return; }
         }
         // the alarm
         if ((a.alarm?.seq ?? 0) > s.alarm) {
