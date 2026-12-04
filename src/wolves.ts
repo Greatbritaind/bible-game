@@ -30,10 +30,7 @@ export const MEET_MAP = 143;
 /** the countdown after everyone is spread out over the village */
 export const COUNTDOWN_MS = 6000;
 /** where students are spread out when the game starts (open village tiles, 4+ steps apart) */
-export const SPAWNS: [number, number][] = [[3, 6], [3, 13], [3, 18], [3, 22], [3, 26], [5, 11], [5, 20], [6, 8], [6, 15], [6, 25], [8, 12], [9, 19],
-  [9, 26], [10, 14], [10, 22], [11, 6], [11, 10], [11, 17], [13, 19], [13, 23], [14, 26], [15, 7], [15, 11], [15, 21], [16, 16], [16, 24],
-  [17, 5], [17, 9], [17, 19], [19, 13], [19, 17], [19, 26], [21, 10], [21, 20], [21, 24], [23, 26], [24, 17], [25, 5], [25, 9], [25, 13],
-  [25, 20], [25, 24]];
+export const SPAWNS: [number, number][] = [[3, 5], [3, 9], [3, 13], [3, 20], [3, 24], [5, 16], [5, 26], [6, 4], [6, 12], [6, 21], [7, 9], [8, 18], [9, 25], [10, 11], [11, 15], [11, 20], [12, 5], [12, 24], [13, 12], [13, 18], [14, 22], [14, 26], [15, 9], [17, 7], [17, 15], [17, 21], [17, 25], [18, 4], [18, 10], [19, 17], [20, 26], [21, 9], [21, 14], [21, 21], [23, 4], [24, 11], [24, 15], [25, 8], [25, 18], [25, 24]];
 /** this student's spot: everyone gets a different one (shuffled the same way on every screen) */
 export function spawnFor(gameId: string, uids: string[], uid: string): [number, number] {
   let seed = 0;

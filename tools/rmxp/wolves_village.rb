@@ -91,7 +91,7 @@ def at(m, x, y, z) = x + y * iv(m, :width) + z * iv(m, :width) * iv(m, :height)
 # 139 East house: house 80 as it is (its leg is on the right, like the building)
 m = new_map(139, 80, "Wolves: East House")
 ev = iv(m, :events)
-ev[1] = exit_ev(1, 5, 7, 20, 7)
+ev[1] = exit_ev(1, 5, 7, 20, 8)
 ev[2] = task_ev(2, 4, 1, "Put away the dishes")
 ev[3] = task_ev(3, 5, 1, "Put away the dishes")
 EAST = m
@@ -126,13 +126,12 @@ end
 [[6, 1245], [7, 1246], [8, 1247]].each { |x, v| n[x + 6 * w + 1 * w * h] = v; n[x + 7 * w + 1 * w * h] = v + 8 }
 put_cells(m, n)
 ev = iv(m, :events)
-ev[1] = exit_ev(1, 7, 7, 8, 7)
+ev[1] = exit_ev(1, 7, 7, 8, 8)
 ev[2] = task_ev(2, 2, 4, "Set the table")
 ev[3] = task_ev(3, 3, 4, "Set the table")
 
 # Back doors for the two top houses (the same doorway as Eli's back door in Nazareth): on the back
-# wall where the windows were. They let out onto the path along the village fence beside the house
-# (there's no room behind the houses: the roofs touch the fence).
+# wall where the windows were. They let out onto the path behind the houses.
 ELI_BACK = iv(load_map(113), :events)[6]
 def back_door(m, x0, ev, id, out_x, out_dir)
   c = cells_of(m)
@@ -151,20 +150,20 @@ def back_door(m, x0, ev, id, out_x, out_dir)
   iv(iv(e, :pages)[0], :list).each { |cm| setv(cm, parameters: [0, VILLAGE, out_x, 5, out_dir, 1]) if iv(cm, :code) == 201 }
   ev[id] = e
 end
-back_door(m, 3, ev, 5, 3, 4)
+back_door(m, 3, ev, 5, 7, 8)
 
-back_door(EAST, 7, iv(EAST, :events), 5, 25, 6)
+back_door(EAST, 7, iv(EAST, :events), 5, 21, 8)
 
 # 140 Stair house (downstairs): house 92
 m = new_map(140, 92, "Wolves: Stair House")
 ev = iv(m, :events)
-ev[1] = exit_ev(1, 9, 10, 5, 23)
+ev[1] = exit_ev(1, 9, 10, 5, 24)
 ev[2] = task_ev(2, 7, 4, "Light the fire")
 
 # 141 Stair house (upstairs): house 93
 m = new_map(141, 93, "Wolves: Stair House Upstairs")
 ev = iv(m, :events)
-ev[1] = exit_ev(1, 9, 10, 7, 21)
+ev[1] = exit_ev(1, 9, 10, 7, 22)
 ev[2] = task_ev(2, 12, 4, "Grind the grain")
 ev[3] = task_ev(3, 13, 4, "Grind the grain")
 
@@ -191,8 +190,8 @@ end
 [[2, 7], [6, 7], [12, 7], [16, 7]].each { |x, y| n[x + y * w + 2 * w * h] = 1772; n[x + (y + 1) * w + 2 * w * h] = 1780 }
 put_cells(m, n)
 ev = iv(m, :events)
-ev[1] = exit_ev(1, 4, 9, 18, 23)
-ev[2] = exit_ev(2, 14, 9, 23, 23)
+ev[1] = exit_ev(1, 4, 9, 18, 24)
+ev[2] = exit_ev(2, 14, 9, 23, 24)
 ev[3] = task_ev(3, 3, 1, "Stack the pots")
 ev[4] = task_ev(4, 4, 1, "Stack the pots")
 ev[5] = task_ev(5, 9, 4, "Wipe the table")
@@ -206,10 +205,9 @@ n[at(m, 7, 16, 2)] = 0
 n[at(m, 15, 16, 2)] = 0
 put_cells(m, n)
 ev = iv(m, :events)
-ev[1] = exit_ev(1, 11, 25, 14, 14)
+ev[1] = exit_ev(1, 11, 25, 14, 15)
 ev[2] = mk(2, "Meeting", 11, 20, [])
-ev[3] = task_ev(3, 13, 14, "Put away the scrolls")
-ev[4] = mk(4, "Upstairs", 11, 13, [text("The stairs up are closed today.")], trigger: 1)
+ev[3] = task_ev(3, 12, 14, "Put away the scrolls")
 
 # ------------------------------------------------------------------ the village
 v = load_map(VILLAGE)
@@ -217,41 +215,42 @@ ev = iv(v, :events)
 ev.clear
 i = 0
 add = ->(e) { i += 1; setv(e, id: i); ev[i] = e }
-add.(mk(0, "Start", 14, 16, []))
-add.(door_ev(0, "Door West house", 8, 7, 138, 7, 6))
-add.(door_ev(0, "Door East house", 20, 7, 139, 5, 6))
-add.(door_ev(0, "Door Stair house", 5, 23, 140, 9, 9))
-add.(door_ev(0, "Door Stair house upstairs", 7, 21, 141, 9, 9))
-add.(door_ev(0, "Door Long house left", 18, 23, 142, 4, 8))
-add.(door_ev(0, "Door Long house right", 23, 23, 142, 14, 8))
-add.(door_ev(0, "Door Synagogue", 14, 14, 143, 11, 24))
-# the back doors (no door picture outside, like Eli's: walk into the side of the house from the path)
-[["Back door West house", 4, 138, 4], ["Back door East house", 24, 139, 8]].each do |nm, x, map, ix|
+add.(mk(0, "Start", 14, 17, []))
+add.(door_ev(0, "Door West house", 8, 8, 138, 7, 6))
+add.(door_ev(0, "Door East house", 20, 8, 139, 5, 6))
+add.(door_ev(0, "Door Stair house", 5, 24, 140, 9, 9))
+add.(door_ev(0, "Door Stair house upstairs", 7, 22, 141, 9, 9))
+add.(door_ev(0, "Door Long house left", 18, 24, 142, 4, 8))
+add.(door_ev(0, "Door Long house right", 23, 24, 142, 14, 8))
+add.(door_ev(0, "Door Synagogue", 14, 15, 143, 11, 24))
+# the back doors (no door picture outside, like Eli's): on the back wall of the house; walk down
+# into it from the path behind the houses
+[["Back door West house", 7, 138, 4], ["Back door East house", 21, 139, 8]].each do |nm, x, map, ix|
   e = deep(iv(load_map(112), :events)[31])
-  setv(e, name: nm, x: x, y: 5)
+  setv(e, name: nm, x: x, y: 6)
   iv(iv(e, :pages)[0], :list).each { |cm| setv(cm, parameters: [0, map, ix, 2, 2, 1]) if iv(cm, :code) == 201 }
   add.(e)
 end
 # the outside stairs: walk into them and you climb up (or down) to the upstairs door
-up = mk(0, "Stairs up", 8, 23, [], trigger: 1, tmpl: STAIR_T)
+up = mk(0, "Stairs up", 8, 24, [], trigger: 1, tmpl: STAIR_T)
 setv(iv(up, :pages)[0], list: [
   cmd(111, 0, [6, -1, 4]), *route(-1, [[37], [39], [2], [7], [38], [40]], 1), cmd(0, 1, []),
   cmd(411, 0, []), cmd(111, 1, [6, -1, 8]), *route(-1, [[37], [39], [4], [7], [38], [40]], 2), cmd(0, 2, []), cmd(412, 1, []),
   cmd(0, 1, []), cmd(412, 0, []), cmd(0, 0, [])
 ])
 add.(up)
-down = mk(0, "Stairs down", 8, 22, [], trigger: 1, tmpl: STAIR_T)
+down = mk(0, "Stairs down", 8, 23, [], trigger: 1, tmpl: STAIR_T)
 setv(iv(down, :pages)[0], list: [
   cmd(111, 0, [6, -1, 6]), *route(-1, [[37], [39], [3], [6], [38], [40]], 1), cmd(0, 1, []), cmd(412, 0, []), cmd(0, 0, [])
 ])
 add.(down)
 # the well: draw water (a task) or ring the alarm
-add.(mk(0, "Well", 21, 15, [script("RTJMP.wolf_well")]))
-add.(mk(0, "Well", 20, 15, [script("RTJMP.wolf_well")]))
-add.(mk(0, "Well", 22, 15, [script("RTJMP.wolf_well")]))
-[19, 20, 22, 23].each { |x| add.(task_ev(0, x, 11, "Sweep the benches")) }
-add.(mk(0, "Task: Find the lost lamb", 5, 13, [script("RTJMP.wolf_task(\"Find the lost lamb\")")], graphic: "Followers/WOOLOO", step: true))
-add.(mk(0, "Torch 3", 14, 6, []))   # a lamp at the market tent (the only light in the village)
+add.(mk(0, "Well", 21, 16, [script("RTJMP.wolf_well")]))
+add.(mk(0, "Well", 20, 16, [script("RTJMP.wolf_well")]))
+add.(mk(0, "Well", 22, 16, [script("RTJMP.wolf_well")]))
+[19, 20, 22, 23].each { |x| add.(task_ev(0, x, 12, "Sweep the benches")) }
+add.(mk(0, "Task: Find the lost lamb", 5, 14, [script("RTJMP.wolf_task(\"Find the lost lamb\")")], graphic: "Followers/WOOLOO", step: true))
+add.(mk(0, "Torch 3", 14, 5, []))   # a lamp at the market tent (the only light in the village)
 add.(mk(0, "Market vendor", 14, 5, [script("RTJMP.wolf_shop")], graphic: "aMarket Vendor1"))   # (like the market tents in the towns)
 File.binwrite(format('game/Data/Map%03d.rxdata', VILLAGE), Marshal.dump(v))
 
@@ -262,6 +261,12 @@ pbs = 'game/PBS/map_metadata.txt'
 txt = File.read(pbs, encoding: "bom|utf-8")
 order = infos.values.map { |x| iv(x, :order) }.max
 MAPS.each do |id, (m, src, name)|
+  # Britain's own edits to a house's tiles (from the map editor) are kept: only the events are rebuilt
+  f = format('game/Data/Map%03d.rxdata', id)
+  if File.exist?(f) && !ENV["REBUILD_TILES"]
+    old = Marshal.load(File.binread(f))
+    setv(m, data: iv(old, :data), width: iv(old, :width), height: iv(old, :height))
+  end
   File.binwrite(format('game/Data/Map%03d.rxdata', id), Marshal.dump(m))
   info = infos[id] || deep(infos[src]).tap { |x| setv(x, order: order += 1) }
   setv(info, name: name, parent_id: VILLAGE, expanded: false)
@@ -270,8 +275,18 @@ MAPS.each do |id, (m, src, name)|
   md[id] = x
 end
 # the village keeps its own entry (also in the PBS file, so compiling on the PC keeps it)
-([VILLAGE] + MAPS.keys).each do |id|
-  txt = txt.sub(/#-+\n\[#{id}\][^\[]*/m, "")
+# (take out every old entry for these maps, then write each one once)
+ours = [VILLAGE] + MAPS.keys
+keep = []
+skip = false
+txt.each_line do |l|
+  if l =~ /\A\[(\d+)\]/ then skip = ours.include?($1.to_i)
+  elsif l.start_with?("#-") then skip = false
+  end
+  keep << l unless skip
+end
+txt = keep.join.gsub(/(#-+\n)+(?=#-|\z)/, "")
+ours.each do |id|
   e = md[id]
   pos = iv(e, :town_map_position)
   txt = txt.rstrip + "\n#-------------------------------\n[#{id}]   # #{id == VILLAGE ? 'Wolves village' : MAPS[id][2]}\nName = #{iv(e, :real_name)}\n" +
