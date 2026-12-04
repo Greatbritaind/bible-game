@@ -726,6 +726,7 @@ export class ClassPlay {
       wolves: Array.isArray(v.wolves) ? (v.wolves as unknown[]).map(String) : [],
       calm: Number(v.calm) || 0,
       starts: Number(v.starts) || 0,
+      ending: v.ending === true,
     } : null;
     const hideWas = JSON.stringify(Object.keys(this.wolves?.asleep ?? {}));
     this.wolves = w;
@@ -749,11 +750,13 @@ export class ClassPlay {
         const [x, y] = spawnFor(w.id, Object.keys(w.sealed), this.uid);
         this.send({ k: "wolf_scatter", x, y });
       }
-      const key = JSON.stringify([me ? 1 : 0, bodies, frozen, w.state === "meeting" ? w.meeting?.id : ""]);
+      // (sent out by a vote: only once play goes on, so a vote that ends the game makes no ghost)
+      const sleeping = me && (me.body || w.state === "play") ? 1 : 0;
+      const key = JSON.stringify([sleeping, bodies, frozen, w.state === "meeting" ? w.meeting?.id : ""]);
       if (key !== this.wolfSent) {
         const was = this.wolfSent ? JSON.parse(this.wolfSent) : [0, [], false, ""];
         this.wolfSent = key;
-        if (me && !was[0]) this.send({ k: "wolf_sleep", body: me.body });
+        if (sleeping && !was[0]) this.send({ k: "wolf_sleep", body: me!.body, last: !!w.ending });
         this.send({ k: "wolf_bodies", list: bodies });
         this.send({ k: "wolf_freeze", on: frozen });
         if (w.state === "meeting" && w.meeting && was[3] !== w.meeting.id) {
@@ -762,6 +765,7 @@ export class ClassPlay {
         }
       }
     } else if (this.wolfIn && !this.wolfBackTimer) {
+      if (w?.state === "done") this.send({ k: "wolf_over" });
       this.wolfBackTimer = window.setTimeout(() => {
         this.wolfBackTimer = 0;
         if (this.wolves && this.wolves.state !== "done") return;

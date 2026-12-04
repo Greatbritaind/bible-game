@@ -208,6 +208,7 @@ export class WolfHost {
     }
     if (changed && scattered && this.count("wolf") > 0 && this.count("wolf") >= this.count("sheep")) {
       this.ending = true;
+      g.ending = true;
       await this.write();
       window.setTimeout(() => void this.checkWin(), 6000);
     } else if (changed && !(await this.checkWin())) await this.write();

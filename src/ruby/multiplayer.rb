@@ -394,6 +394,7 @@ module RTJMP
     # Wolves Among the Sheep (src/wolves.ts)
     when "wolf_go"
       @wolf_on = true
+      @wolf_over = false
       @wolf_map = m["map"].to_i
       @wolf_maps = (m["maps"].is_a?(Array) ? m["maps"].map(&:to_i) : []) | [@wolf_map]
       @meet_map = m["meet"].to_i > 0 ? m["meet"].to_i : @wolf_map
@@ -405,6 +406,9 @@ module RTJMP
       @queue.reject! { |q| %w[wolf_go wolf_meet wolf_sleep].include?(q["k"]) }
       @queue << m
     when "wolf_meet", "wolf_sleep", "wolf_scatter", "wolf_pounce" then @queue << m
+    when "wolf_over"
+      @wolf_over = true
+      @queue.reject! { |q| %w[wolf_sleep wolf_meet wolf_pounce].include?(q["k"]) }
     when "wolf_freeze" then @wolf_frozen = m["on"] ? true : false
     when "wolf_bodies" then @wolf_bodies = (m["list"].is_a?(Array) ? m["list"] : [])
     when "wolf_skin"
@@ -468,7 +472,7 @@ module RTJMP
     when "wolf_meet" then run_wolf_meet(m["i"].to_i, m["of"].to_i)
     when "wolf_scatter" then run_wolf_scatter(m["x"].to_i, m["y"].to_i)
     when "wolf_pounce" then run_wolf_pounce
-    when "wolf_sleep" then run_wolf_sleep(m["body"] != false)
+    when "wolf_sleep" then run_wolf_sleep(m["body"] != false, m["last"] == true)
     when "hold" then run_hold(m["free"] == true)
     when "free" then run_free
     when "new_note"
@@ -1143,8 +1147,8 @@ module RTJMP
     end
   end
 
-  def self.run_wolf_sleep(body)
-    return if @wolf_asleep
+  def self.run_wolf_sleep(body, last = false)
+    return if @wolf_asleep || @wolf_over
     @wolf_asleep = true
     if body
       # knocked over: a hit, a hop, then lying flat for a moment...
@@ -1166,8 +1170,10 @@ module RTJMP
     else
       $game_player.opacity = 130
       $game_player.through = true
-      pbMessage(_INTL("You were sent out of the village."))
+      pbMessage(_INTL("You were sent out of the village.")) unless @wolf_over
     end
+    # (no ghost talk when that was the end of the game)
+    return if last || @wolf_over
     pbMessage(_INTL("You're a ghost now. Walk anywhere\nand keep doing tasks to help the sheep!"))
   end
 

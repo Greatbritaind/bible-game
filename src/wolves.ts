@@ -118,6 +118,8 @@ export interface WolfGame {
   calm: number;
   /** when the game really starts (everyone is spread out, then a countdown) */
   starts: number;
+  /** the last scatter just won it for the wolves (game over in a moment) */
+  ending?: boolean;
 }
 export interface WolfActs {
   ok: true;
