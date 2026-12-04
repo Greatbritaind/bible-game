@@ -666,6 +666,8 @@ export class ClassPlay {
   }
   /** where I am: "map,x,y" */
   spot() { const [m, x, y] = this.lastState.split("|"); return `${m},${x},${y}`; }
+  /** Wolves: the work spots to mark with a ❗ (station names) */
+  wolfMarks(list: string[]) { this.send({ k: "wolf_marks", list }); }
   /** how I look in Wolves (a character picture from the game; "" = my own) */
   wolfSkin(s: string) { this.send({ k: "wolf_skin", s }); }
   /** the name I picked for a class game (Wolves): shown over my head instead of my save's name */

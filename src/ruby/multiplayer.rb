@@ -112,6 +112,7 @@ module RTJMP
     update_zones
     update_bodies
     update_dark
+    update_marks
     @fc_stray = 0 unless $game_map.map_id == FC_MAP
     return if @busy
     check_fc_room if safe?
@@ -407,6 +408,7 @@ module RTJMP
       s = m["s"].to_s[0, 64]
       @wolf_skin = !s.empty? && (pbResolveBitmap("Graphics/Characters/" + s) rescue nil) ? s : nil
       $game_player&.refresh_charset rescue nil
+    when "wolf_marks" then @wolf_marks = (m["list"].is_a?(Array) ? m["list"].map(&:to_s) : [])
     when "wolf_light"
       @wolf_light = m["r"].to_i.clamp(0, 12)
       @wolf_shoes = m["shoes"] ? true : false
@@ -1086,6 +1088,7 @@ module RTJMP
     @wolf_light = 0
     @wolf_shoes = false
     @wolf_skin = nil
+    @wolf_marks = []
     $game_player.refresh_charset rescue nil
     $game_player.opacity = 255
     $game_player.through = false
@@ -1254,6 +1257,43 @@ module RTJMP
     end
     (@torches || []).each { |e, t| out << [e.screen_x, e.screen_y - 16, t * 32 + 16] }
     out
+  end
+
+  # Wolves: a bouncing yellow ! over each work spot on this student's list (seen even in the dark)
+  def self.update_marks
+    want = on_map? && @wolf_on && wolf_here? ? (@wolf_marks || []) : []
+    key = [$game_map&.map_id, want]
+    if key != @marks_key
+      @marks_key = key
+      (@mark_sprites || []).each { |sp, _| sp.dispose }
+      seen = {}
+      @mark_sprites = want.empty? ? [] : $game_map.events.values.filter_map do |e|
+        st = e.name.to_s =~ /\ATask:\s*(.+)/ ? $1.strip : (e.name.to_s == "Well" ? "Draw water" : nil)
+        next nil unless st && want.include?(st) && !seen[st]
+        seen[st] = true
+        sp = Sprite.new(Spriteset_Map.viewport)
+        sp.bitmap = mark_bitmap
+        sp.z = 3480
+        [sp, e]
+      end
+    end
+    (@mark_sprites || []).each do |sp, e|
+      sp.x = e.screen_x - 12
+      sp.y = e.screen_y - 64 + (Math.sin(Graphics.frame_count / 8.0) * 4).round
+    end
+  end
+
+  def self.mark_bitmap
+    @mark_bmp ||= begin
+      b = Bitmap.new(24, 32)
+      b.font.size = 30
+      b.font.bold = true
+      b.font.color = Color.new(60, 40, 0)
+      [[-2, 0], [2, 0], [0, -2], [0, 2]].each { |ox, oy| b.draw_text(ox, oy, 24, 32, "!", 1) }
+      b.font.color = Color.new(255, 214, 40)
+      b.draw_text(0, 0, 24, 32, "!", 1)
+      b
+    end
   end
 
   # how well a spot on screen can be seen: 1 in the light, fading to 0 at the edge of it

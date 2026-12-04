@@ -49,13 +49,31 @@ export const TASKS_EACH = 4;
 export const BAR_EACH = 6;
 /** most helping jobs one sheep can add to the bar */
 export const HELP_MAX = 8;
-/** Long jobs: stand there while a bar fills (seconds of work); a question every LONG_QUESTION_MS.
- *  Walk away and the progress waits for you. Everyone near you sees your bar (an alibi!). */
-// (spread out: upstairs in the stair house, the well, the long house, the west house)
-export const LONG_TASKS: Record<string, number> = { "Grind the grain": 40, "Draw water": 40, "Stack the pots": 40, "Set the table": 40 };
-export const LONG_QUESTION_MS = 10000;
-/** a wrong answer stops the work this long */
-export const LONG_WRONG_MS = 4000;
+/** The work spots (the map events call RTJMP.wolf_task with these names) and where they are.
+ *  Long jobs take LONG_STEPS right answers in a row of questions (walk away and it waits for you);
+ *  everyone near you sees your bar over your head (an alibi!). Quick jobs take one right answer. */
+export const STATIONS: { name: string; place: string; long?: boolean }[] = [
+  { name: "Draw water", place: "Well", long: true },
+  { name: "Grind the grain", place: "Stair house (upstairs)", long: true },
+  { name: "Stack the pots", place: "Long house", long: true },
+  { name: "Set the table", place: "West house", long: true },
+  { name: "Sweep the benches", place: "Benches" },
+  { name: "Find the lost lamb", place: "Hedge maze" },
+  { name: "Put away the dishes", place: "East house" },
+  { name: "Light the fire", place: "Stair house" },
+  { name: "Wipe the table", place: "Long house" },
+  { name: "Put away the scrolls", place: "Synagogue" },
+];
+export const LONG_STEPS = 4;
+export const isLong = (name: string) => !!STATIONS.find((s) => s.name === name)?.long;
+/** each student's own list: 1 long job and 3 quick ones (wolves get a pretend list to look busy) */
+export function jobsFor(gameId: string, uid: string): string[] {
+  let seed = 7;
+  for (const c of gameId + uid) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+  const pick = (list: string[], n: number) => list.map((x) => [rnd(), x] as const).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
+  return [...pick(STATIONS.filter((s) => s.long).map((s) => s.name), 1), ...pick(STATIONS.filter((s) => !s.long).map((s) => s.name), 3)];
+}
 /** right answers a wolf needs for one scatter */
 export const CHARGE_NEEDED = 2;
 /** a wolf can't scatter again for this long (also right after a meeting) */

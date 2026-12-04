@@ -2,7 +2,7 @@
 // voting. The rules and the database layout are in wolves.ts; the teacher's page runs the game.
 import type { ClassPlay } from "./mp";
 import { WOLF_SKINS } from "./wolfskins";
-import { CHARGE_NEEDED, HELP_MAX, LONG_QUESTION_MS, LONG_TASKS, LONG_WRONG_MS, QUICK_COOLDOWN_MS, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
+import { CHARGE_NEEDED, HELP_MAX, LONG_STEPS, QUICK_COOLDOWN_MS, STATIONS, isLong, jobsFor, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const RIGHT_COINS = 3;
@@ -16,6 +16,11 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   box.hidden = true;
   box.setAttribute("aria-live", "polite");
   document.body.append(box);
+  // the job list (top left, like Among Us)
+  const jobsBox = document.createElement("div");
+  jobsBox.className = "wolf-jobs";
+  jobsBox.hidden = true;
+  document.body.append(jobsBox);
   const count = document.createElement("div");
   count.className = "wolf-count";
   count.hidden = true;
@@ -38,6 +43,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let owned = new Set<ShopItem>();
   let lookSent = "";
   let scatters = 0;
+  let myJobs: string[] = [];
+  let marksSent = "";
   let summaryFor = "";
   let news = "";
   let newsTimer = 0;
@@ -72,6 +79,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     alarmsLeft = 1;
     stars = 0;
     scatters = 0;
+    myJobs = jobsFor(g.id, me());
     missed = [];
     lastQ = -1;
     owned = new Set();
@@ -153,13 +161,16 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     return lastQ;
   }
   /** inline: a question in the middle of a long job (the game keeps running; done(right) after) */
-  function ask(station: string, inline?: (right: boolean) => void) {
+  function ask(station: string, inline?: (right: boolean, answered: boolean) => void) {
     const g = w();
     if (!g || g.state !== "play" || !role || role === "late" || play.now() < g.starts) { play.gcClosed(false); return; }
     // after their own 4 jobs, sheep keep helping: every job adds one more to the class bar
     const helping = role === "sheep" && myTasks() >= TASKS_EACH;
     if (!inline && helping && (acts.help ?? 0) >= HELP_MAX) { tell("✔ You've helped a lot! Keep watching for wolves."); play.gcClosed(false); return; }
-    if (!inline && role === "sheep" && LONG_TASKS[station] && (!acts.tasks[station] || helping)) { play.gcClosed(false); startWork(station); return; }
+    if (!inline && role === "sheep" && !helping && !myJobs.includes(station)) {
+      tell(`That's not one of your jobs. Look at your list (the ❗ marks show where to go).`); play.gcClosed(false); return;
+    }
+    if (!inline && role === "sheep" && isLong(station) && (!acts.tasks[station] || helping)) { play.gcClosed(false); startWork(station); return; }
     if (role === "wolf" && g.asleep[me()]) { tell("You were sent out. Watch the rest of the game!"); play.gcClosed(false); return; }
     if (!inline && !helping && role === "sheep" && acts.tasks[station]) { tell("✔ You already did this one. Find another work spot!"); play.gcClosed(false); return; }
     if (!g.qs.length) { play.gcClosed(false); return; }
@@ -167,17 +178,19 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const qi = pickQ(g.qs.length);
     const q = g.qs[qi];
     const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
-    const head = p("wolf-card-title", `🛠️ ${station || "Task"}`);
+    const head = p("wolf-card-title", `🛠️ ${station || "Task"}${inline ? ` · ${workDone[station] ?? 0}/${LONG_STEPS}` : ""}`);
     const quest = p("wolf-card-q", q.q);
     const list = document.createElement("div");
     list.className = "wolf-card-answers";
-    const msg = p("wolf-card-msg", inline ? "Answer to keep working." : role === "wolf" ? "Look busy! A right answer charges you up." : "Answer right to finish this task.");
+    const msg = p("wolf-card-msg", inline ? `Each right answer moves the job forward. ${LONG_STEPS} to finish!` : role === "wolf" ? "Look busy! A right answer charges you up." : "Answer right to finish this task.");
     let right = false;
-    const close = () => { cardOpen = false; card.hidden = true; if (inline) inline(right); else play.gcClosed(false); $<HTMLCanvasElement>("screen")?.focus(); render(); };
+    let answered = false;
+    const close = () => { cardOpen = false; card.hidden = true; if (inline) inline(right, answered); else play.gcClosed(false); $<HTMLCanvasElement>("screen")?.focus(); render(); };
     q.c.forEach((c, i) => {
       const b = Object.assign(document.createElement("button"), { type: "button", className: `wolf-ans wa${i}`, textContent: label(c) });
       b.onclick = () => {
         list.querySelectorAll("button").forEach((x) => ((x as HTMLButtonElement).disabled = true));
+        answered = true;
         acts.score = { r: acts.score.r + (i === q.a ? 1 : 0), n: acts.score.n + 1 };
         if (role === "wolf" || i !== q.a) save();
         if (i === q.a) {
@@ -185,7 +198,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
           right = true;
           pay(`${gid}:${station}:${Date.now()}`, RIGHT_COINS);
           stars++;
-          if (inline) msg.textContent = "✔ Right! Keep going. +1 ⭐";
+          if (inline) msg.textContent = `✔ Right! ${Math.min(LONG_STEPS, (workDone[station] ?? 0) + 1)}/${LONG_STEPS} +1 ⭐`;
           else if (role === "wolf") {
             charge = Math.min(CHARGE_NEEDED, charge + 1);
             msg.textContent = (charge >= CHARGE_NEEDED ? "✔ Right! ⚡ Fully charged. Find a sheep..." : `✔ Right! ⚡ ${charge}/${CHARGE_NEEDED}`) + " +1 ⭐";
@@ -200,14 +213,14 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
           }
           missed = missed.filter((x) => x !== qi);
           voice.say("Right!");
-          setTimeout(close, 1200);
+          setTimeout(close, inline ? 900 : 1200);
         } else {
           b.classList.add("wrong");
           // show the right answer (and ask this one again later in the game)
           const good = list.querySelectorAll("button")[q.a];
           if (good) { good.classList.add("answer"); good.textContent = `✔ ${good.textContent}`; }
           if (!missed.includes(qi)) missed.push(qi);
-          msg.textContent = `✗ Not quite. The answer is: ${label(q.c[q.a])}.${inline ? " Your work stops for a few seconds." : " Try this spot again!"}`;
+          msg.textContent = `✗ Not quite. The answer is: ${label(q.c[q.a])}.${inline ? "" : " Try this spot again!"}`;
           voice.say(`Not quite. The answer is ${label(q.c[q.a])}.`);
           setTimeout(close, 3200);
         }
@@ -222,70 +235,68 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   }
   play.onWolfTask = (station) => ask(station);
 
-  // ---- long jobs: stand still while the bar fills; a question now and then; walk away and it waits
-  const workDone: Record<string, number> = {};    // ms of work done on each long job (this game)
-  let workQ = false;   // a long-job question is up
-  let work: { station: string; at: string; last: number; pause: number; asked: number } | null = null;
+  // ---- long jobs: questions one after another; each right answer moves the job forward.
+  // Walk away (or close the card) and the progress waits for you.
+  const workDone: Record<string, number> = {};    // right answers so far on each long job (this game)
+  let work: { station: string; at: string } | null = null;
   const workBar = document.createElement("div");
   workBar.className = "wolf-work";
   workBar.hidden = true;
   document.body.append(workBar);
   function startWork(station: string) {
     workDone[station] ??= 0;
-    work = { station, at: play.spot(), last: play.now(), pause: 0, asked: Math.floor(workDone[station] / LONG_QUESTION_MS) };
-    tell(workDone[station] ? `🛠️ Back to work: ${station}` : `🛠️ ${station}: stay here while the bar fills.`);
+    work = { station, at: play.spot() };
     drawWork();
+    nextQ();
+  }
+  function nextQ() {
+    if (!work) return;
+    const st = work.station;
+    ask(st, (right, answered) => {
+      if (!work || work.station !== st) return;
+      if (!answered) { stopWork(`⏸️ Paused: ${st} (${workDone[st]}/${LONG_STEPS}). Come back to finish it!`); return; }
+      if (right) workDone[st] = (workDone[st] ?? 0) + 1;
+      if (workDone[st] >= LONG_STEPS) {
+        workDone[st] = 0;
+        if (!acts.tasks[st] && myTasks() < TASKS_EACH) { acts.tasks[st] = true; tell(`✔ Done: ${st} (${myTasks()}/${TASKS_EACH})`); }
+        else { acts.help = (acts.help ?? 0) + 1; tell(`✔ Done: ${st}. You helped the class bar!`); }
+        save();
+        stopWork("");
+        voice.say("Job done!");
+        return;
+      }
+      drawWork();
+      nextQ();
+    });
   }
   function stopWork(why: string) {
     if (!work) return;
     work = null;
     play.setWork(0);
-    if (cardOpen && workQ) { cardOpen = false; card.hidden = true; }
-    workQ = false;
+    if (cardOpen) { cardOpen = false; card.hidden = true; }
     workBar.hidden = true;
     if (why) tell(why);
+    render();
   }
   function drawWork() {
     if (!work) return;
-    const total = LONG_TASKS[work.station] * 1000;
-    const pct = Math.min(100, (workDone[work.station] / total) * 100);
+    const n = workDone[work.station] ?? 0;
+    const pct = (n / LONG_STEPS) * 100;
     const t = document.createElement("b");
-    t.textContent = `🛠️ ${work.station} ${Math.floor(pct)}%${play.now() < work.pause ? " · ⏸️" : ""}`;
+    t.textContent = `🛠️ ${work.station} ${n}/${LONG_STEPS}`;
     const f = document.createElement("span");
     f.style.width = `${pct}%`;
     workBar.replaceChildren(f, t);
     workBar.hidden = false;
-    play.setWork(Math.max(1, Math.floor(pct / 5) * 5));
+    play.setWork(Math.max(5, pct));
   }
+  // walking away (or a meeting) stops the job
   window.setInterval(() => {
     if (!work) return;
     const g = w();
-    const now = play.now();
-    const dt = Math.min(1000, now - work.last);
-    work.last = now;
-    if (!g || g.state !== "play") { stopWork(g?.state === "meeting" ? "" : ""); return; }
-    if (play.spot() !== work.at) { stopWork(`⏸️ You stopped: ${work.station}. Come back to finish it!`); return; }
-    if (cardOpen || now < work.pause) { drawWork(); return; }
-    const st = work.station;
-    const total = LONG_TASKS[st] * 1000;
-    workDone[st] = Math.min(total, workDone[st] + dt);
-    if (workDone[st] >= total) {
-      workDone[st] = 0;
-      if (!acts.tasks[st] && myTasks() < TASKS_EACH) { acts.tasks[st] = true; tell(`✔ Done: ${st} (${myTasks()}/${TASKS_EACH})`); }
-      else { acts.help = (acts.help ?? 0) + 1; tell(`✔ Done: ${st}. You helped the class bar!`); }
-      save();
-      stopWork("");
-      voice.say("Task done!");
-      return;
-    }
-    const due = Math.floor(workDone[st] / LONG_QUESTION_MS);
-    if (due > work.asked) {
-      work.asked = due;
-      workQ = true;
-      ask(st, (right) => { workQ = false; if (work && !right) work.pause = play.now() + LONG_WRONG_MS; if (work) work.at = play.spot(); });
-    }
-    drawWork();
-  }, 200);
+    if (!g || g.state !== "play") { stopWork(""); return; }
+    if (play.spot() !== work.at) stopWork(`⏸️ You walked away: ${work.station} (${workDone[work.station]}/${LONG_STEPS}). Come back to finish it!`);
+  }, 250);
 
   // ---- action button on a classmate (scatter / say hi) or on someone asleep (call a meeting)
   play.onWolfAct = (target, body) => {
@@ -415,6 +426,34 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     card.hidden = false;
   }
 
+  // ---- the job list and the ❗ marks over the work spots still to do
+  function drawJobs(g: WolfGame) {
+    const on = g.state !== "join" && g.state !== "done" && (role === "sheep" || role === "wolf") && myJobs.length > 0;
+    jobsBox.hidden = !on;
+    const helping = role === "sheep" && myTasks() >= TASKS_EACH;
+    const marks = !on ? [] : role === "wolf" ? myJobs : helping ? STATIONS.map((s) => s.name) : myJobs.filter((j) => !acts.tasks[j]);
+    const mk = JSON.stringify(marks);
+    if (mk !== marksSent) { marksSent = mk; play.wolfMarks(marks); }
+    if (!on) return;
+    const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
+    const L: HTMLElement[] = [p("wolf-jobs-title", role === "wolf" ? "🐺 Pretend jobs" : "📋 Your jobs")];
+    if (role === "wolf") L.push(p("wolf-jobs-note", "You don't have to do these. Use them to look busy (right answers charge you up)."));
+    const ul = document.createElement("ul");
+    for (const j of myJobs) {
+      const st = STATIONS.find((s) => s.name === j)!;
+      const done = role === "sheep" && !!acts.tasks[j];
+      const part = st.long ? (workDone[j] ?? 0) : 0;
+      const li = document.createElement("li");
+      li.className = done ? "done" : part ? "part" : "";
+      li.textContent = `${done ? "✔ " : st.long ? "⏳ " : ""}${st.place}: ${j}${st.long && !done && role === "sheep" ? ` (${part}/${LONG_STEPS})` : ""}`;
+      ul.append(li);
+    }
+    L.push(ul);
+    if (helping) L.push(p("wolf-jobs-note", `✔ All done! Now help at any ❗ spot to fill the class bar (helped ${acts.help ?? 0}).`));
+    else if (role === "sheep") L.push(p("wolf-jobs-note", "Go to a ❗ and press the action button. ⏳ = long job (4 questions)."));
+    jobsBox.replaceChildren(...L);
+  }
+
   function vote(to: string) {
     const g = w();
     if (!g || g.state !== "vote" || !g.meeting || !awake(g, me())) return;
@@ -426,7 +465,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   // ---- the box
   function render() {
     const g = w();
-    if (!g || !play.joined || !g.map) { box.hidden = true; card.hidden = true; count.hidden = true; play.setGameName(""); if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
+    if (!g || !play.joined || !g.map) { box.hidden = true; card.hidden = true; count.hidden = true; jobsBox.hidden = true; if (marksSent !== "[]") { marksSent = "[]"; play.wolfMarks([]); } play.setGameName(""); if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
     if (g.id !== gid) { void startGame(g); }
     if (g.state !== "join" && !role) void learnRole(g);
     play.setGameName(g.state !== "done" && g.names[me()] ? g.names[me()] : "");
@@ -526,6 +565,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (news) L.push(p("corners-news", news));
     box.replaceChildren(...L);
     look();
+    drawJobs(g);
     // the countdown once everyone is spread out
     const left = g.state === "play" ? g.starts - now : -9999;
     const ct = left > 3000 ? "Get ready..." : left > 0 ? String(Math.ceil(left / 1000)) : left > -1200 ? "Go!" : "";
