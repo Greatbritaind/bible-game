@@ -44,11 +44,14 @@ module RTJMP
         tx, ty = @target
         dx = tx - @x
         dy = ty - @y
-        if dx.abs + dy.abs > 5
+        far = dx.abs + dy.abs
+        if far > 12   # (only a real jump, like a door or a warp, puts them there at once)
           moveto(tx, ty)
           @direction = @tdir
-        elsif dx != 0 || dy != 0
-          @move_speed = (dx.abs + dy.abs > 2) ? 5 : 4
+        elsif far > 0
+          # the further behind, the faster they walk to catch up (a classmate running, or with the
+          # market's shoes, is seen taking every step instead of hopping)
+          @move_speed = far >= 4 ? 6 : far >= 2 ? 5 : 4
           if dx.abs >= dy.abs then (dx > 0 ? move_right : move_left)
           else (dy > 0 ? move_down : move_up)
           end
