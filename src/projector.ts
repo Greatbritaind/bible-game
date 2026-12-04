@@ -34,6 +34,7 @@ let code = "";
 let gc: Json | null = null;
 let gcb: Json | null = null;
 let corners: Json | null = null;
+let wolves: Json | null = null;
 let spots: Record<string, Json> = {};
 let who: Record<string, Json> = {};
 let stops: Unsubscribe[] = [];
@@ -48,6 +49,7 @@ function watch(c: string) {
     onValue(ref(db, `${s}/events/gc`), (v) => { gc = v.val(); render(); }),
     onValue(ref(db, `${s}/events/gcb`), (v) => { gcb = v.val(); render(); }),
     onValue(ref(db, `${s}/events/corners`), (v) => { corners = v.val(); render(); }),
+    onValue(ref(db, `${s}/events/wolves`), (v) => { wolves = v.val(); render(); }),
     onValue(ref(db, `${s}/maps/${FC_MAP}`), (v) => { spots = v.val() ?? {}; render(); }),
     onValue(ref(db, `${s}/who`), (v) => { who = v.val() ?? {}; render(); }),
     onValue(ref(db, `${s}/expires`), (v) => { if (!v.exists() || Number(v.val()) <= now()) { code = ""; render(); } }),
@@ -84,6 +86,11 @@ function render() {
   if (!code) {
     title.textContent = "Road to Jerusalem";
     body.replaceChildren(el("p", "pj-big", "No class session right now."), el("p", "pj-note", "Start one on the teacher's page."));
+    return;
+  }
+  // Wolves Among the Sheep while it's going (and a minute after)
+  if (wolves && (wolves.state !== "done" || now() - Number(wolves.t ?? 0) < 60000)) {
+    renderWolves(body, title, time);
     return;
   }
   // Four Corners comes first while it's going
@@ -156,6 +163,47 @@ function renderRound(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
   body.replaceChildren(el("p", "pj-big", live ? "Leaderboard" : "Final scores"), ol);
 }
 
+function renderWolves(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
+  const g = wolves!;
+  title.textContent = "🐺🐑 Wolves Among the Sheep";
+  const names: Record<string, string> = g.names ?? {};
+  const asleep: Record<string, Json> = g.asleep ?? {};
+  const nm = (u: string) => String(names[u] ?? asleep[u]?.n ?? "?");
+  if (g.state === "join") {
+    const n = Object.keys(names).length;
+    time.textContent = `⏱ ${left(Number(g.ends))}`;
+    body.replaceChildren(el("p", "pj-big", "Pick a name and a character!"), el("p", "pj-note", "The game starts soon. Keep your role a secret."),
+      el("p", "pj-count", `👥 ${n} ${n === 1 ? "player" : "players"} ready`));
+    return;
+  }
+  // the sheep's tasks bar
+  const goal = Math.max(1, Number(g.tasksGoal) || 1);
+  const pct = Math.min(100, Math.round((Number(g.tasksDone) || 0) / goal * 100));
+  const bar = el("div", "pj-bar");
+  const fill = el("div", "pj-fill");
+  fill.style.width = `${pct}%`;
+  bar.append(fill);
+  const ghosts = Object.keys(asleep).map(nm).sort((a, b) => a.localeCompare(b));
+  const alive = Object.keys(names).filter((u) => !asleep[u]).map(nm).sort((a, b) => a.localeCompare(b));
+  const lists = el("div", "pj-wolf-lists");
+  const col = (head: string, list: string[], cls: string) => {
+    const d = el("div", `pj-wolf-col ${cls}`);
+    d.append(el("p", "pj-label", `${head} (${list.length})`), el("p", "pj-wolf-names", list.join(" · ") || "—"));
+    return d;
+  };
+  lists.append(col("🐑 Still in the village", alive, "alive"), col("👻 Ghosts", ghosts, "ghosts"));
+  let top: HTMLElement;
+  if (g.state === "done") {
+    const wolvesWon = g.winner === "wolves";
+    const w: string[] = (Array.isArray(g.wolves) ? g.wolves : []).map(nm);
+    top = el("div");
+    top.append(el("p", "pj-big", wolvesWon ? "🐺 The wolves win!" : "🐑 The sheep win!"), el("p", "pj-note", `The wolves were: ${w.join(" · ") || "—"}`));
+  } else if (g.state === "meeting" || g.state === "vote" || g.state === "result") {
+    top = el("p", "pj-big", g.state === "vote" ? "🗳️ Voting!" : g.state === "result" ? (g.result?.skipped ? "Nobody was sent out." : `${g.result?.name ?? "Someone"} was sent out.`) : "📢 Meeting in the synagogue!");
+  } else top = el("p", "pj-big", now() < Number(g.starts) ? "Get ready..." : "The night has begun...");
+  body.replaceChildren(top, el("p", "pj-label", `🐑 Sheep's tasks: ${pct}%`), bar, lists);
+}
+
 function renderCorners(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
   const c = corners!;
   title.textContent = "🟥🟦 Four Corners";
@@ -193,7 +241,7 @@ function renderCorners(body: HTMLElement, title: HTMLElement, time: HTMLElement)
   );
 }
 
-// ?demo=code|classic|feed|boats|corners: shows made-up data, no class needed (to try it out on the TV)
+// ?demo=code|classic|feed|boats|corners|wolves: shows made-up data, no class needed (to try it out on the TV)
 const demo = new URLSearchParams(location.search).get("demo");
 if (demo) {
   code = "4827";
@@ -203,6 +251,9 @@ if (demo) {
   if (demo === "feed" || demo === "boats" || demo === "classic") {
     gc = { id: "d", state: "live", title: "The story so far", mode: demo, goal: 5000, ends: t + 150000, qs };
     gcb = { id: "d", total: 3150, teamTotals: [1840, 2210], storm: { team: 0, until: t + 8000 }, top: [{ n: "Zena", pts: 1450 }, { n: "Eli", pts: 1210 }, { n: "Miriam", pts: 980 }, { n: "Gad", pts: 640 }] };
+  }
+  if (demo === "wolves") {
+    wolves = { id: "d", state: "play", names: { a: "Lion", b: "Owl", c: "Star", d: "Bolt" }, asleep: { c: { n: "Star" } }, tasksDone: 13, tasksGoal: 30, starts: t - 5000, t };
   }
   if (demo === "corners") {
     corners = { id: "d", state: "ask", qn: 3, q: qs[0].q, c: qs[0].c, a: 0, ends: t + 14000, alive: null, t };
