@@ -65,14 +65,13 @@ for row in range(4):
                 gp = guy[oy + ty][ox + x]
                 if gp[3] and (gp[:3] in SKIN or (gp[:3] == EYE[:3] and ty >= 9 and row != 3)): continue   # (not over the face)
                 guy[oy + ty][ox + x] = zp[:3] + (255,)
-unblocks(guy).save(f'{G}/Graphics/Characters/NPC Zealot 2.png')
 
 # ---------------- the girl
 girl = blocks(Image.open(f'{SRC}/Anime_NPC_16.png').convert('RGBA'))
 BLUES = {(56, 96, 168), (120, 152, 208), (32, 64, 112), (8, 24, 56)}
 G_HAIR = {(8, 24, 56): (24, 16, 12), (32, 64, 112): (52, 32, 20), (56, 96, 168): (82, 50, 28), (120, 152, 208): (124, 82, 50)}
-G_ROBE = {(8, 24, 56): (46, 40, 36), (32, 64, 112): (84, 73, 67), (56, 96, 168): (110, 98, 90), (120, 152, 208): (140, 128, 118)}
-G_TOP = {(128, 184, 144): (232, 216, 182), (88, 152, 120): (198, 178, 140), (56, 88, 72): (140, 120, 88)}
+G_ROBE = {(8, 24, 56): (40, 34, 30), (32, 64, 112): (62, 54, 50), (56, 96, 168): (84, 73, 67), (120, 152, 208): (110, 98, 90)}   # (dark like the other Zealots)
+G_TOP = {(128, 184, 144): (110, 98, 90), (88, 152, 120): (84, 73, 67), (56, 88, 72): (62, 54, 50)}   # (the Zealot grey)
 G_BAND = {(232, 96, 48): Z_DARK, (240, 128, 88): Z_BRIGHT}
 for row in range(4):
     for fr in range(4):
@@ -88,5 +87,13 @@ for row in range(4):
                 elif c in G_TOP: c = G_TOP[c]
                 elif c in G_BAND: c = G_BAND[c]
                 girl[oy + y][ox + x] = c + (255,)
+# both: the warm brown skin of the game's other first-century people (the Zealot's own skin colors)
+SKIN_TO = {(248, 208, 176): (240, 184, 104), (240, 184, 144): (232, 168, 80), (216, 144, 112): (200, 136, 48), (120, 64, 64): (120, 72, 48)}
+for g in (guy, girl):
+    for y in range(len(g)):
+        for x in range(len(g[0])):
+            p = g[y][x]
+            if p[3] and p[:3] in SKIN_TO: g[y][x] = SKIN_TO[p[:3]] + (255,)
+unblocks(guy).save(f'{G}/Graphics/Characters/NPC Zealot 2.png')
 unblocks(girl).save(f'{G}/Graphics/Characters/NPC Zealot Woman 2.png')
 print('done')
