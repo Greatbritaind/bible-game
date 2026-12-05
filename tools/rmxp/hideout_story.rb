@@ -332,8 +332,8 @@ add.(e2, "Strongbox", 15, 4, [
                                          cmd(121, 0, [FOUND, FOUND, 0])]),
   page.(sw: FOUND)])
 # the way out (Britain's door in the top-left room's south wall, 4,12) <-> the cave in Arbel Forest's
-# north cliff (29,14). Going in from the forest only works once the strongbox is found, so nobody can
-# sneak round the back of Barak's boulders.
+# north cliff (29,14), both ways (the only way up to that cave in the forest is a ledge, so it can't be
+# reached from outside).
 out_l = ladder_list.(ARBEL, 29, 15, 2)
 out_l.each { |c| iv(c, :parameters)[0].instance_variable_set(:@name, "Door exit") if iv(c, :code) == 250 }
 add.(e2, "Cave exit", 4, 12, [page.(list: out_l, trigger: 1)])
@@ -341,8 +341,7 @@ ma = ld.(ARBEL); ea = iv(ma, :events)
 ea.delete_if { |_, e| iv(e, :name) == "North cave" }
 in_l = ladder_list.(B2, 4, 11, 8)
 in_l.each { |c| iv(c, :parameters)[0].instance_variable_set(:@name, "Door exit") if iv(c, :code) == 250 }
-add.(ea, "North cave", 29, 14, [page.(list: say.("The cave is dark and full of rocks.", "There's no way through from here.")),
-                               page.(list: in_l, trigger: 1, sw: FOUND)])
+add.(ea, "North cave", 29, 14, [page.(list: in_l, trigger: 1)])
 sv.(ARBEL, ma)
 sv.(B2, m2)
 
