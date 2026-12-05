@@ -64,9 +64,10 @@ module RTJGuide
     { title: "Back to Capernaum", type: :main, built: false, steps: [
       { text: "Take the Tabor road north, back to Capernaum.", done: -> { false } },
       { text: "Try the Seal House in Capernaum. You have two seals now.", done: -> { false } },
-      { text: "Find the guild's stolen strongbox in the Arbel Forest cave.", done: -> { false } },
-      { text: "Bring the strongbox back to Master Nahum in Capernaum.", done: -> { false } },
-      { text: "Earn the Capernaum Seal from Master Nahum.", done: -> { $player.badges[2] } },
+      { text: "Find the stolen strongbox. Try Arbel Forest.", done: -> { $game_switches[66] } },
+      { text: "Follow the Zealots into the Arbel cave.", done: -> { visited?(145) } },
+      { text: "Find the strongbox deep in the hideout.", done: -> { $game_switches[81] } },
+      { text: "Take the strongbox back to Nahum in Capernaum.", done: -> { $player.badges[2] } },
     ] },
     { title: "Onto the Water", type: :main, built: false, steps: [
       { text: "Show your Capernaum Seal to the Roman guards on Route 5.", done: -> { false } },
