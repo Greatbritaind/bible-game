@@ -8,7 +8,7 @@
 # is talking, until a narrator line or a different speaker comes along.
 #===============================================================================
 module SpeakerTab
-  NAME_RE = /\A((?:\\[bBrR]|\\[cC]\[\d+\])+)([A-Z][A-Za-z'’\-]*(?: [A-Za-z'’\-]+){0,2}):[ ]+/
+  NAME_RE = /\A((?:\\[bBrR]|\\[cC]\[\d+\])+)([A-Z][A-Za-z'’\-]*(?: [A-Za-z'’\-]+){0,2}|\?\?\?):[ ]+/   # ("???" for someone not named yet)
   CODE_RE = /\A((?:\\[bBrR]|\\[cC]\[\d+\])+)/
   KEEP_FRAMES = 90          # a box this soon after the last one counts as "the same conversation"
 

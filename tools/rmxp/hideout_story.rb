@@ -272,7 +272,7 @@ rival_id = add.(e2, "Rival (hideout)", 17, 20, [page.(),
 # who's talking: the speaker hops (and turns to the one they're talking to)
 hop = ->(id, turn = nil) { [*move.(id, *([turn].compact + [[14, [0, 0]]])), cmd(210, 0, [])] }
 scene = [
-  cmd(355, 0, ["$game_player.turn_up"]), cmd(106, 0, [10]),
+  cmd(355, 0, ["$game_player.turn_up"]), cmd(203, 0, [8, 3, 4]), cmd(106, 0, [24]),   # (the view slides up to them)
   *hop.(barak_id), *say.("\\bBarak: The strongbox is safe here.", "\\bThe fishermen won't miss it."),
   *hop.(hood_id), *say.("\\b???: Every coin buys a sword, Barak.", "\\bWhen the true king comes, we'll be ready."),
   *move.(hood_id, 25), cmd(210, 0, []),   # the hooded figure turns to the player...
@@ -285,6 +285,7 @@ scene = [
   *move.(hood_id, [37], 4, 4, 4, 4, 4, 4, 4), cmd(210, 0, []),   # ...the hooded figure goes out the back...
   cmd(121, 0, [LEADER_SEEN, LEADER_SEEN, 0]),
   *move.(barak_id, [37], 2, 1, 16, [38]), cmd(210, 0, []),        # ...and Barak steps back into the gap
+  cmd(203, 0, [2, 3, 4]), cmd(106, 0, [24]),
 ]
 [9, 10, 11, 12, 13].each { |x| add.(e2, "Hideout scene", x, 22, [page.(list: scene, trigger: 1), page.(sw: LEADER_SEEN)]) }
 sash = [
