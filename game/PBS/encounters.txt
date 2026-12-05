@@ -414,3 +414,37 @@ Land,21
     8,FLAAFFY,20,22
     7,ZORUA,20,22
     5,MIGHTYENA,21,22
+#-------------------------------
+[145] # Hideout Cave 1F
+Cave,5
+    30,ZUBAT,21,24
+    20,GEODUDE,21,24
+    15,PARAS,21,23
+    10,TEDDIURSA,22,24
+    10,DIGLETT,21,23
+    8,CUBONE,22,24
+    5,ONIX,23,25
+    2,GOLBAT,24,25
+#-------------------------------
+[146] # Hideout Cave B1F
+Cave,5
+    30,ZUBAT,21,24
+    20,GEODUDE,21,24
+    15,PARAS,21,23
+    10,TEDDIURSA,22,24
+    10,DIGLETT,21,23
+    8,CUBONE,22,24
+    5,ONIX,23,25
+    2,GOLBAT,24,25
+#-------------------------------
+[147] # Hideout Cave B2F
+Cave,5
+    25,ZUBAT,23,26
+    10,GOLBAT,24,26
+    15,GEODUDE,23,26
+    5,GRAVELER,25,26
+    15,TEDDIURSA,23,26
+    10,CUBONE,23,26
+    10,DIGLETT,23,26
+    5,ONIX,24,26
+    5,PARAS,23,25

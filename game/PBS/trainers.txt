@@ -436,3 +436,83 @@ Pokemon = PSYDUCK,25
 Pokemon = BARBOACH,26
 Pokemon = POLIWHIRL,27
 Pokemon = GYARADOS,29
+#-------------------------------
+[ZEALOT,Ira]
+LoseText = Barak won't like this.
+Pokemon = MANKEY,22
+Pokemon = RATTATA,22
+#-------------------------------
+[ZEALOTW,Adah]
+LoseText = Bruised, but not broken.
+Pokemon = EKANS,22
+Pokemon = ZUBAT,23
+#-------------------------------
+[ZEALOT2,Judah]
+LoseText = Judah Maccabee never lost like that.
+Pokemon = SPEAROW,23
+Pokemon = SANDSHREW,23
+#-------------------------------
+[ZEALOTW,Salome]
+LoseText = Taxed again.
+Pokemon = GRIMER,23
+Pokemon = NIDORINA,24
+#-------------------------------
+[ZEALOT,Eleazar]
+LoseText = I'll train harder.
+Pokemon = MACHOP,23
+Pokemon = GEODUDE,24
+#-------------------------------
+[ZEALOTW2,Rizpah]
+LoseText = I still won't forget.
+Pokemon = ZORUA,23
+Pokemon = MURKROW,24
+#-------------------------------
+[ZEALOT,Phinehas]
+LoseText = My zeal wasn't enough.
+Pokemon = GROWLITHE,24
+Pokemon = RATICATE,24
+#-------------------------------
+[ZEALOT,Ehud]
+LoseText = I didn't see that coming.
+Pokemon = MANKEY,25
+Pokemon = NIDORINO,25
+#-------------------------------
+[ZEALOTW2,Mariamne]
+LoseText = You're stronger than you look.
+Pokemon = GOLBAT,25
+Pokemon = ARBOK,26
+#-------------------------------
+[ZEALOT2,Hezekiah]
+LoseText = Grandfather wouldn't have lost.
+Pokemon = SANDSLASH,25
+Pokemon = MACHOP,25
+#-------------------------------
+[ZEALOTW,Michal]
+LoseText = No... Barak is next.
+Pokemon = CROAGUNK,26
+Pokemon = ZORUA,25
+#-------------------------------
+[ZEALOTCAPTAIN,Barak]
+LoseText = Even lightning can miss.
+Pokemon = ARBOK,26
+Pokemon = SANDSLASH,26
+Pokemon = FLAAFFY,27
+Pokemon = PRIMEAPE,28
+#-------------------------------
+[RIVAL1,Blue,9]
+LoseText = No... I was supposed to stop you.
+Pokemon = PIDGEOTTO,25
+Pokemon = MANKEY,26
+Pokemon = IVYSAUR,27
+#-------------------------------
+[RIVAL1,Blue,10]
+LoseText = No... I was supposed to stop you.
+Pokemon = PIDGEOTTO,25
+Pokemon = MANKEY,26
+Pokemon = CHARMELEON,27
+#-------------------------------
+[RIVAL1,Blue,11]
+LoseText = No... I was supposed to stop you.
+Pokemon = PIDGEOTTO,25
+Pokemon = MANKEY,26
+Pokemon = WARTORTLE,27

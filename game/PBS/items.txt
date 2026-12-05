@@ -6627,3 +6627,11 @@ Price = 0
 FieldUse = Direct
 Flags = KeyItem
 Description = Ezra's case, for the things you witness.
+#-------------------------------
+[GUILDSTRONGBOX]
+Name = Guild Strongbox
+NamePlural = Guild Strongboxes
+Pocket = 8
+Price = 0
+Flags = KeyItem
+Description = The Capernaum fishermen's strongbox. It's heavy with coins.
