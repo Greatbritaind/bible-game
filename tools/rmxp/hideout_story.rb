@@ -123,7 +123,7 @@ end
 say = ->(*boxes) { boxes.map { |b| cmd(101, 0, [b]) } }
 ind = ->(n, cmds) { cmds.map { |c| c = deep(c); setv(c, indent: iv(c, :indent) + n); c } }
 LOOK = { ZEALOT: "NPC Zealot", ZEALOTW: "NPC Zealot Woman", ZEALOT2: "NPC Zealot 2", ZEALOTW2: "NPC Zealot Woman 2" }
-STORY = /\A(Trainer\(\d\) Zealot|Trainer spot|Leader spot|Prize |Rival \(hideout\)|Barak|Hooded leader|Hideout scene|StrengthBoulder|Strongbox|Way out|Rope up|Rope out|Cave mouth)/
+STORY = /\A(Rival watch|Trainer\(\d\) Zealot|Trainer spot|Leader spot|Prize |Rival \(hideout\)|Barak|Hooded leader|Hideout scene|StrengthBoulder|Strongbox|Way out|Rope up|Rope out|Cave mouth)/
 
 # floor test and "can a trainer see this far"
 TS = Marshal.load(File.binread(File.join(D, "Tilesets.rxdata")))
@@ -346,10 +346,16 @@ rival_fight = [
   cmd(121, 1, [RIVAL_BEATEN, RIVAL_BEATEN, 0]), cmd(0, 1, []),
   cmd(411, 0, []), cmd(355, 1, ["pbTrainerEnd"]), cmd(0, 1, []), cmd(412, 0, []),
 ]
-add.(b1e, "Rival (hideout)", rx, ry, [page.(gfx: "trainer_RIVAL1", dir: 6, list: rival_fight, trigger: 3),
+rival_ev = add.(b1e, "Rival (hideout)", rx, ry, [page.(gfx: "trainer_RIVAL1", dir: 6, list: rival_fight),
                                        page.(gfx: "trainer_RIVAL1", dir: 6, list: [*say.("#{RIVAL}: Back for more?"), *rival_fight[(rival_fight.index { |c| iv(c, :code) == 111 })..]], self_sw: "A"),
                                        page.(sw: RIVAL_BEATEN)])
-# (a lost battle: the autorun page would start again at once; self switch A makes it a talk-to battle)
+# he sees you as you come into his room (from the ladder up at its east end): a line of floor tiles
+# across the room just inside, each starting his scene; after that you can talk to him (self switch A)
+d5 = b1down.(5)
+(31..34).each do |y|
+  next unless floor.(b1m, iv(d5, :x) - 1, y)
+  add.(b1e, "Rival watch", iv(d5, :x) - 1, y, [page.(list: [cmd(355, 0, ["$game_map.events[#{rival_ev}].start"])], trigger: 1), page.(sw: RIVAL_BEATEN)])
+end
 rv = b1e.values.find { |e| iv(e, :name) == "Rival (hideout)" }
 iv(iv(rv, :pages)[0], :list).insert(0, cmd(355, 0, ["$game_self_switches[[#{B1}, @event_id, \"A\"]] = true"]))
 sv.(B1, b1m)
