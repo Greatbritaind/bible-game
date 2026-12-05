@@ -349,12 +349,12 @@ rival_fight = [
 rival_ev = add.(b1e, "Rival (hideout)", rx, ry, [page.(gfx: "trainer_RIVAL1", dir: 6, list: rival_fight),
                                        page.(gfx: "trainer_RIVAL1", dir: 6, list: [*say.("#{RIVAL}: Back for more?"), *rival_fight[(rival_fight.index { |c| iv(c, :code) == 111 })..]], self_sw: "A"),
                                        page.(sw: RIVAL_BEATEN)])
-# he sees you as you come into his room (from the ladder up at its east end): a line of floor tiles
-# across the room just inside, each starting his scene; after that you can talk to him (self switch A)
+# he sees you as you walk toward him from the ladder up at the room's east end: a line of floor
+# tiles across the room a few steps from him, each starting his scene; after that you can talk to him (self switch A)
 d5 = b1down.(5)
-(31..34).each do |y|
-  next unless floor.(b1m, iv(d5, :x) - 1, y)
-  add.(b1e, "Rival watch", iv(d5, :x) - 1, y, [page.(list: [cmd(355, 0, ["$game_map.events[#{rival_ev}].start"])], trigger: 1), page.(sw: RIVAL_BEATEN)])
+(31..34).each do |y|   # (a few steps from him, so he's on screen when he speaks)
+  next unless floor.(b1m, rx + 4, y)
+  add.(b1e, "Rival watch", rx + 4, y, [page.(list: [cmd(355, 0, ["$game_map.events[#{rival_ev}].start"])], trigger: 1), page.(sw: RIVAL_BEATEN)])
 end
 rv = b1e.values.find { |e| iv(e, :name) == "Rival (hideout)" }
 iv(iv(rv, :pages)[0], :list).insert(0, cmd(355, 0, ["$game_self_switches[[#{B1}, @event_id, \"A\"]] = true"]))
