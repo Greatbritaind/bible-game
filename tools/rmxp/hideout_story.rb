@@ -281,10 +281,10 @@ scene = [
   *hop.(barak_id), *say.("\\bBarak: Just a courier. I'll handle it."),
   *hop.(hood_id, 19), *say.("\\b???: See that you do. Hold this cave."),
   *hop.(barak_id), *say.("\\bBarak: Yes, Son of the Father."),
-  *move.(barak_id, 4, 3, 17), cmd(210, 0, []),        # Barak steps aside...
-  *move.(hood_id, 4, 4, 4, 4, 4, 4, 4), cmd(210, 0, []),   # ...the hooded figure goes out the back...
+  *move.(barak_id, [37], 4, 3, 17, [38]), cmd(210, 0, []),        # Barak steps aside...
+  *move.(hood_id, [37], 4, 4, 4, 4, 4, 4, 4), cmd(210, 0, []),   # ...the hooded figure goes out the back...
   cmd(121, 0, [LEADER_SEEN, LEADER_SEEN, 0]),
-  *move.(barak_id, 2, 1, 16), cmd(210, 0, []),        # ...and Barak steps back into the gap
+  *move.(barak_id, [37], 2, 1, 16, [38]), cmd(210, 0, []),        # ...and Barak steps back into the gap
 ]
 [9, 10, 11, 12, 13].each { |x| add.(e2, "Hideout scene", x, 22, [page.(list: scene, trigger: 1), page.(sw: LEADER_SEEN)]) }
 sash = [
