@@ -266,30 +266,39 @@ HOOD = "NPC Hooded Zealot"
 hood_id = add.(e2, "Hooded leader", 14, 19, [page.(gfx: HOOD, dir: 8), page.(sw: LEADER_SEEN)])
 rival_id = nil
 barak_id = add.(e2, "Barak", 14, 17, [page.(gfx: "NPC Zealot", dir: 2)])   # (pages filled in below)
-rival_id = add.(e2, "Rival (hideout)", 17, 20, [page.(), page.(gfx: "trainer_RIVAL1", dir: 4, sw: RIVAL_BEATEN), page.(sw: BARAK_BEATEN)])
+rival_id = add.(e2, "Rival (hideout)", 17, 20, [page.(),
+  page.(gfx: "trainer_RIVAL1", dir: 4, sw: RIVAL_BEATEN, list: say.("#{"\\b\\v[12]"}: ...Barak's going to be so mad at me.")),
+  page.(sw: BARAK_BEATEN)])
+# who's talking: the speaker hops (and turns to the one they're talking to)
+hop = ->(id, turn = nil) { [*move.(id, *([turn].compact + [[14, [0, 0]]])), cmd(210, 0, [])] }
 scene = [
-  cmd(355, 0, ["$game_player.turn_up"]),
-  *say.("\\bBarak: The strongbox is safe here.", "\\bThe fishermen won't miss it."),
-  *say.("\\b???: Every coin buys a sword, Barak.", "\\bWhen the true king comes, we'll be ready."),
-  *move.(hood_id, 25), cmd(210, 0, []),   # the hooded figure turns to the player
-  cmd(355, 0, ["pbExclaim($game_map.events[#{hood_id}])"]), cmd(106, 0, [20]),
-  *say.("\\b???: Who is that?"),
-  *say.("\\bBarak: Just a courier. I'll handle it."),
-  *say.("\\b???: See that you do. Hold this cave."),
-  *say.("\\bBarak: Yes, Son of the Father."),
-  *move.(hood_id, [37], 4, 4, 4, 4, 4, 4, 4), cmd(210, 0, []),   # out the back, past Barak
+  cmd(355, 0, ["$game_player.turn_up"]), cmd(106, 0, [10]),
+  *hop.(barak_id), *say.("\\bBarak: The strongbox is safe here.", "\\bThe fishermen won't miss it."),
+  *hop.(hood_id), *say.("\\b???: Every coin buys a sword, Barak.", "\\bWhen the true king comes, we'll be ready."),
+  *move.(hood_id, 25), cmd(210, 0, []),   # the hooded figure turns to the player...
+  cmd(355, 0, ["pbExclaim($game_map.events[#{hood_id}])"]), cmd(106, 0, [20]),   # ...and sees them
+  *hop.(hood_id), *say.("\\b???: Who is that?"),
+  *hop.(barak_id), *say.("\\bBarak: Just a courier. I'll handle it."),
+  *hop.(hood_id, 19), *say.("\\b???: See that you do. Hold this cave."),
+  *hop.(barak_id), *say.("\\bBarak: Yes, Son of the Father."),
+  *move.(barak_id, 4, 3, 17), cmd(210, 0, []),        # Barak steps aside...
+  *move.(hood_id, 4, 4, 4, 4, 4, 4, 4), cmd(210, 0, []),   # ...the hooded figure goes out the back...
   cmd(121, 0, [LEADER_SEEN, LEADER_SEEN, 0]),
+  *move.(barak_id, 2, 1, 16), cmd(210, 0, []),        # ...and Barak steps back into the gap
 ]
 [9, 10, 11, 12, 13].each { |x| add.(e2, "Hideout scene", x, 22, [page.(list: scene, trigger: 1), page.(sw: LEADER_SEEN)]) }
 sash = [
-  *move.(barak_id, 18), cmd(210, 0, []),   # turns to the rival
-  *say.("\\bBarak: You! You were guarding the ladder.", "\\bYou let a courier walk right in."),
-  *say.("\\bBarak: Give me that sash.", "\\bYou're not one of us. Not yet."),
+  cmd(355, 0, ["pbExclaim($game_map.events[#{rival_id}])"]), cmd(106, 0, [16]),
+  *move.(-1, 2, 18), cmd(210, 0, []),                               # the player steps aside
+  *move.(rival_id, [29, [4]], 2, 2, 2, 4, 4), cmd(210, 0, []),      # the rival comes up in front of Barak
+  *hop.(barak_id, 16), *say.("\\bBarak: You! You were guarding the ladder.", "\\bYou let a courier walk right in."),
+  *hop.(barak_id), *say.("\\bBarak: Give me that sash.", "\\bYou're not one of us. Not yet."),
+  *move.(rival_id, [41], 13, [42]), cmd(210, 0, []),
   *say.("Barak pulls the red sash off \\v[12]."),
-  *say.("#{RIVAL}: But I... I did everything you said..."),
-  *move.(barak_id, [37], 4, 4, 4, 4, 4, 4), cmd(210, 0, []),
-  *say.("#{RIVAL}: Don't look at me.", "\\b...Just don't."),
-  *move.(rival_id, [37], 1, 1, 1, 1, 1, 1, 1, 1), cmd(210, 0, []),
+  *hop.(rival_id), *say.("#{RIVAL}: But I... I did everything you said..."),
+  *move.(barak_id, 19, 4, 4, 4, 4, 4, 4), cmd(210, 0, []),        # Barak walks off up the room
+  *hop.(rival_id, 17), *say.("#{RIVAL}: Don't look at me.", "\\b...Just don't."),
+  *move.(rival_id, [29, [5]], 1, 2, 1, 1, 1, 1, 1, 1, 1), cmd(210, 0, []),   # and runs off down the hall
 ]
 fight = [
   cmd(355, 0, ["pbTrainerIntro(:ZEALOTCAPTAIN)"]),
@@ -301,7 +310,7 @@ fight = [
   *ind.(1, say.("\\bBarak: Fine. Take your fishermen's box.")),
   *ind.(1, say.("\\bBarak: Every coin in it goes to Herod anyway.", "\\bWe took it back for God's kingdom.")),
   cmd(111, 1, [0, RIVAL_BEATEN, 0]), *ind.(2, sash), cmd(0, 2, []), cmd(411, 1, []),
-  *ind.(2, move.(barak_id, [37], 4, 4, 4, 4, 4, 4)), cmd(210, 2, []), cmd(0, 2, []), cmd(412, 1, []),
+  *ind.(2, move.(barak_id, 19, 4, 4, 4, 4, 4, 4)), cmd(210, 2, []), cmd(0, 2, []), cmd(412, 1, []),
   cmd(121, 1, [BARAK_BEATEN, BARAK_BEATEN, 0]), cmd(0, 1, []),
   cmd(411, 0, []), cmd(355, 1, ["pbTrainerEnd"]), cmd(0, 1, []), cmd(412, 0, []),
 ]
@@ -321,8 +330,10 @@ add.(e2, "Strongbox", 15, 4, [
   page.(gfx: "Object strongbox", list: [*say.("The guild's strongbox!", "It's heavy with coins."), cmd(355, 0, ["pbReceiveItem(:GUILDSTRONGBOX)"]),
                                          cmd(121, 0, [FOUND, FOUND, 0])]),
   page.(sw: FOUND)])
-# the rope out (the old top-left ladder): up the cliff to Route 2 (spot on Route 2 still to choose)
-add.(e2, "Rope up the cliff", 7, 9, [page.(list: say.("A rope hangs down the cliff.", "This is how they got away."), trigger: 1)])
+# the rope out (the old top-left ladder): up the cliff and out onto Route 2, just above the ledges near
+# Capernaum (14,7); the ledges only hop down, so there's no way back in from there
+add.(e2, "Rope up the cliff", 7, 9, [page.(list: [*say.("A rope hangs down the cliff.", "This is how they got away."),
+                                                 *say.("You climb the rope up and out of the cave."), *ladder_list.(85, 14, 7, 2)], trigger: 1)])
 sv.(B2, m2)
 
 # ---------------------------------------------------------------- B1F: ladders down follow B2F; the rival
