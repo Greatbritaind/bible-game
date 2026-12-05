@@ -1,5 +1,6 @@
-# Two more Zealot trainer classes (pictures: tools/sprites/zealot_variants.py), plus every person on
+# Two more Zealot trainer classes (walking pictures: tools/sprites/zealot_new.py), plus every person on
 # the Hideout Cave floors becomes a Zealot (it's their guarded hideout). Re-runnable.
+require "fileutils"
 require_relative "stubs"
 require_relative "lib"
 module GameData; class TrainerType; end; end
@@ -7,14 +8,16 @@ D = "game/Data"
 tt = Marshal.load(File.binread("#{D}/trainer_types.dat"))
 pbs = "game/PBS/trainer_types.txt"
 txt = File.read(pbs, encoding: "bom|utf-8")
-[].each do |id|   # (new classes come with the new sprites)
-  t = deep(tt[:ZEALOT]); t.instance_variable_set(:@id, id.to_sym); tt[id.to_sym] = t
+{ "ZEALOT2" => [:ZEALOT, "Male"], "ZEALOTW2" => [:ZEALOTW, "Female"] }.each do |id, (base, gender)|
+  t = deep(tt[base]); t.instance_variable_set(:@id, id.to_sym); tt[id.to_sym] = t
+  pic = "game/Graphics/Trainers/#{id}.png"
+  FileUtils.cp("game/Graphics/Trainers/#{base}.png", pic) unless File.exist?(pic)   # (battle picture: the Zealot's until there's one of their own)
   next if txt.include?("[#{id}]\n")
-  txt = txt.sub("[LEADER_Hannah]\n", "[#{id}]\nName = Zealot\nGender = Male\nBaseMoney = 40\n#-------------------------------\n[LEADER_Hannah]\n")
+  txt = txt.sub("[LEADER_Hannah]\n", "[#{id}]\nName = Zealot\nGender = #{gender}\nBaseMoney = 40\n#-------------------------------\n[LEADER_Hannah]\n")
 end
 File.binwrite("#{D}/trainer_types.dat", Marshal.dump(tt))
 File.write(pbs, "﻿" + txt)
-LOOKS = ["NPC Zealot", "NPC Zealot Woman"]   # (more looks once Britain's new Zealot sprites are in)
+LOOKS = ["NPC Zealot", "NPC Zealot Woman 2", "NPC Zealot 2", "NPC Zealot Woman"]
 [145, 147].each do |id|
   f = format("#{D}/Map%03d.rxdata", id); m = Marshal.load(File.binread(f)); n = 0
   iv(m, :events).values.sort_by { |e| iv(e, :id) }.each do |e|
