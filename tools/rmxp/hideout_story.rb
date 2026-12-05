@@ -5,14 +5,14 @@
 #  - 1F: seven Zealots (Ira and Adah nearest the door).
 #  - B1F: the rival, in the lone room, guarding the ladder down to Barak's floor.
 #  - B2F: four Zealots; Barak and the hooded leader in the room up the west hall; the rival loses his
-#    sash; Strength boulders behind Barak; the strongbox in the top-left room; the rope ladder out.
+#    sash; Strength boulders behind Barak; the strongbox in the top-left room; the door out to the north cliff.
 #  So that the rival really guards the way down, the ladders are paired like this:
 #    B1F ladder 1 (from 1F's top-left ladder)  -> B2F top-right room
 #    B1F ladder 2 (from 1F's right ladder)     -> B2F bottom room
 #    B1F ladder 3 (from 1F's middle ladder)    -> B2F top-right room (a second ladder there)
 #    B1F ladder 5 (the lone room)              -> B2F bottom room (a second ladder there)
 #    B1F ladder 4 (the lone room, the rival's) -> B2F main hall: the only way to Barak
-#    B2F's top-left ladder (past the strongbox) -> the rope up the cliff (the way out)
+#    B2F's top-left room (past the strongbox) -> a door out to Arbel Forest's north cliff (the way out)
 # Usage: ruby tools/rmxp/hideout_story.rb game
 require "fileutils"
 require_relative "stubs.rb"
@@ -123,7 +123,7 @@ end
 say = ->(*boxes) { boxes.map { |b| cmd(101, 0, [b]) } }
 ind = ->(n, cmds) { cmds.map { |c| c = deep(c); setv(c, indent: iv(c, :indent) + n); c } }
 LOOK = { ZEALOT: "NPC Zealot", ZEALOTW: "NPC Zealot Woman", ZEALOT2: "NPC Zealot 2", ZEALOTW2: "NPC Zealot Woman 2" }
-STORY = /\A(Rival watch|Trainer\(\d\) Zealot|Trainer spot|Leader spot|Prize |Rival \(hideout\)|Barak|Hooded leader|Hideout scene|StrengthBoulder|Strongbox|Way out|Rope up|Rope out|Cave mouth)/
+STORY = /\A(Rival watch|Trainer\(\d\) Zealot|Trainer spot|Leader spot|Prize |Rival \(hideout\)|Barak|Hooded leader|Hideout scene|StrengthBoulder|Strongbox|Way out|Rope up|Rope out|Cave mouth|Cave exit)/
 
 # floor test and "can a trainer see this far"
 TS = Marshal.load(File.binread(File.join(D, "Tilesets.rxdata")))
@@ -331,10 +331,19 @@ add.(e2, "Strongbox", 15, 4, [
   page.(gfx: "Object strongbox", list: [*say.("The guild's strongbox!", "It's heavy with coins."), cmd(355, 0, ["pbReceiveItem(:GUILDSTRONGBOX)"]),
                                          cmd(121, 0, [FOUND, FOUND, 0])]),
   page.(sw: FOUND)])
-# the rope out (the old top-left ladder): up the cliff and out onto Route 2, just above the ledges near
-# Capernaum (14,7); the ledges only hop down, so there's no way back in from there
-add.(e2, "Rope up the cliff", 7, 9, [page.(list: [*say.("A rope hangs down the cliff.", "This is how they got away."),
-                                                 *say.("You climb the rope up and out of the cave."), *ladder_list.(85, 14, 7, 2)], trigger: 1)])
+# the way out (Britain's door in the top-left room's south wall, 4,12) <-> the cave in Arbel Forest's
+# north cliff (29,14). Going in from the forest only works once the strongbox is found, so nobody can
+# sneak round the back of Barak's boulders.
+out_l = ladder_list.(ARBEL, 29, 15, 2)
+out_l.each { |c| iv(c, :parameters)[0].instance_variable_set(:@name, "Door exit") if iv(c, :code) == 250 }
+add.(e2, "Cave exit", 4, 12, [page.(list: out_l, trigger: 1)])
+ma = ld.(ARBEL); ea = iv(ma, :events)
+ea.delete_if { |_, e| iv(e, :name) == "North cave" }
+in_l = ladder_list.(B2, 4, 11, 8)
+in_l.each { |c| iv(c, :parameters)[0].instance_variable_set(:@name, "Door exit") if iv(c, :code) == 250 }
+add.(ea, "North cave", 29, 14, [page.(list: say.("The cave is dark and full of rocks.", "There's no way through from here.")),
+                               page.(list: in_l, trigger: 1, sw: FOUND)])
+sv.(ARBEL, ma)
 sv.(B2, m2)
 
 # ---------------------------------------------------------------- B1F: ladders down follow B2F; the rival
