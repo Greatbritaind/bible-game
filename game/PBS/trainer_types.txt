@@ -471,16 +471,6 @@ Name = Zealot
 Gender = Female
 BaseMoney = 40
 #-------------------------------
-[ZEALOT2]
-Name = Zealot
-Gender = Male
-BaseMoney = 40
-#-------------------------------
-[ZEALOT3]
-Name = Zealot
-Gender = Male
-BaseMoney = 40
-#-------------------------------
 [LEADER_Hannah]
 Name = Master
 Gender = Female

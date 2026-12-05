@@ -7,20 +7,20 @@ D = "game/Data"
 tt = Marshal.load(File.binread("#{D}/trainer_types.dat"))
 pbs = "game/PBS/trainer_types.txt"
 txt = File.read(pbs, encoding: "bom|utf-8")
-%w[ZEALOT2 ZEALOT3].each do |id|
+[].each do |id|   # (new classes come with the new sprites)
   t = deep(tt[:ZEALOT]); t.instance_variable_set(:@id, id.to_sym); tt[id.to_sym] = t
   next if txt.include?("[#{id}]\n")
   txt = txt.sub("[LEADER_Hannah]\n", "[#{id}]\nName = Zealot\nGender = Male\nBaseMoney = 40\n#-------------------------------\n[LEADER_Hannah]\n")
 end
 File.binwrite("#{D}/trainer_types.dat", Marshal.dump(tt))
 File.write(pbs, "﻿" + txt)
-LOOKS = ["NPC Zealot", "NPC Zealot 2", "NPC Zealot Woman", "NPC Zealot 3"]
+LOOKS = ["NPC Zealot", "NPC Zealot Woman"]   # (more looks once Britain's new Zealot sprites are in)
 [145, 147].each do |id|
   f = format("#{D}/Map%03d.rxdata", id); m = Marshal.load(File.binread(f)); n = 0
   iv(m, :events).values.sort_by { |e| iv(e, :id) }.each do |e|
     name = iv(e, :name)
     next unless name.start_with?("Trainer spot") || name == "Leader spot"
-    look = name == "Leader spot" ? "NPC Zealot 3" : LOOKS[n % LOOKS.size]; n += 1 unless name == "Leader spot"
+    look = name == "Leader spot" ? "NPC Zealot" : LOOKS[n % LOOKS.size]; n += 1 unless name == "Leader spot"
     iv(e, :pages).each { |pg| setv(iv(pg, :graphic), character_name: look) }
     puts "map #{id} #{name}: #{look}"
   end
