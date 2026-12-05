@@ -87,8 +87,8 @@ for row in range(4):
                 elif c in G_TOP: c = G_TOP[c]
                 elif c in G_BAND: c = G_BAND[c]
                 girl[oy + y][ox + x] = c + (255,)
-# both: the warm brown skin of the game's other first-century people (the Zealot's own skin colors)
-SKIN_TO = {(248, 208, 176): (240, 184, 104), (240, 184, 144): (232, 168, 80), (216, 144, 112): (200, 136, 48), (120, 64, 64): (120, 72, 48)}
+# both: the brown skin of the game's other first-century people
+SKIN_TO = {(248, 208, 176): (205, 164, 102), (240, 184, 144): (188, 146, 83), (216, 144, 112): (158, 117, 57)}   # (Hannah, Miriam, Jotham's skin)
 for g in (guy, girl):
     for y in range(len(g)):
         for x in range(len(g[0])):
