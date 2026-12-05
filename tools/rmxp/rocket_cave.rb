@@ -119,13 +119,13 @@ setv(info, name: NAME, parent_id: 79, expanded: false)
 infos[ID] = info
 File.binwrite("game/Data/MapInfos.rxdata", Marshal.dump(infos))
 md = Marshal.load(File.binread("game/Data/map_metadata.dat"))
-x = deep(md[120]); setv(x, id: ID, real_name: "Hideout Cave")
+x = deep(md[120]); setv(x, id: ID, real_name: NAME)
 md[ID] = x
 File.binwrite("game/Data/map_metadata.dat", Marshal.dump(md))
 pbs = "game/PBS/map_metadata.txt"
 txt = File.read(pbs, encoding: "bom|utf-8")
 txt = txt.gsub(/#-+\n\[#{ID}\][^\[]*/m, "").rstrip
-blk = File.read(pbs, encoding: "bom|utf-8")[/\[120\][^\[]*/m].to_s.sub(/\A\[120\][^\n]*\n/, "").sub(/#-+\s*\z/, "").sub(/^Name = .*$/, "Name = Hideout Cave").rstrip
+blk = File.read(pbs, encoding: "bom|utf-8")[/\[120\][^\[]*/m].to_s.sub(/\A\[120\][^\n]*\n/, "").sub(/#-+\s*\z/, "").sub(/^Name = .*$/, "Name = #{NAME}").rstrip
 File.write(pbs, "﻿" + txt + "\n#-------------------------------\n[#{ID}]   # #{NAME}\n" + blk + "\n")
 s = Marshal.load(File.binread("game/Data/System.rxdata"))
 s.instance_variable_set(:@magic_number, iv(s, :magic_number) + 1)

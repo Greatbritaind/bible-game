@@ -265,7 +265,7 @@ RIVAL = "\\b\\v[12]"
 HOOD = "NPC Hooded Zealot"
 hood_id = add.(e2, "Hooded leader", 14, 19, [page.(gfx: HOOD, dir: 8), page.(sw: LEADER_SEEN)])
 rival_id = nil
-barak_id = add.(e2, "Barak", 14, 17, [page.(gfx: "NPC Zealot", dir: 2)])   # (pages filled in below)
+barak_id = add.(e2, "Barak", 14, 17, [page.(gfx: "NPC Zealot Captain", dir: 2)])   # (pages filled in below)
 rival_id = add.(e2, "Rival (hideout)", 17, 20, [page.(),
   page.(gfx: "trainer_RIVAL1", dir: 4, sw: RIVAL_BEATEN, list: say.("#{"\\b\\v[12]"}: ...Barak's going to be so mad at me.")),
   page.(sw: BARAK_BEATEN)])
@@ -316,8 +316,8 @@ fight = [
   cmd(411, 0, []), cmd(355, 1, ["pbTrainerEnd"]), cmd(0, 1, []), cmd(412, 0, []),
 ]
 barak = e2[barak_id]
-setv(barak, pages: [page.(gfx: "NPC Zealot", dir: 2, list: say.("\\bBarak: ...")),
-                    page.(gfx: "NPC Zealot", dir: 2, list: fight, sw: LEADER_SEEN),
+setv(barak, pages: [page.(gfx: "NPC Zealot Captain", dir: 2, list: say.("\\bBarak: ...")),
+                    page.(gfx: "NPC Zealot Captain", dir: 2, list: fight, sw: LEADER_SEEN),
                     page.(sw: BARAK_BEATEN)])
 
 # the Strength boulders in the gap up to the top-left room, and the strongbox behind them
