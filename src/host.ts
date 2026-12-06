@@ -14,6 +14,8 @@ import { BOAT_NAMES } from "./mp";
 import { CORNER_LABELS, FC_MAP, answerText, cornerOf } from "./classgames";
 import { WolfHost, type HostDB } from "./wolfhost";
 import { WOLF_MAP } from "./wolves";
+import { FishHost } from "./fishhost";
+import { SPOTS, money as fmtMoney } from "./fish";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = (t: string) => ($("status").textContent = t);
@@ -827,6 +829,7 @@ let fcSpots: Record<string, { x?: number; y?: number }> = {};
 
 function fcSession(c: string) {
   if (!c && wolf) { wolf.stop(); wolf = null; wolfRender(); }
+  if (!c && fishG) { fishG.stop(); fishG = null; fishRender(); }
   $("fc-play").hidden = !c;
   $("fc-off").hidden = !!c;
   if (!c) fcReset();
@@ -1046,6 +1049,52 @@ function wolfRender() {
   $("wolf-log").replaceChildren(...w.log.map((x) => Object.assign(document.createElement("li"), { textContent: x })));
 }
 setInterval(() => { if (wolf && wolf.g.state !== "done") wolfRender(); }, 1000);
+
+// ---------------------------------------------------------------- Fishers of Men
+// Each student's page runs their own fishing; fishhost.ts keeps the clock and the leaderboard.
+let fishG: FishHost | null = null;
+$("fish-start").onclick = async () => {
+  if (!code) return;
+  const st = playSets();
+  const usable = st ? st.qs.filter((q) => q.c.length >= 2 && q.c.length <= 4) : [];
+  if (!usable.length) return flash("fc-msg", "Pick a question set first.");
+  fishG?.stop();
+  fishG = new FishHost(hostDB, code, usable, {
+    min: Number(val("fish-min")), bait: Number(val("fish-bait")), wait: Number(val("fish-wait")), price: Number(val("fish-price")),
+    start: Number(val("fish-start-money")), spots: Number(val("fish-spots")), late: val("fish-late") === "1", coins: Number(val("fish-coins")),
+  });
+  fishG.onChange = fishRender;
+  try {
+    await fishG.start();
+    flash("fc-msg", "Fishers of Men! Everyone is heading to Capernaum Shore ✔");
+  } catch (e) {
+    console.error(e);
+    flash("fc-msg", "Couldn't start. Check the internet and try again.");
+  }
+  fishRender();
+};
+$("fish-end").onclick = () => void fishG?.end();
+$("fish-again").onclick = () => $("fish-start").click();
+$("fish-new").onclick = () => { fishG?.stop(); fishG = null; fishRender(); goTab("games", 1); };
+function fishRender() {
+  const f = fishG;
+  $("fish-live").hidden = !f;
+  if (!f) return;
+  const g = f.g;
+  const left = g.ends ? Math.max(0, Math.ceil((g.ends - now()) / 1000)) : -1;
+  const st = g.stats;
+  $("fish-status").textContent = g.state === "done" ? "Game over." :
+    `Playing${left >= 0 ? ` · ⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left` : ""} · ${g.board.length} fishing · ✔ ${st.right}/${st.asked} right · 🐟 ${st.caught} caught`;
+  $("fish-end").hidden = g.state === "done";
+  $("fish-again").hidden = g.state !== "done";
+  $("fish-new").hidden = g.state !== "done";
+  $("fish-board").replaceChildren(...g.board.map((r) => {
+    const a = f.acts[r.u];
+    return Object.assign(document.createElement("li"), { textContent: `${r.n} · ${fmtMoney(r.e)} earned · ${SPOTS[r.spot]?.name ?? ""}${a ? ` · ✔ ${a.r}/${a.q}` : ""}` });
+  }));
+  $("fish-missed").replaceChildren(...g.missed.map((m) => Object.assign(document.createElement("li"), { textContent: `${m.q} (missed ${m.w}×)` })));
+}
+setInterval(() => { if (fishG && fishG.g.state !== "done") fishRender(); }, 1000);
 
 // ---------------------------------------------------------------- class report
 // Students send their progress on this class's sets (answers/progress/<uid>: learned per set,

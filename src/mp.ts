@@ -13,6 +13,7 @@ import { CTL, MP_CAPACITY, MPI_CAPACITY, type SharedBuffers } from "./shared";
 export interface Other { id: string; n: string; x: number; y: number; d: number; s: string; e?: number; es?: number; t?: number; wk?: number }
 type Json = Record<string, unknown>;
 import { MEET_MAP, WOLF_MAPS, spawnFor, type WolfGame, type WolfActs } from "./wolves";
+import { DEFAULT_OPTS, FISH_MAPS, type FishActs, type FishGame } from "./fish";
 
 /** The little database API both servers provide. */
 export interface DB {
@@ -236,7 +237,8 @@ export class ClassPlay {
   private db: DB | null = null;
   private connecting: Promise<DB> | null = null;
   private code = "";
-  private map = -1;
+  /** the map the player is on (-1: not shared yet) */
+  map = -1;
   private last: Omit<Other, "id"> | null = null;
   private pendingMove = 0;
   private count = 0;
@@ -484,6 +486,7 @@ export class ClassPlay {
     this.gameCorner(all.gc ?? null, all.gcb ?? null);
     this.cornersState(all.corners ?? null);
     this.wolvesState(all.wolves ?? null);
+    this.fishState(all.fish ?? null);
     // the teacher's question sets, for practicing at the parchments
     const sl = all.sets?.list;
     const setsKey = JSON.stringify(sl ?? null);
@@ -788,6 +791,77 @@ export class ClassPlay {
     }
     this.onWolves();
   }
+  // ---------------------------------------------------------------- Fishers of Men (fish.ts)
+  fish: FishGame | null = null;
+  /** joined after the start with late joining off: this game isn't theirs */
+  fishLate = "";
+  onFish: () => void = () => {};
+  /** the action button next to something (stand, market, shop, dock, water) */
+  onFishUse: (what: string) => void = () => {};
+  /** what the player is next to (for the prompt box) */
+  fishNear = "";
+  onFishNear: () => void = () => {};
+  /** the rod came back in (the catch shows now) */
+  onFishLanded: () => void = () => {};
+  /** arrived on a fishing map (after a boat ride) */
+  onFishArrive: (map: number) => void = () => {};
+  private fishIn = "";
+  private fishSeen: Record<string, number> = {};
+  private fishBackTimer = 0;
+  private fishState(v: Json | null) {
+    const o = (v?.opts ?? {}) as Json;
+    const f: FishGame | null = v && v.id ? {
+      id: String(v.id),
+      state: v.state === "done" ? "done" : "play",
+      map: Number(v.map) | 0,
+      qs: (Array.isArray(v.qs) ? v.qs as Json[] : []).map((q) => ({ q: String(q.q ?? ""), c: Array.isArray(q.c) ? q.c.map(String).slice(0, 4) : [], a: Number(q.a) | 0 }))
+        .filter((q) => q.q && q.c.length >= 2 && q.a >= 0 && q.a < q.c.length),
+      opts: {
+        min: Number(o.min) || 0, bait: Math.max(1, Math.min(5, Number(o.bait) || DEFAULT_OPTS.bait)), wait: Math.max(0, Math.min(10, Number(o.wait ?? DEFAULT_OPTS.wait))),
+        price: Number(o.price) || 1, start: Number(o.start) || 0, spots: Math.max(0, Math.min(4, Number(o.spots ?? 4))), late: o.late !== false, coins: Math.max(0, Math.min(5, Number(o.coins ?? 3))),
+      },
+      start: Number(v.start) || 0,
+      ends: Number(v.ends) || 0,
+      board: Array.isArray(v.board) ? v.board as FishGame["board"] : [],
+      stats: (v.stats && typeof v.stats === "object" ? v.stats : { asked: 0, right: 0, caught: 0, rare: null }) as FishGame["stats"],
+      missed: Array.isArray(v.missed) ? v.missed as FishGame["missed"] : [],
+      top: Array.isArray(v.top) ? (v.top as unknown[]).map(String) : [],
+    } : null;
+    this.fish = f;
+    if (f && !this.fishSeen[f.id]) this.fishSeen[f.id] = this.now();
+    if (f && f.state === "play" && f.map > 0) {
+      // late joining off: someone who first sees the game a minute after it started stays out
+      const late = !f.opts.late && this.fishSeen[f.id] - f.start > 60000 && this.fishIn !== f.id;
+      this.fishLate = late ? f.id : "";
+      clearTimeout(this.fishBackTimer);
+      this.fishBackTimer = 0;
+      if (!late && this.fishIn !== f.id) { this.fishIn = f.id; this.send({ k: "fish_go", map: f.map, maps: FISH_MAPS }); }
+    } else if (this.fishIn && !this.fishBackTimer) {
+      this.fishBackTimer = window.setTimeout(() => {
+        this.fishBackTimer = 0;
+        if (this.fish && this.fish.state !== "done") return;
+        this.fishIn = "";
+        this.send({ k: "fish_back" });
+      }, f ? 12000 : 1000);
+    }
+    this.onFish();
+  }
+  /** on the fishing maps (the page's part of the game is on) */
+  fishOn = () => !!this.fishIn;
+  fishTravel(map: number) { this.send({ k: "fish_travel", map }); }
+  /** the rod animation: wait ms before the bite, then "!" (got: something on the line) */
+  fishCast(wait: number, got: boolean) { this.send({ k: "fish_cast", wait, got }); }
+  async fishSave(id: string, acts: FishActs) {
+    const db = this.db;
+    if (!db || !this.code) return;
+    await db.set(`sessions/${this.code}/answers/fa_${id}/${db.uid}`, acts).catch((e) => console.warn("fish: save", e));
+  }
+  async fishLoad(id: string): Promise<FishActs | null> {
+    const db = this.db;
+    if (!db || !this.code) return null;
+    try { return (await db.get(`sessions/${this.code}/answers/fa_${id}/${db.uid}`)) as FishActs | null; } catch { return null; }
+  }
+
   /** this student's secret key for the game (only they and the teacher can read it) */
   async wolfKey(id: string, key: string, name: string) {
     const db = this.db;
@@ -858,6 +932,10 @@ export class ClassPlay {
     if (k === "wolf_alarm") { this.onWolfAlarm(); return; }
     if (k === "wolf_shop") { this.onWolfShop(); return; }
     if (k === "wolf_scared") { this.onWolfScared(); return; }
+    if (k === "fish_use") { this.onFishUse(String(m.what ?? "")); return; }
+    if (k === "fish_near") { this.fishNear = String(m.what ?? ""); this.onFishNear(); return; }
+    if (k === "fish_landed") { this.onFishLanded(); return; }
+    if (k === "fish_arrive") { this.onFishArrive(Number(m.map) | 0); return; }
     if (k === "locker_open") { this.onLockerOpen(); return; }
     if (k === "locker") {
       this.onLocker({ skins: Array.isArray(m.skins) ? (m.skins as unknown[]).map(String) : [], coins: Number(m.coins) | 0, res: String(m.res ?? "") });

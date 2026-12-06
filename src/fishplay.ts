@@ -1,0 +1,433 @@
+// Fishers of Men (students): each student's own game runs here (bait, money, backpack, gear,
+// tickets), on top of the fishing maps. The rules are in fish.ts; the teacher's page keeps the clock.
+import type { ClassPlay } from "./mp";
+import { mixAnswers } from "./mix";
+import { ALL_MONS, BAITS, OLD_WAIT_MS, PACKS, RODS, SPOTS, TOP_BONUS, TRASH, emptyActs, money, rollCatch, sellPrice, type FishActs, type FishGame, type Mon } from "./fish";
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+
+/** a Pokémon's picture (from public/fishmons.png: 64x64 each, in ALL_MONS order) */
+export function monPic(id: string, px = 64) {
+  const d = mk("i", "fish-mon");
+  const i = Math.max(0, ALL_MONS.indexOf(id));
+  d.style.width = d.style.height = `${px}px`;
+  d.style.backgroundImage = "url(fishmons.png)";
+  d.style.backgroundSize = `${ALL_MONS.length * px}px ${px}px`;
+  d.style.backgroundPosition = `${-i * px}px 0`;
+  return d;
+}
+
+export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, label: (t: string) => string) {
+  // ---- on screen: bait (top left), money and backpack (top right), the clock, the prompt box
+  const hud = mk("div", "fish-hud");
+  hud.hidden = true;
+  const baitEl = mk("div", "fish-pill fish-bait");
+  const moneyEl = mk("div", "fish-pill fish-money");
+  const timeEl = mk("div", "fish-pill fish-time");
+  hud.append(baitEl, timeEl, moneyEl);
+  const prompt = mk("div", "fish-prompt");
+  prompt.hidden = true;
+  const card = mk("div", "wolf-card fish-card");
+  card.hidden = true;
+  const toastEl = mk("div", "fish-toast");
+  toastEl.hidden = true;
+  const catchEl = mk("div", "fish-catch");
+  catchEl.hidden = true;
+  document.body.append(hud, prompt, card, toastEl, catchEl);
+
+  let gid = "";
+  let acts: FishActs | null = null;
+  let casting = false;
+  let pending: Mon | null | undefined;
+  let cardOpen = false;
+  let cardClose: (() => void) | null = null;
+  let toastTimer = 0;
+  let saveTimer = 0;
+  let overFor = "";
+  const g = () => play.fish;
+  const opts = () => g()?.opts;
+  const capacity = () => PACKS[acts?.packLv ?? 0].n;
+  const baitPer = () => (opts()?.bait ?? 2) + BAITS[acts?.baitLv ?? 0].plus;
+  const save = () => {
+    clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => { if (gid && acts) void play.fishSave(gid, acts); }, 400);
+  };
+  const toast = (t: string, ms = 3500) => {
+    toastEl.textContent = t;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => (toastEl.hidden = true), ms);
+    voice.say(t.replace(/[^\p{L}\p{N}\s!.,'?$]/gu, ""));
+  };
+  const focusGame = () => $<HTMLCanvasElement>("screen")?.focus();
+  const inGame = () => !!acts && !!g() && g()!.state === "play" && g()!.id === gid && play.fishOn();
+  const key = () => (navigator.getGamepads?.() ?? []).some((p) => p && p.connected) ? "A" : "Enter";
+
+  async function startGame(f: FishGame) {
+    gid = f.id;
+    acts = emptyActs(play.myName, f.opts);
+    casting = false;
+    pending = undefined;
+    // came back after a reload: pick up where they were
+    const old = await play.fishLoad(f.id);
+    if (gid !== f.id) return;
+    if (old && typeof old === "object") acts = { ...emptyActs(play.myName, f.opts), ...old, pack: Array.isArray(old.pack) ? old.pack : [], tickets: Array.isArray(old.tickets) ? old.tickets : [148], miss: old.miss ?? {} };
+    acts.n = play.myName;
+    save();
+    render();
+  }
+
+  // ---- the question stand: one question after another; right answers give bait
+  let lastQ = -1;
+  function pickQ(n: number) {
+    const missed = Object.keys(acts?.miss ?? {}).map(Number).filter((x) => x !== lastQ && x < n);
+    lastQ = missed.length && Math.random() < 0.4 ? missed[Math.floor(Math.random() * missed.length)] : n > 1 ? (() => { let i; do i = Math.floor(Math.random() * n); while (i === lastQ); return i; })() : 0;
+    return lastQ;
+  }
+  function stand() {
+    const f = g();
+    if (!f || !acts || !f.qs.length) { play.gcClosed(false); return; }
+    cardOpen = true;
+    const close = () => { cardOpen = false; card.hidden = true; cardClose = null; play.gcClosed(false); focusGame(); render(); };
+    cardClose = close;
+    const x = mk("button", "wolf-card-x", "✕");
+    x.type = "button";
+    x.onclick = close;
+    const next = () => {
+      if (!cardOpen || !acts) return;
+      const qi = pickQ(f.qs.length);
+      const q = mixAnswers(f.qs[qi]);
+      const list = mk("div", "wolf-card-answers");
+      const msg = mk("p", "wolf-card-msg", `Each right answer gives ${baitPer()} bait. You have 🪱 ${acts.bait}.`);
+      q.c.forEach((c, i) => {
+        const b = mk("button", `wolf-ans wa${i}`, label(c));
+        b.type = "button";
+        b.onclick = () => {
+          if (!acts) return;
+          list.querySelectorAll("button").forEach((y) => ((y as HTMLButtonElement).disabled = true));
+          acts.q++;
+          if (i === q.a) {
+            b.classList.add("right");
+            acts.r++;
+            acts.bait += baitPer();
+            const coins = opts()?.coins ?? 0;
+            if (coins > 0) { play.payCoins(coins); acts.paid += coins; }
+            msg.textContent = `✔ Right! +${baitPer()} bait (🪱 ${acts.bait})`;
+            voice.say("Right!");
+            save();
+            render();
+            setTimeout(next, 900);
+          } else {
+            b.classList.add("wrong");
+            acts.miss[String(qi)] = (acts.miss[String(qi)] ?? 0) + 1;
+            save();
+            const good = list.querySelectorAll("button")[q.a];
+            if (good) { good.classList.add("answer"); good.textContent = `✔ ${good.textContent}`; }
+            msg.textContent = `✗ Not quite. The answer is: ${label(q.c[q.a])}.`;
+            voice.say(`Not quite. The answer is ${label(q.c[q.a])}.`);
+            const wait = (opts()?.wait ?? 5) * 1000;
+            const goOn = () => {
+              x.disabled = false;
+              const ok = mk("button", "pack-ok", "Next question");
+              ok.type = "button";
+              ok.onclick = next;
+              card.append(ok);
+              ok.focus();
+            };
+            if (wait > 0) {
+              // a short wait (so the right answer gets read), with a bar that fills up
+              x.disabled = true;
+              const bar = mk("div", "wolf-wait");
+              const fill = mk("i");
+              fill.style.animationDuration = `${wait}ms`;
+              bar.append(fill);
+              card.append(bar);
+              setTimeout(() => { if (!bar.isConnected) return; bar.remove(); goOn(); }, wait);
+            } else goOn();
+          }
+        };
+        list.append(b);
+      });
+      card.replaceChildren(x, mk("p", "wolf-card-title", "❓ Question stand"), mk("p", "wolf-card-q", q.q), list, msg);
+      voice.say(`${q.q} ... ${q.c.map((c) => label(c)).join(". ")}`);
+    };
+    next();
+    card.hidden = false;
+  }
+
+  // ---- the fish market: sell the whole backpack
+  function market() {
+    if (!acts) { play.gcClosed(false); return; }
+    cardOpen = true;
+    const close = () => { cardOpen = false; card.hidden = true; cardClose = null; play.gcClosed(false); focusGame(); render(); };
+    cardClose = close;
+    const x = mk("button", "wolf-card-x", "✕");
+    x.type = "button";
+    x.onclick = close;
+    const draw = () => {
+      if (!acts) return;
+      const o = opts()!;
+      const groups = new Map<string, { n: number; p: number }>();
+      for (const it of acts.pack) { const k = groups.get(it.id) ?? { n: 0, p: 0 }; k.n++; k.p += sellPrice(it.p, o); groups.set(it.id, k); }
+      const total = [...groups.values()].reduce((s, v) => s + v.p, 0);
+      const list = mk("div", "fish-sell");
+      for (const [id, v] of groups) {
+        const row = mk("div", "fish-sell-row");
+        const nm = SPOTS.flatMap((s) => s.mons).find((mm) => mm.id === id)?.name ?? id;
+        row.append(monPic(id, 40), mk("b", "", `${nm} × ${v.n}`), mk("em", "", money(v.p)));
+        list.append(row);
+      }
+      const sell = mk("button", "fish-go", total ? `💰 Sell all for ${money(total)}` : "Nothing to sell yet");
+      sell.type = "button";
+      sell.disabled = !total;
+      sell.onclick = () => {
+        if (!acts) return;
+        acts.money += total;
+        acts.earned += total;
+        acts.pack = [];
+        save();
+        voice.say(`Sold for ${total} dollars!`);
+        render();
+        draw();
+        const m2 = card.querySelector(".wolf-card-msg");
+        if (m2) m2.textContent = `💰 Sold for ${money(total)}! You have ${money(acts.money)}.`;
+      };
+      card.replaceChildren(x, mk("p", "wolf-card-title", "🐟 Fish market"), mk("p", "wolf-card-q", `Your backpack: ${acts.pack.length}/${capacity()}`), list, sell,
+        mk("p", "wolf-card-msg", total ? "" : "Catch Pokémon at the water, then bring them here."));
+      sell.focus();
+    };
+    draw();
+    card.hidden = false;
+    voice.say("The fish market.");
+  }
+
+  // ---- the gear shop: the next backpack, rod and bait each
+  function shop() {
+    if (!acts) { play.gcClosed(false); return; }
+    cardOpen = true;
+    const close = () => { cardOpen = false; card.hidden = true; cardClose = null; play.gcClosed(false); focusGame(); render(); };
+    cardClose = close;
+    const x = mk("button", "wolf-card-x", "✕");
+    x.type = "button";
+    x.onclick = close;
+    const item = (name: string, what: string, price: number | null, buy: () => void) => {
+      const b = mk("button", "wolf-item");
+      b.type = "button";
+      b.append(mk("b", "", name), mk("span", "", what), mk("em", "", price === null ? "✔ Best one" : money(price)));
+      b.disabled = price === null || (acts?.money ?? 0) < price;
+      b.onclick = () => {
+        if (!acts || price === null || acts.money < price) return;
+        acts.money -= price;
+        buy();
+        save();
+        voice.say(`Bought the ${name}!`);
+        render();
+        draw();
+      };
+      return b;
+    };
+    const draw = () => {
+      if (!acts) return;
+      const a = acts;
+      const list = mk("div", "wolf-shop");
+      const np = PACKS[a.packLv + 1];
+      list.append(item(np ? `🎒 ${np.name}` : `🎒 ${PACKS[a.packLv].name}`, np ? `Holds ${np.n} Pokémon (now ${PACKS[a.packLv].n}).` : `Holds ${PACKS[a.packLv].n} Pokémon.`, np ? np.price : null, () => { a.packLv++; }));
+      const nr = RODS[a.rod + 1];
+      list.append(item(nr ? `🎣 ${nr.name}` : `🎣 ${RODS[a.rod].name}`, nr ? nr.what : RODS[a.rod].what, nr ? nr.price : null, () => { a.rod++; }));
+      const nb = BAITS[a.baitLv + 1];
+      list.append(item("🪱 Better bait", nb ? `Each right answer gives ${(opts()?.bait ?? 2) + nb.plus} bait (now ${baitPer()}).` : `Each right answer gives ${baitPer()} bait.`, nb ? nb.price : null, () => { a.baitLv++; }));
+      card.replaceChildren(x, mk("p", "wolf-card-title", "🛒 Gear shop"), mk("p", "wolf-card-q", `You have ${money(a.money)}`), list,
+        mk("p", "wolf-card-msg", `Rod: ${RODS[a.rod].name} · Backpack: ${PACKS[a.packLv].n} · Bait: ${baitPer()} per answer`));
+    };
+    draw();
+    card.hidden = false;
+    voice.say("The gear shop.");
+  }
+
+  // ---- the dock: boat tickets and rides
+  function dock() {
+    if (!acts) { play.gcClosed(false); return; }
+    cardOpen = true;
+    const close = () => { cardOpen = false; card.hidden = true; cardClose = null; play.gcClosed(false); focusGame(); render(); };
+    cardClose = close;
+    const x = mk("button", "wolf-card-x", "✕");
+    x.type = "button";
+    x.onclick = close;
+    const draw = () => {
+      if (!acts) return;
+      const a = acts;
+      const here = play.map;
+      const list = mk("div", "wolf-shop");
+      SPOTS.slice(0, (opts()?.spots ?? 4) + 1).forEach((s) => {
+        const b = mk("button", "wolf-item");
+        b.type = "button";
+        const has = a.tickets.includes(s.map);
+        const best = s.mons.reduce((t, mm) => (mm.price > t.price ? mm : t), s.mons[0]);
+        b.append(mk("b", "", `⛵ ${s.name}`), mk("span", "", s.map === 148 ? "The fish market and gear shop are here." : `Up to ${best.name} (${money(sellPrice(best.price, opts()!))})`),
+          mk("em", "", s.map === here ? "You're here" : has ? "Go" : money(s.ticket)));
+        b.disabled = s.map === here || (!has && a.money < s.ticket);
+        b.onclick = () => {
+          if (s.map === here) return;
+          if (!has) {
+            if (a.money < s.ticket) return;
+            a.money -= s.ticket;
+            a.tickets.push(s.map);
+            save();
+            render();
+          }
+          close();
+          toast(`⛵ Sailing to ${s.name}...`, 2500);
+          play.fishTravel(s.map);
+        };
+        list.append(b);
+      });
+      card.replaceChildren(x, mk("p", "wolf-card-title", "⛵ The dock"), mk("p", "wolf-card-q", `You have ${money(a.money)}`), list,
+        mk("p", "wolf-card-msg", "A ticket is yours for the whole game. The fish market is only at Capernaum Shore!"));
+    };
+    draw();
+    card.hidden = false;
+    voice.say("The dock. Where do you want to go?");
+  }
+
+  // ---- casting: the page decides the catch; the game plays the rod
+  function cast() {
+    if (!acts || casting || !inGame()) return;
+    if (acts.bait <= 0) { toast("You're out of bait. Answer questions at the stand ❓"); return; }
+    if (acts.pack.length >= capacity()) { toast("Your backpack is full. Take your catch to the fish market at Capernaum Shore 🐟"); return; }
+    acts.bait--;
+    casting = true;
+    pending = rollCatch(play.map, acts.rod);
+    const wait = acts.rod === 0 ? OLD_WAIT_MS[0] + Math.random() * (OLD_WAIT_MS[1] - OLD_WAIT_MS[0]) : 150;
+    save();
+    render();
+    play.fishCast(Math.round(wait), true);
+    // (in case the game never answers)
+    window.setTimeout(() => { if (casting) landed(); }, wait + 4000);
+  }
+  function landed() {
+    if (!casting || !acts) return;
+    casting = false;
+    const got = pending;
+    pending = undefined;
+    if (got === undefined) return;
+    catchEl.replaceChildren();
+    catchEl.classList.remove("go");
+    if (got === null) {
+      const t = TRASH[Math.floor(Math.random() * TRASH.length)];
+      catchEl.append(mk("span", "fish-trash", t.e), mk("b", "", `You pulled up ${t.name}.`), mk("span", "", "It's trash. Better luck next time!"));
+      voice.say(`You pulled up ${t.name}.`);
+    } else {
+      const p = sellPrice(got.price, opts()!);
+      acts.pack.push({ id: got.id, p: got.price });
+      acts.caught++;
+      if (!acts.best || got.price > acts.best.p) acts.best = { id: got.id, p: got.price };
+      catchEl.append(monPic(got.id, 96), mk("b", "", `${got.tier === 2 ? "✨ " : ""}You caught a ${got.name}!`), mk("span", "", `Worth ${money(p)} · Backpack ${acts.pack.length}/${capacity()}`));
+      voice.say(`You caught a ${got.name}!`);
+      save();
+    }
+    catchEl.hidden = false;
+    void catchEl.offsetWidth;
+    catchEl.classList.add("go");
+    window.setTimeout(() => (catchEl.hidden = true), 2600);
+    render();
+  }
+
+  play.onFishUse = (what) => {
+    if (!inGame()) { if (what !== "water") play.gcClosed(false); return; }
+    if (what === "water") cast();
+    else if (what === "stand") stand();
+    else if (what === "market") market();
+    else if (what === "shop") shop();
+    else if (what === "dock") dock();
+    else play.gcClosed(false);
+  };
+  play.onFishLanded = () => landed();
+  play.onFishNear = () => render();
+  play.onFishArrive = (map) => {
+    if (!acts) return;
+    acts.spot = map;
+    if (!acts.tickets.includes(map)) acts.tickets.push(map);
+    save();
+    render();
+  };
+  play.closers.push(() => { if (!card.hidden && cardClose) cardClose(); });
+
+  // ---- the end: everyone's money, the top 3 bonus
+  function gameOver(f: FishGame) {
+    if (overFor === f.id || !acts) return;
+    overFor = f.id;
+    if (cardOpen && cardClose) cardClose();
+    const place = f.top.indexOf(play.uid);
+    const paidKey = `fishTop:${f.id}`;
+    let already = false;
+    try { already = sessionStorage.getItem(paidKey) === "1"; sessionStorage.setItem(paidKey, "1"); } catch { /* ignore */ }
+    if (place >= 0 && !already) play.payCoins(TOP_BONUS[place]);
+    const rank = f.board.findIndex((r) => r.u === play.uid);
+    const x = mk("button", "wolf-card-x", "✕");
+    x.type = "button";
+    x.onclick = () => { card.hidden = true; focusGame(); };
+    const podium = mk("div", "fish-podium");
+    f.top.forEach((u, i) => {
+      const r = f.board.find((y) => y.u === u);
+      podium.append(mk("p", `fish-place p${i}`, `${["🥇", "🥈", "🥉"][i]} ${r?.n ?? "?"} · ${money(r?.e ?? 0)}`));
+    });
+    card.replaceChildren(x, mk("p", "wolf-card-title", "🎣 Fishers of Men"), mk("p", "wolf-card-q", "Time's up!"), podium,
+      mk("p", "wolf-card-msg", `You earned ${money(acts.earned)}${rank >= 0 ? ` (#${rank + 1} of ${f.board.length})` : ""} and caught ${acts.caught} Pokémon.${place >= 0 ? ` Top 3 bonus: +${TOP_BONUS[place]} coins!` : ""}`),
+      mk("p", "corners-note", "Everyone goes back to the Game Corner in a moment."));
+    card.hidden = false;
+    voice.say(place >= 0 ? `Time's up! You came in number ${place + 1}!` : "Time's up!");
+    window.setTimeout(() => { if (overFor === f.id) card.hidden = true; }, 11000);
+  }
+
+  // ---- drawing
+  function render() {
+    const f = g();
+    const on = !!f && f.state === "play" && play.fishOn() && !!acts && f.id === gid;
+    if (on) document.body.classList.add("in-class-game");
+    else if (!play.wolves || play.wolves.state === "done") document.body.classList.remove("in-class-game");
+    hud.hidden = !on;
+    if (!on || !acts) { prompt.hidden = true; return; }
+    baitEl.textContent = `🪱 Bait: ${acts.bait}`;
+    moneyEl.replaceChildren(mk("b", "", `💰 ${money(acts.money)}`), mk("small", "", `🎒 ${acts.pack.length}/${capacity()}`));
+    const left = f.ends ? Math.max(0, Math.ceil((f.ends - play.now()) / 1000)) : -1;
+    timeEl.hidden = left < 0;
+    timeEl.textContent = left >= 0 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "";
+    timeEl.classList.toggle("low", left >= 0 && left <= 60);
+    // the prompt box
+    const near = play.fishNear;
+    let text = "";
+    let off = false;
+    if (near === "water") {
+      if (casting) { text = "Fishing..."; off = true; }
+      else if (acts.bait <= 0) { text = "Out of bait: answer questions at the stand"; off = true; }
+      else if (acts.pack.length >= capacity()) { text = "Backpack full: sell at the fish market"; off = true; }
+      else text = "Cast your rod";
+    } else if (near === "stand") text = "Answer questions for bait";
+    else if (near === "market") {
+      const total = acts.pack.reduce((s, it) => s + sellPrice(it.p, f.opts), 0);
+      text = acts.pack.length ? `Sell ${acts.pack.length} for ${money(total)}` : "Fish market (nothing to sell yet)";
+    } else if (near === "shop") text = "Gear shop";
+    else if (near === "dock") text = "Take the boat";
+    prompt.hidden = !text || cardOpen;
+    if (text) {
+      prompt.classList.toggle("off", off);
+      prompt.replaceChildren(mk("span", "fish-key", off ? "✋" : key()), mk("span", "fish-prompt-txt", off ? text : ""));
+      if (!off) { const t = prompt.lastChild as HTMLElement; t.replaceChildren(mk("small", "", `Press ${key()}`), mk("b", "", text)); }
+    }
+  }
+
+  play.onFish = () => {
+    const f = g();
+    if (f && f.state === "play" && f.id !== gid && play.fishLate !== f.id) void startGame(f);
+    if (f && f.state === "done" && f.id === gid) gameOver(f);
+    if (play.fishLate && f && play.fishLate === f.id && f.state === "play" && !toastEl.textContent?.includes("already")) toast("Fishers of Men already started. Watch the projector!", 6000);
+    render();
+  };
+  setInterval(() => { if (!hud.hidden) render(); }, 1000);
+}

@@ -361,6 +361,17 @@
                 <h3>What happened</h3>
                 <ol id="wolf-log" class="wolf-log"></ol>
               </div>
+              <div id="fish-live" hidden>
+                <p id="fish-status" class="fc-q"></p>
+                <div class="btn-row">
+                  <button id="fish-end" type="button" class="end">🏁 End game</button>
+                  <button id="fish-again" type="button" hidden>🔁 Play again</button>
+                  <button id="fish-new" type="button" hidden>🆕 New game</button>
+                </div>
+                <ol id="fish-board" class="gc-board"></ol>
+                <h3>Most missed</h3>
+                <ol id="fish-missed" class="gc-missed"></ol>
+              </div>
               <button id="game-new" type="button" class="small-btn" hidden>＋ Set up another game</button>
             </div>
 
@@ -394,6 +405,13 @@
                     <span class="g-name">Wolves Among the Sheep</span>
                     <span class="g-tag">Like Among Us: secret wolves, tasks, meetings and votes.</span>
                     <span class="chips"><i>⏱ 10–20 min</i><i>🕵️ Secret roles</i><i>🏃 Moving around</i></span>
+                  </label>
+                  <label class="game-card g-fish" data-game="fish">
+                    <input type="radio" name="gc-mode" value="fish" />
+                    <span class="g-art">🎣</span>
+                    <span class="g-name">Fishers of Men</span>
+                    <span class="g-tag">Like Fishtopia: answer for bait, catch Pokémon, sell them, buy gear and boat tickets.</span>
+                    <span class="chips"><i>⏱ 10–30 min</i><i>🧍 Solo</i><i>🏃 Moving around</i></span>
                   </label>
                   <label class="game-card g-feed" data-game="feed">
                     <input type="radio" name="gc-mode" value="feed" />
@@ -433,6 +451,31 @@
                   <label class="opt-row" data-for="wolves"><span class="opt-ico">🗣️</span><span class="opt-txt"><b>Meeting talk time</b><small>Time to talk it over out loud before the 20-second vote.</small></span>
                     <select id="wolf-talk"><option value="20" selected>20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">1½ minutes</option><option value="120">2 minutes</option></select>
                   </label>
+                  <label class="opt-row" data-for="fish"><span class="opt-ico">⏱</span><span class="opt-txt"><b>Game length</b><small>When time's up, everyone goes back to the Game Corner.</small></span>
+                    <select id="fish-min"><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20" selected>20 minutes</option><option value="30">30 minutes</option><option value="0">No timer (you end it)</option></select>
+                  </label>
+                  <label class="opt-row" data-for="fish"><span class="opt-ico">🪱</span><span class="opt-txt"><b>Bait per right answer</b><small>Each cast of the rod uses 1 bait.</small></span>
+                    <select id="fish-bait"><option value="1">1 bait</option><option value="2" selected>2 bait</option><option value="3">3 bait</option><option value="4">4 bait</option><option value="5">5 bait</option></select>
+                  </label>
+                  <label class="opt-row" data-for="fish"><span class="opt-ico">⏳</span><span class="opt-txt"><b>Wait after a wrong answer</b><small>Time to read the right answer before the next question.</small></span>
+                    <select id="fish-wait"><option value="0">No wait</option><option value="3">3 seconds</option><option value="5" selected>5 seconds</option><option value="10">10 seconds</option></select>
+                  </label>
+                  <label class="opt-row" data-for="fish"><span class="opt-ico">💲</span><span class="opt-txt"><b>Prices</b><small>Fast doubles what Pokémon sell for, so students reach the far spots in a short class.</small></span>
+                    <select id="fish-price"><option value="0.5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select>
+                  </label>
+                  <label class="opt-row" data-for="fish"><span class="opt-ico">💰</span><span class="opt-txt"><b>Starting money</b></span>
+                    <select id="fish-start-money"><option value="0" selected>$0</option><option value="25">$25</option><option value="100">$100</option></select>
+                  </label>
+                  <label class="opt-row" data-for="fish"><span class="opt-ico">⛵</span><span class="opt-txt"><b>Spots open</b><small>How far the boat goes.</small></span>
+                    <select id="fish-spots"><option value="0">Capernaum Shore only</option><option value="1">Up to Bethsaida</option><option value="2">Up to Magdala</option><option value="3">Up to Gennesaret</option><option value="4" selected>All five (up to The Deep)</option></select>
+                  </label>
+                  <label class="opt-row" data-for="fish"><span class="opt-ico">🚪</span><span class="opt-txt"><b>Late students</b><small>Students who join after it starts.</small></span>
+                    <select id="fish-late"><option value="1" selected>Can join</option><option value="0">Can't join</option></select>
+                  </label>
+                  <label class="opt-row" data-for="fish"><span class="opt-ico">🪙</span><span class="opt-txt"><b>Game Corner coins</b><small>Real coins for each right answer.</small></span>
+                    <select id="fish-coins"><option value="0">None</option><option value="1">1 coin</option><option value="2">2 coins</option><option value="3" selected>3 coins</option><option value="5">5 coins</option></select>
+                  </label>
+                  <div class="opt-row" data-for="fish"><span class="opt-ico">🎣</span><span class="opt-txt"><b>Where</b><small>Everyone goes to Capernaum Shore. When it ends, everyone goes back to the Game Corner.</small></span></div>
                   <div class="opt-row" data-for="wolves"><span class="opt-ico">🏡</span><span class="opt-txt"><b>Where</b><small>Everyone goes to the village. Roles come once they're there. When it ends, everyone goes back to the Game Corner.</small></span></div>
                   <div class="opt-row" data-for="classic"><span class="opt-ico">🎰</span><span class="opt-txt"><b>Where</b><small>Everyone is sent to the Game Corner and sits at a parchment.</small></span></div>
                   <div class="opt-row" data-for="feed boats"><span class="opt-ico">📲</span><span class="opt-txt"><b>Where</b><small>Everyone is sent to the Game Corner and the game opens on their screen.</small></span></div>
@@ -447,7 +490,7 @@
                 <button id="step-next" type="button" class="go">Next →</button>
                 <button id="game-start" type="button" class="go" hidden>▶ Start game</button>
               </div>
-              <div hidden><button id="gc-start" type="button"></button><button id="fc-start" type="button"></button><button id="wolf-start" type="button"></button></div>
+              <div hidden><button id="gc-start" type="button"></button><button id="fc-start" type="button"></button><button id="wolf-start" type="button"></button><button id="fish-start" type="button"></button></div>
             </div>
           </div>
           <p id="gc-msg" class="tool-msg" role="status"></p>

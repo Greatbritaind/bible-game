@@ -1053,3 +1053,32 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .wolf-reveal-what { font-size: clamp(60px, 15vw, 170px); font-weight: 900; letter-spacing: .06em; animation: wolfZoom .9s cubic-bezier(.2, .9, .3, 1) both !important; }
 .wolf-reveal-what.wolf { color: #ff6a5a; text-shadow: 6px 6px 0 #3a0500, 0 0 30px #f00; }
 .wolf-reveal-what.sheep { color: #f4f8ff; text-shadow: 6px 6px 0 #1b2347, 0 0 30px #8fb0ff; }
+
+/* ---------------------------------------------------------------- Fishers of Men (fishplay.ts) */
+.fish-hud { position: fixed; z-index: 40; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+.fish-pill { padding: 8px 14px; background: rgba(255, 248, 230, 0.96); color: #1b2347; border: 3px solid #1b2347; border-radius: 10px; box-shadow: 4px 4px 0 rgba(0,0,0,.3); font-weight: 800; font-size: 20px; }
+.fish-money { display: grid; text-align: right; }
+.fish-money small { font-size: 15px; font-weight: 700; }
+.fish-time { font-size: 18px; }
+.fish-time.low { background: #ffe1d6; color: #9b1c1c; }
+.fish-prompt { position: fixed; z-index: 41; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 10px; background: #3b2470; color: #fff; border-radius: 10px; box-shadow: 4px 4px 0 rgba(0,0,0,.35); pointer-events: none; white-space: nowrap; }
+.fish-prompt.off { background: #59536a; }
+.fish-key { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 6px; background: #fff; color: #3b2470; border-radius: 8px; font-weight: 800; font-size: 15px; }
+.fish-prompt-txt { display: grid; }
+.fish-prompt-txt small { font-size: 13px; font-style: italic; opacity: .85; }
+.fish-prompt-txt b { font-size: 20px; }
+.fish-prompt.off .fish-prompt-txt { font-size: 17px; font-weight: 700; }
+.fish-toast { position: fixed; z-index: 46; left: 50%; top: 70px; transform: translateX(-50%); max-width: min(620px, calc(100% - 24px)); padding: 10px 16px; background: #fffaf0; color: #1b2347; border: 3px solid #1b2347; border-radius: 10px; font-weight: 700; font-size: 18px; text-align: center; pointer-events: none; }
+.fish-catch { position: fixed; z-index: 46; left: 50%; top: 30%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 4px; padding: 14px 24px; background: #fffaf0; color: #1b2347; border: 4px solid #1b2347; border-radius: 14px; box-shadow: 6px 6px 0 rgba(0,0,0,.35); pointer-events: none; text-align: center; }
+.fish-catch.go { animation: fish-pop .35s ease-out; }
+.fish-catch b { font-size: 22px; } .fish-catch span { font-size: 16px; }
+.fish-trash { font-size: 64px; line-height: 1.2; }
+@keyframes fish-pop { from { transform: translate(-50%, -30%) scale(.6); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+.fish-mon { display: inline-block; background-repeat: no-repeat; image-rendering: pixelated; }
+.fish-sell { display: grid; gap: 4px; max-height: 40vh; overflow: auto; margin-bottom: 10px; }
+.fish-sell-row { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; font-size: 17px; }
+.fish-sell-row em { font-style: normal; font-weight: 700; }
+.fish-go { display: block; width: 100%; padding: 12px; font: inherit; font-size: 20px; font-weight: 800; color: #fff; background: #2f7a3a; border: 3px solid #1b2347; border-radius: 10px; cursor: pointer; }
+.fish-go:disabled { background: #9a9a9a; cursor: default; }
+.fish-podium { display: grid; gap: 4px; margin: 6px 0; }
+.fish-place { margin: 0; font-size: 20px; font-weight: 800; }

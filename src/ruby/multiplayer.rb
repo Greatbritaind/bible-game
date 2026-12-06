@@ -152,11 +152,14 @@ module RTJMP
     @fx_until = nil if @fx_until && $game_map.map_id != FC_MAP
     @fc_stray = 0 unless $game_map.map_id == FC_MAP
     @wolf_stray = 0 unless wolf_here?
+    @fish_stray = 0 unless fish_here?
     return if @busy
     if safe?
       check_fc_room
       check_wolf_room
+      check_fish_room
     end
+    fish_near_check
     if !@checked_pending && pending && safe? && (@pending_retry_at.nil? || now > @pending_retry_at)
       @checked_pending = true
       check_pending
@@ -168,7 +171,9 @@ module RTJMP
     end
     run_queue if !@queue.empty? && (safe? || (urgent? && !@busy && RTJAutoSave.safe?(true)))   # (urgent moves don't wait for the player to stop walking)
     # the action button on a classmate (in Wolves: scatter, or find someone asleep), even mid-step
-    if @active && Input.trigger?(Input::USE) && (safe? || (@wolf_on && wolf_here? && !@busy && RTJAutoSave.safe?(true)))
+    if @active && Input.trigger?(Input::USE) && @fish_on && fish_here? && !@fish_near.to_s.empty? && safe?
+      fish_use(@fish_near)
+    elsif @active && Input.trigger?(Input::USE) && (safe? || (@wolf_on && wolf_here? && !@busy && RTJAutoSave.safe?(true)))
       @wolf_on && wolf_here? ? wolf_action : talk_to_classmate
     end
   rescue StandardError => e
@@ -384,7 +389,7 @@ module RTJMP
   # ---------------------------------------------------------------- the class inbox
   # The teacher moving everyone (to a game, a meeting, back) happens right away: any card on the page
   # closes, and open menus and message boxes close by themselves (as if the player pressed Back)
-  URGENT = %w[go_place gc_go fc_go fc_back wolf_go wolf_back wolf_meet wolf_unmeet wolf_sleep wolf_scatter].freeze
+  URGENT = %w[go_place gc_go fc_go fc_back wolf_go wolf_back wolf_meet wolf_unmeet wolf_sleep wolf_scatter fish_go fish_back].freeze
   def self.urgent? = !@queue.empty? && @queue.any? { |q| URGENT.include?(q["k"]) } && !($game_temp && $game_temp.in_battle)
   def self.rush
     # the urgent ones go first (in the order they came)
@@ -469,6 +474,17 @@ module RTJMP
       @wolf_over = true
       @queue.reject! { |q| %w[wolf_sleep wolf_meet wolf_pounce].include?(q["k"]) }
     when "wolf_freeze" then @wolf_frozen = m["on"] ? true : false
+    # Fishers of Men (src/fish.ts)
+    when "fish_go"
+      @fish_on = true
+      @fish_map = m["map"].to_i
+      @queue.reject! { |q| q["k"] == "fish_back" }
+      @queue << m
+    when "fish_back"
+      @fish_on = false
+      @queue.reject! { |q| %w[fish_go fish_travel fish_cast].include?(q["k"]) }
+      @queue << m
+    when "fish_travel", "fish_cast" then @queue << m
     when "wolf_bodies" then @wolf_bodies = (m["list"].is_a?(Array) ? m["list"] : [])
     when "wolf_skin"
       s = m["s"].to_s[0, 64]
@@ -533,6 +549,10 @@ module RTJMP
     when "fc_go" then run_fc_go
     when "fc_back" then run_fc_back
     when "wolf_go" then run_wolf_go
+    when "fish_go" then run_fish_go
+    when "fish_back" then run_fish_back
+    when "fish_travel" then run_fish_travel(m["map"].to_i)
+    when "fish_cast" then run_fish_cast(m["wait"].to_i, m["got"] == true)
     when "wolf_back" then run_wolf_back
     when "wolf_meet" then run_wolf_meet(m["i"].to_i, m["of"].to_i)
     when "wolf_scatter" then run_wolf_scatter(m["x"].to_i, m["y"].to_i)
@@ -1142,11 +1162,112 @@ module RTJMP
     e ? [e.x, e.y] : [data.width / 2, data.height / 2]
   end
 
+  # ---------------------------------------------------------------- Fishers of Men
+  # The page (src/fishplay.ts) runs each student's game (bait, money, the shop...); the game moves
+  # them between the fishing maps, says what they're next to (for the prompt box) and plays the rod.
+  # Map events (tools/rmxp/fish_maps.rb): "Start", "Fish stand", "Fish market", "Fish shop", "Fish dock".
+  FISH_MAPS_ALL = (148..152).to_a
+  def self.fish_here?(map = $game_map&.map_id) = !map.nil? && FISH_MAPS_ALL.include?(map)
+  FISH_MARKERS = { "Fish stand" => "stand", "Fish market" => "market", "Fish shop" => "shop", "Fish dock" => "dock" }.freeze
+
+  def self.run_fish_go
+    return unless @fish_on && @fish_map.to_i > 0
+    return if fish_here?
+    unless [GC_MAP, FC_MAP].include?($game_map.map_id) && gc_return
+      released = gc_released
+      self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction] unless [GC_MAP, FC_MAP].include?($game_map.map_id)
+      self.gc_return ||= GC_OUTSIDE
+      self.gc_released = released if released
+    end
+    pbSEPlay("GUI sel decision") rescue nil
+    x, y = wolf_spot(@fish_map, "Start")
+    teleport(@fish_map, x, y, 2)
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "fish_arrive", "map" => @fish_map }))
+  end
+
+  def self.run_fish_back
+    return if @fish_on
+    @fish_near = ""
+    return unless fish_here?
+    keep = gc_released
+    self.gc_return ||= GC_OUTSIDE
+    teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
+    self.gc_released = keep
+  end
+
+  # the boat to another spot
+  def self.run_fish_travel(map)
+    return unless @fish_on && fish_here? && FISH_MAPS_ALL.include?(map) && map != $game_map.map_id
+    pbSEPlay("Door exit") rescue nil
+    x, y = wolf_spot(map, "Start")
+    teleport(map, x, y, 2)
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "fish_arrive", "map" => map }))
+  end
+
+  # the action button: casting is the page's call (bait, backpack); the stand, market, shop and dock
+  # open a card on the page (the game waits until it closes)
+  def self.fish_use(what)
+    if what == "water"
+      RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "fish_use", "what" => what }))
+    else
+      @busy = true
+      begin
+        open_card({ "k" => "fish_use", "what" => what })
+      ensure
+        @busy = false
+      end
+    end
+  end
+
+  def self.check_fish_room
+    return unless fish_here? && !@fish_on && @queue.empty?
+    @fish_stray = (@fish_stray || 0) + 1
+    @queue << { "k" => "fish_back" } if @fish_stray > 300
+  end
+
+  # the rod: out it goes, a wait, then "!" (a bite) and it comes back in
+  def self.run_fish_cast(wait_ms, got)
+    return unless @fish_on && fish_here?
+    pbFishingBegin rescue nil
+    wait_secs(wait_ms.clamp(0, 6000) / 1000.0)
+    if got
+      ($scene.spriteset.addUserAnimation(Settings::EXCLAMATION_ANIMATION_ID, $game_player.x, $game_player.y, true, 3) rescue nil)
+      pbSEPlay("Battle ball shake") rescue nil
+      wait_secs(0.5)
+    end
+    (pbFishingEnd rescue nil)
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "fish_landed" }))
+  end
+
+  # what the player is next to: a marker one step away (any side), or the water they're facing
+  def self.fish_near_what
+    return "" unless on_map? && @fish_on && fish_here?
+    px, py = $game_player.x, $game_player.y
+    $game_map.events.each_value do |e|
+      kind = FISH_MARKERS[e.name.to_s.strip]
+      next unless kind
+      return kind if (e.x - px).abs <= 1 && (e.y - py).abs <= 1
+    end
+    d = $game_player.direction
+    fx = px + (d == 6 ? 1 : d == 4 ? -1 : 0)
+    fy = py + (d == 2 ? 1 : d == 8 ? -1 : 0)
+    return "" unless $game_map.valid?(fx, fy)
+    tag = ($game_map.terrain_tag(fx, fy) rescue nil)
+    fishable = tag && (tag.can_fish rescue false)
+    fishable && !$game_map.passable?(fx, fy, 10 - d) ? "water" : ""
+  end
+  def self.fish_near_check
+    want = fish_near_what
+    return if want == @fish_near.to_s
+    @fish_near = want
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "fish_near", "what" => want }))
+  end
+
   # the village and its houses (each house inside is its own map)
   WOLF_MAPS_ALL = (137..144).to_a
   def self.wolf_here?(map = $game_map&.map_id) = !map.nil? && (@wolf_maps || WOLF_MAPS_ALL).include?(map)
   # class-game rooms: never saved there (a save would put the student in them outside class)
-  def self.no_save_here? = !$game_map.nil? && ([FC_MAP] + WOLF_MAPS_ALL).include?($game_map.map_id)
+  def self.no_save_here? = !$game_map.nil? && ([FC_MAP] + WOLF_MAPS_ALL + FISH_MAPS_ALL).include?($game_map.map_id)
 
   def self.run_wolf_go
     return unless @wolf_on && @wolf_map.to_i > 0
@@ -1328,7 +1449,7 @@ module RTJMP
   def self.wolf_frozen? = @wolf_frozen == true && @wolf_on == true && wolf_here?
   # the character picked from the locker (src/locker.ts): only in the class games (the Game Corner,
   # the Four Corners room, the wolves village), only while in a class
-  CLASS_MAPS = [124, 136] + (137..144).to_a
+  CLASS_MAPS = [124, 136] + (137..144).to_a + (148..152).to_a
   def self.class_lobby? = @active == true && !$game_map.nil? && CLASS_MAPS.include?($game_map.map_id)
   # In the Wolves game nobody plays as their own game character (it would give away who they are):
   # no class look picked = a starter one. In the Game Corner their own look is fine.
@@ -1608,7 +1729,7 @@ module RTJMP
     mark_done(m["ev"])
     # sent somewhere by the teacher (a town): back to where they were before that
     spot = place_return
-    if spot.is_a?(Array) && spot.length == 4 && !(wolf_here? || $game_map.map_id == FC_MAP)
+    if spot.is_a?(Array) && spot.length == 4 && !(wolf_here? || fish_here? || $game_map.map_id == FC_MAP)
       self.place_return = nil
       self.gc_return = nil if $game_map.map_id == GC_MAP
       pbSEPlay("GUI sel decision") rescue nil
@@ -1626,7 +1747,7 @@ module RTJMP
   end
   def self.run_go_place(m)
     mark_done(m["ev"])
-    return if wolf_here? || $game_map.map_id == FC_MAP   # (in a class game: not now)
+    return if wolf_here? || fish_here? || $game_map.map_id == FC_MAP   # (in a class game: not now)
     map, x, y = m["to"].to_s.split(",").map(&:to_i)
     infos = (pbLoadMapInfos rescue load_data("Data/MapInfos.rxdata"))
     return unless infos && infos[map]
@@ -1647,7 +1768,7 @@ module RTJMP
   # free: joining a class that was already let go: start in the Game Corner with the door open
   def self.run_hold(free = false)
     # in a Four Corners or Wolves game (a late joiner is sent straight in): they go back to the Game Corner after it
-    if $game_map.map_id == FC_MAP || (@wolf_on && wolf_here?)
+    if $game_map.map_id == FC_MAP || (@wolf_on && wolf_here?) || (@fish_on && fish_here?)
       self.gc_return ||= GC_OUTSIDE
       self.gc_released = free
       return

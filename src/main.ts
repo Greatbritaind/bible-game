@@ -16,6 +16,7 @@ let classHold = false;
 import { setupGameCorner, label as answerLabel } from "./gamecorner";
 import { setupCorners } from "./corners";
 import { setupWolves } from "./wolfplay";
+import { setupFish } from "./fishplay";
 
 const SAVE_FILE = "Game.rxdata";
 /** The trade mailbox (a Cloudflare Worker). Students trade Pokémon through it with short codes. */
@@ -1287,6 +1288,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
   tryPart("Game Corner", () => setupGameCorner(classPlay.play, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, () => classPlay.play.myName));
   tryPart("Four Corners", () => setupCorners(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
   tryPart("Wolves", () => setupWolves(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
+  tryPart("Fishers", () => setupFish(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
   hudClick("hud-save", () => { if (!document.body.classList.contains("in-class-game")) void downloadSave(title); });
   hudClick("hud-full", () => {
     if (document.fullscreenElement) void document.exitFullscreen();

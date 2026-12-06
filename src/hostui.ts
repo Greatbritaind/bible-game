@@ -4,13 +4,14 @@
 // its (hidden) ▶ Start round / ▶ Start Four Corners buttons.
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const TABS = ["class", "games", "sets", "reports"];
-const GAME_NAMES: Record<string, string> = { classic: "🎰 Classic Quiz", corners: "🟥🟦 Four Corners", wolves: "🐺 Wolves Among the Sheep", feed: "🍞 Feed the 5,000", boats: "⛵ Boats on the Lake" };
+const GAME_NAMES: Record<string, string> = { classic: "🎰 Classic Quiz", corners: "🟥🟦 Four Corners", wolves: "🐺 Wolves Among the Sheep", fish: "🎣 Fishers of Men", feed: "🍞 Feed the 5,000", boats: "⛵ Boats on the Lake" };
 const PRIZES: Record<string, string> = {
   classic: "Every right answer earns real coins for the Tailor. Most points wins the round.",
   feed: "Every right answer earns real coins and adds bread to the class's baskets.",
   boats: "Every right answer earns real coins and moves your team's boat.",
   corners: "Every right answer earns +5 coins, a ⭐ for power-ups and a point. Nobody is out. The most points at the end wins +25.",
   wolves: "Every right answer earns +3 coins. The winning team (sheep or wolves) gets +25.",
+  fish: "Every right answer earns real coins (you pick how many). The top 3 earners get +30, +20 and +10.",
 };
 let step = 1;
 /** (only when it changes: setting it again would wake the observers below forever) */
@@ -62,14 +63,15 @@ function refreshSetup() {
 /** The game that's on: shown above the setup; the setup hides while a game is running. */
 function refreshLive() {
   const wolves = !$("wolf-live").hidden;
-  const running = !$("gc-stop").hidden || !$("fc-end").hidden || (wolves && !$("wolf-end").hidden);
+  const fish = !$("fish-live").hidden;
+  const running = !$("gc-stop").hidden || !$("fc-end").hidden || (wolves && !$("wolf-end").hidden) || (fish && !$("fish-end").hidden);
   const corners = !$("fc-live").hidden || !$("fc-end").hidden;
-  show($("game-live"), running || !$("gc-live").hidden || corners || wolves);
+  show($("game-live"), running || !$("gc-live").hidden || corners || wolves || fish);
   show($("game-setup"), !running);
   show($("fc-play"), corners);
   show($("gc-proj"), !$("gc-live").hidden);
   show($("gc-live-time"), !$("gc-live").hidden);
-  const name = wolves ? "🐺🐑 Wolves Among the Sheep" : corners ? "🟥🟦 Four Corners" : running ? "Game on" : "Last game";
+  const name = fish ? "🎣 Fishers of Men" : wolves ? "🐺🐑 Wolves Among the Sheep" : corners ? "🟥🟦 Four Corners" : running ? "Game on" : "Last game";
   if ($("game-live-name").textContent !== name) $("game-live-name").textContent = name;
 }
 
@@ -104,7 +106,7 @@ function init() {
     setStep(step + 1);
   };
   $("game-start").onclick = () => {
-    (game() === "corners" ? $("fc-start") : game() === "wolves" ? $("wolf-start") : $("gc-start")).click();
+    (game() === "corners" ? $("fc-start") : game() === "wolves" ? $("wolf-start") : game() === "fish" ? $("fish-start") : $("gc-start")).click();
     setTimeout(() => { refreshLive(); if (!$("game-live").hidden) setStep(1); }, 400);
   };
   new MutationObserver(refreshSetup).observe($("gc-pick-info"), { childList: true, characterData: true, subtree: true });

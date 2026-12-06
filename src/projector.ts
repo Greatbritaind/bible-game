@@ -12,6 +12,7 @@ import { forceWebSockets, getDatabase, ref, onValue, type Unsubscribe } from "fi
 import { configFor } from "./firebase-config";
 import { BOAT_NAMES } from "./mp";
 import { CORNER_LABELS, FC_MAP, answerText, cornerOf } from "./classgames";
+import { ALL_MONS, SPOTS } from "./fish";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = (tag: string, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -35,6 +36,7 @@ let gc: Json | null = null;
 let gcb: Json | null = null;
 let corners: Json | null = null;
 let wolves: Json | null = null;
+let fish: Json | null = null;
 let spots: Record<string, Json> = {};
 let who: Record<string, Json> = {};
 let stops: Unsubscribe[] = [];
@@ -50,6 +52,7 @@ function watch(c: string) {
     onValue(ref(db, `${s}/events/gcb`), (v) => { gcb = v.val(); render(); }),
     onValue(ref(db, `${s}/events/corners`), (v) => { corners = v.val(); render(); }),
     onValue(ref(db, `${s}/events/wolves`), (v) => { wolves = v.val(); render(); }),
+    onValue(ref(db, `${s}/events/fish`), (v) => { fish = v.val(); render(); }),
     onValue(ref(db, `${s}/maps/${FC_MAP}`), (v) => { spots = v.val() ?? {}; render(); }),
     onValue(ref(db, `${s}/who`), (v) => { who = v.val() ?? {}; render(); }),
     onValue(ref(db, `${s}/expires`), (v) => { if (!v.exists() || Number(v.val()) <= now()) { code = ""; render(); } }),
@@ -86,6 +89,11 @@ function render() {
   if (!code) {
     title.textContent = "Road to Jerusalem";
     body.replaceChildren(el("p", "pj-big", "No class session right now."), el("p", "pj-note", "Start one on the teacher's page."));
+    return;
+  }
+  // Fishers of Men while it's going (and a minute after)
+  if (fish && (fish.state !== "done" || now() - Number(fish.ends ?? fish.t ?? 0) < 60000)) {
+    renderFish(body, title, time);
     return;
   }
   // Wolves Among the Sheep while it's going (and a minute after)
@@ -211,6 +219,66 @@ function renderWolves(body: HTMLElement, title: HTMLElement, time: HTMLElement) 
   body.replaceChildren(top, el("p", "pj-label", `🐑 Sheep's tasks: ${pct}%`), bar, lists);
 }
 
+const monName = (id: string) => SPOTS.flatMap((s) => s.mons).find((m) => m.id === id)?.name ?? id;
+function monPic(id: string) {
+  const d = el("i", "pj-mon");
+  const i = Math.max(0, ALL_MONS.indexOf(id));
+  d.style.backgroundImage = "url(fishmons.png)";
+  d.style.backgroundSize = `${ALL_MONS.length * 100}% 100%`;
+  d.style.backgroundPosition = `${ALL_MONS.length > 1 ? (i / (ALL_MONS.length - 1)) * 100 : 0}% 0`;
+  return d;
+}
+function renderFish(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
+  const g = fish!;
+  title.textContent = "🎣 Fishers of Men";
+  const board: Json[] = Array.isArray(g.board) ? g.board : [];
+  const st: Json = g.stats ?? {};
+  const money = (n: number) => `$${fmt(n)}`;
+  if (g.state === "done") {
+    time.textContent = "Time's up!";
+    const top: string[] = Array.isArray(g.top) ? g.top : [];
+    const pod = el("div", "pj-fish-podium");
+    top.forEach((u, i) => {
+      const r = board.find((x) => x.u === u);
+      const p = el("div", `pj-fish-place p${i}`);
+      p.append(el("span", "pj-fish-medal", ["🥇", "🥈", "🥉"][i]), el("b", "", String(r?.n ?? "?")), el("span", "", money(Number(r?.e) || 0)));
+      pod.append(p);
+    });
+    body.replaceChildren(el("p", "pj-big", "🏆 The best fishers"), pod,
+      el("p", "pj-note", `The class caught ${fmt(Number(st.caught) || 0)} Pokémon and answered ${fmt(Number(st.asked) || 0)} questions.`));
+    return;
+  }
+  if (Number(g.ends)) time.textContent = `⏱ ${left(Number(g.ends))}`;
+  // the leaderboard (money earned)
+  const ol = el("ol", "pj-board pj-fish-board");
+  for (const r of board.slice(0, 8)) {
+    const li = el("li");
+    li.append(el("span", "", String(r.n)), el("small", "pj-fish-spot", SPOTS[Number(r.spot)]?.name ?? ""), el("strong", "", money(Number(r.e) || 0)));
+    ol.append(li);
+  }
+  if (!board.length) ol.append(el("li", "", "Answer questions at the stand to get bait!"));
+  // the class's numbers
+  const side = el("div", "pj-fish-side");
+  const asked = Number(st.asked) || 0, right = Number(st.right) || 0;
+  const stat = (k: string, v: string) => { const d = el("div", "pj-fish-stat"); d.append(el("span", "", k), el("b", "", v)); return d; };
+  side.append(stat("❓ Questions answered", fmt(asked)), stat("✔ Right", asked ? `${Math.round((right / asked) * 100)}%` : "—"), stat("🐟 Pokémon caught", fmt(Number(st.caught) || 0)));
+  if (st.rare && st.rare.mon) {
+    const d = el("div", "pj-fish-rare");
+    d.append(monPic(String(st.rare.mon)), el("span", "", `Rarest catch: ${monName(String(st.rare.mon))}`), el("small", "", `by ${st.rare.n}`));
+    side.append(d);
+  }
+  const counts = SPOTS.map((s, i) => ({ s, n: board.filter((r) => Number(r.spot) === i).length })).filter((x) => x.n);
+  if (counts.length) side.append(el("p", "pj-fish-where", counts.map((x) => `⛵ ${x.s.name}: ${x.n}`).join(" · ")));
+  const missed: Json[] = Array.isArray(g.missed) ? g.missed : [];
+  if (missed.length) {
+    side.append(el("p", "pj-label pj-fish-mlabel", "Missed most"));
+    for (const m of missed) side.append(el("p", "pj-fish-missed", `${m.q}`));
+  }
+  const grid = el("div", "pj-fish");
+  grid.append(ol, side);
+  body.replaceChildren(grid);
+}
+
 function renderCorners(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
   const c = corners!;
   title.textContent = "🟥🟦 Four Corners";
@@ -258,6 +326,10 @@ if (demo) {
   if (demo === "feed" || demo === "boats" || demo === "classic") {
     gc = { id: "d", state: "live", title: "The story so far", mode: demo, goal: 5000, ends: t + 150000, qs };
     gcb = { id: "d", total: 3150, teamTotals: [1840, 2210], storm: { team: 0, until: t + 8000 }, top: [{ n: "Zena", pts: 1450 }, { n: "Eli", pts: 1210 }, { n: "Miriam", pts: 980 }, { n: "Gad", pts: 640 }] };
+  }
+  if (demo === "fish") {
+    fish = { id: "d", state: "play", ends: t + 600000, board: [{ u: "a", n: "Zena", e: 412, spot: 2 }, { u: "b", n: "Eli", e: 260, spot: 1 }, { u: "c", n: "Miriam", e: 75, spot: 0 }],
+      stats: { asked: 140, right: 112, caught: 96, rare: { n: "Zena", mon: "CORSOLA", price: 30 } }, missed: [{ q: "Who were the zealots?", w: 6 }], top: [], t };
   }
   if (demo === "wolves") {
     wolves = { id: "d", state: "play", names: { a: "Lion", b: "Owl", c: "Star", d: "Bolt" }, asleep: { c: { n: "Star" } }, tasksDone: 13, tasksGoal: 30, starts: t - 5000, t };

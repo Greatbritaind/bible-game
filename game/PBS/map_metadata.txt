@@ -630,3 +630,34 @@ Name = Hideout Cave B2F
 ShowArea = true
 BattleBack = cave1
 Environment = Cave
+#-------------------------------
+[148]   # Fishers of Men: Capernaum Shore
+Name = Capernaum Shore
+Outdoor = true
+ShowArea = true
+BattleBack = field
+#-------------------------------
+[149]   # Fishers of Men: Bethsaida
+Name = Bethsaida
+Outdoor = true
+ShowArea = true
+BattleBack = field
+#-------------------------------
+[150]   # Fishers of Men: Magdala
+Name = Magdala
+Outdoor = true
+ShowArea = true
+BattleBack = field
+#-------------------------------
+[151]   # Fishers of Men: Gennesaret
+Name = Gennesaret
+Outdoor = true
+ShowArea = true
+BattleBack = field
+#-------------------------------
+[152]   # Fishers of Men: The Deep
+Name = The Deep
+Outdoor = true
+ShowArea = true
+BattleBack = field
+
