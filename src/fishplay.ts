@@ -379,7 +379,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
     });
     card.replaceChildren(x, mk("p", "wolf-card-title", "🎣 Fishers of Men"), mk("p", "wolf-card-q", "Time's up!"), podium,
       mk("p", "wolf-card-msg", `You earned ${money(acts.earned)}${rank >= 0 ? ` (#${rank + 1} of ${f.board.length})` : ""} and caught ${acts.caught} Pokémon.${place >= 0 ? ` Top 3 bonus: +${TOP_BONUS[place]} coins!` : ""}`),
-      mk("p", "corners-note", "Everyone goes back to the Game Corner in a moment."));
+      mk("p", "corners-note", "Everyone goes back to the Bet Midrash in a moment."));
     card.hidden = false;
     voice.say(place >= 0 ? `Time's up! You came in number ${place + 1}!` : "Time's up!");
     window.setTimeout(() => { if (overFor === f.id) card.hidden = true; }, 11000);

@@ -152,7 +152,7 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
       lines.push(p("corners-q ok", won ? `🏆 You won Four Corners! +${WIN_COINS} 🪙` : "🏆 Four Corners is over!"),
         p("corners-note", `You got ${mine} right.`));
       if (c.winnerNames.length) lines.push(p("corners-note", `Winner${c.winnerNames.length > 1 ? "s" : ""}: ${c.winnerNames.join(", ")}`));
-      lines.push(p("corners-note", "Everyone goes back to the Game Corner in a few seconds."));
+      lines.push(p("corners-note", "Everyone goes back to the Bet Midrash in a few seconds."));
       if (won) pay(`${c.id}:win`, WIN_COINS);
       say(`done${c.id}`, won ? "You won Four Corners!" : "Four Corners is over!");
       const ok = Object.assign(document.createElement("button"), { type: "button", className: "corners-ok", textContent: "OK" });

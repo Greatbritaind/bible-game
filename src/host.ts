@@ -335,7 +335,7 @@ interface GCQ { q: string; c: string[]; a: number }
 interface GCSet { id: string; title: string; qs: GCQ[]; cls?: string }
 interface GCRec { n?: string; pts?: number; r?: number; w?: number; qs?: Record<string, [number, number]>; team?: number; storms?: number }
 type GCMode = "classic" | "feed" | "boats";
-const MODE_NAMES: Record<GCMode, string> = { classic: "🎰 Classic", feed: "🍞 Feed the 5,000", boats: "⛵ Boats on the Lake" };
+const MODE_NAMES: Record<GCMode, string> = { classic: "📜 Classic", feed: "🍞 Feed the 5,000", boats: "⛵ Boats on the Lake" };
 
 const loadSets = (): GCSet[] => {
   try {
@@ -589,7 +589,7 @@ $<HTMLInputElement>("gc-restore").onchange = async (e) => {
     renderSets(good[0]?.id);
     flash("set-msg", `Loaded ${good.length} ${good.length === 1 ? "set" : "sets"} ✔`);
   } catch {
-    flash("set-msg", "That file isn't a Game Corner backup.");
+    flash("set-msg", "That file isn't a Bet Midrash backup.");
   }
   (e.target as HTMLInputElement).value = "";
 };
@@ -756,7 +756,7 @@ $("gc-start").onclick = async () => {
     await set(ref(db, `sessions/${code}/events/gc`), { k: "gc", t: serverTimestamp(), dur: min * 60000 + 600000, ...r, per, start: now() });
     follow(r);
     flash("gc-msg", mode === "classic"
-      ? `The round is on for ${min} minutes ✔ Students: sit at a parchment in the Game Corner.`
+      ? `The round is on for ${min} minutes ✔ Students: sit at a parchment in the Bet Midrash.`
       : `${MODE_NAMES[mode]} is on for ${min} minutes ✔ It opened for everyone in the class.`);
   } catch (e) {
     console.error(e);
@@ -780,7 +780,7 @@ async function endRound(msg: string) {
   }
 }
 $("gc-stop").onclick = () => { if (confirm("End the round now?")) void endRound("Round ended ✔"); };
-$("gc-go").onclick = () => void sendEvent({ k: "gc_go" }, 10, "gc-msg", "Sending everyone to the Game Corner ✔ (they go as soon as they're free)");
+$("gc-go").onclick = () => void sendEvent({ k: "gc_go" }, 10, "gc-msg", "Sending everyone to the Bet Midrash ✔ (they go as soon as they're free)");
 $("place-go").onclick = () => {
   const sel = $<HTMLSelectElement>("place-pick");
   void sendEvent({ k: "go_place", to: sel.value }, 10, "gc-msg", `Sending everyone to ${sel.selectedOptions[0]?.textContent ?? "the town"} ✔ (not anyone in a class game)`);
@@ -790,7 +790,7 @@ $("gc-back").onclick = () => void sendEvent({ k: "gc_back" }, 10, "gc-msg", "Sen
 // ---- projector view (big leaderboard for the class)
 function renderProjector() {
   if ($("gc-projector").hidden) return;
-  $("gc-proj-title").textContent = round ? `🎰 ${round.title}` : "🎰 Game Corner";
+  $("gc-proj-title").textContent = round ? `📜 ${round.title}` : "📜 Bet Midrash";
   $("gc-proj-board").replaceChildren(...ranked().slice(0, 10).map((p) => {
     const li = document.createElement("li");
     const n = document.createElement("span"); n.textContent = p.n;
@@ -895,7 +895,7 @@ $("fc-start").onclick = async () => {
   const st = playSets();
   if (!code) return;
   const usable = st ? st.qs.filter((q) => q.c.length >= 2 && q.c.length <= 4) : [];
-  if (!usable.length) return flash("fc-msg", "Pick a question set first (in 🎰 Game Corner above).");
+  if (!usable.length) return flash("fc-msg", "Pick a question set first (in 📜 Bet Midrash above).");
   fc = { id: Date.now().toString(36), qs: usable, order: usable.map((_, i) => i).sort(() => Math.random() - 0.5), qn: 0, alive: null, scores: {}, state: "lobby", cur: null, ends: 0,
     next: now() + FC_LOBBY_S * 1000, auto: true };
   fcStop?.();

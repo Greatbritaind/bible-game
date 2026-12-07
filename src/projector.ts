@@ -161,7 +161,7 @@ function renderRound(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
     body.replaceChildren(el("p", "pj-big", live ? lead : t[0] === t[1] ? "It's a tie!" : `🏆 ${BOAT_NAMES[t[0] > t[1] ? 0 : 1]} wins!`), lanes);
     return;
   }
-  title.textContent = `🎰 ${gc!.title}`;
+  title.textContent = `📜 ${gc!.title}`;
   const ol = el("ol", "pj-board");
   for (const p of (Array.isArray(b?.top) ? b!.top : []).slice(0, 5)) {
     const li = el("li");

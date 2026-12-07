@@ -653,7 +653,7 @@ module RTJMP
     @busy = true
     # no battles in the Game Corner and the class game rooms: battle out in the game
     if class_lobby?
-      pick = pbMessage(_INTL("What do you want to do with {1}?\nBattles happen outside the Game Corner.", g.label.to_s),
+      pick = pbMessage(_INTL("What do you want to do with {1}?\nBattles happen outside the Bet Midrash.", g.label.to_s),
                        [_INTL("Trade"), _INTL("Cancel")], 2)
       pick = pick == 0 ? 1 : 2
     else
@@ -1806,7 +1806,7 @@ module RTJMP
 
   # Start of class: until the teacher releases the class, everyone waits in the Game Corner (Tailor,
   # storage box, practice parchments). A new player skips the intro and plays it once released.
-  GC_OUTSIDE = [86, 21, 18, 2]   # in Cana, just outside the Game Corner door
+  GC_OUTSIDE = [86, 37, 28, 2]   # in Cana, just outside the Bet Midrash door (the Game Corner)
   INTRO_START = -> { [$data_system.start_map_id, $data_system.start_x, $data_system.start_y, 2] }
 
   # free: joining a class that was already let go: start in the Game Corner with the door open
@@ -1828,11 +1828,11 @@ module RTJMP
     end
     self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction]
     if free
-      pbMessage(_INTL("\\se[GUI sel decision]You're in class!\nEveryone starts in the Game Corner."))
+      pbMessage(_INTL("\\se[GUI sel decision]You're in class!\nEveryone starts in the Bet Midrash."))
       teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
       run_free
     else
-      pbMessage(_INTL("\\se[GUI sel decision]Class is starting!\nEveryone meets in the Game Corner."))
+      pbMessage(_INTL("\\se[GUI sel decision]Class is starting!\nEveryone meets in the Bet Midrash."))
       teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
       waiting_note
     end

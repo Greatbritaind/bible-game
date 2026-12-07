@@ -45,12 +45,12 @@
           <div class="card ctl-card">
             <h2>Where everyone is</h2>
             <div id="hold-box">
-              <p class="note small">🎰 Everyone waits in the Cana Game Corner (Tailor, storage box, practice parchments) until you let them go.</p>
+              <p class="note small">📜 Everyone waits in the Cana Bet Midrash (Tailor, storage box, practice parchments) until you let them go.</p>
               <button id="go" class="go big-go" type="button">🚶 Let everyone go explore</button>
             </div>
             <p id="go-note" class="note small" hidden>✔ Everyone was let go. Late students go straight to where they left off.</p>
             <div class="btn-row">
-              <button id="gc-go" type="button">🎰 Send everyone to the Game Corner</button>
+              <button id="gc-go" type="button">📜 Send everyone to the Bet Midrash</button>
               <button id="gc-back" type="button">🏠 Send everyone back to where they were</button>
             </div>
             <div class="btn-row place-row">
@@ -387,7 +387,7 @@
                 <div class="game-cards" role="radiogroup" aria-label="Game">
                   <label class="game-card g-classic" data-game="classic">
                     <input type="radio" name="gc-mode" value="classic" checked />
-                    <span class="g-art">🎰</span>
+                    <span class="g-art">📜</span>
                     <span class="g-name">Classic Quiz</span>
                     <span class="g-tag">Everyone for themselves at a parchment. Most points wins.</span>
                     <span class="chips"><i>⏱ 3–15 min</i><i>🧍 Solo</i><i>🪑 Sitting</i></span>
@@ -451,7 +451,7 @@
                   <label class="opt-row" data-for="wolves"><span class="opt-ico">🗣️</span><span class="opt-txt"><b>Meeting talk time</b><small>Time to talk it over out loud before the 20-second vote.</small></span>
                     <select id="wolf-talk"><option value="20" selected>20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">1½ minutes</option><option value="120">2 minutes</option></select>
                   </label>
-                  <label class="opt-row" data-for="fish"><span class="opt-ico">⏱</span><span class="opt-txt"><b>Game length</b><small>When time's up, everyone goes back to the Game Corner.</small></span>
+                  <label class="opt-row" data-for="fish"><span class="opt-ico">⏱</span><span class="opt-txt"><b>Game length</b><small>When time's up, everyone goes back to the Bet Midrash.</small></span>
                     <select id="fish-min"><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20" selected>20 minutes</option><option value="30">30 minutes</option><option value="0">No timer (you end it)</option></select>
                   </label>
                   <label class="opt-row" data-for="fish"><span class="opt-ico">🪱</span><span class="opt-txt"><b>Bait per right answer</b><small>Each cast of the rod uses 1 bait.</small></span>
@@ -472,14 +472,14 @@
                   <label class="opt-row" data-for="fish"><span class="opt-ico">🚪</span><span class="opt-txt"><b>Late students</b><small>Students who join after it starts.</small></span>
                     <select id="fish-late"><option value="1" selected>Can join</option><option value="0">Can't join</option></select>
                   </label>
-                  <label class="opt-row" data-for="fish"><span class="opt-ico">🪙</span><span class="opt-txt"><b>Game Corner coins</b><small>Real coins for each right answer.</small></span>
+                  <label class="opt-row" data-for="fish"><span class="opt-ico">🪙</span><span class="opt-txt"><b>Coins</b><small>Real coins for each right answer.</small></span>
                     <select id="fish-coins"><option value="0">None</option><option value="1">1 coin</option><option value="2">2 coins</option><option value="3" selected>3 coins</option><option value="5">5 coins</option></select>
                   </label>
-                  <div class="opt-row" data-for="fish"><span class="opt-ico">🎣</span><span class="opt-txt"><b>Where</b><small>Everyone goes to Capernaum Shore. When it ends, everyone goes back to the Game Corner.</small></span></div>
-                  <div class="opt-row" data-for="wolves"><span class="opt-ico">🏡</span><span class="opt-txt"><b>Where</b><small>Everyone goes to the village. Roles come once they're there. When it ends, everyone goes back to the Game Corner.</small></span></div>
-                  <div class="opt-row" data-for="classic"><span class="opt-ico">🎰</span><span class="opt-txt"><b>Where</b><small>Everyone is sent to the Game Corner and sits at a parchment.</small></span></div>
-                  <div class="opt-row" data-for="feed boats"><span class="opt-ico">📲</span><span class="opt-txt"><b>Where</b><small>Everyone is sent to the Game Corner and the game opens on their screen.</small></span></div>
-                  <div class="opt-row" data-for="corners"><span class="opt-ico">🟥</span><span class="opt-txt"><b>Where</b><small>Everyone goes to the Four Corners room, then back to the Game Corner when it ends. The first question comes when they're all there.</small></span></div>
+                  <div class="opt-row" data-for="fish"><span class="opt-ico">🎣</span><span class="opt-txt"><b>Where</b><small>Everyone goes to Capernaum Shore. When it ends, everyone goes back to the Bet Midrash.</small></span></div>
+                  <div class="opt-row" data-for="wolves"><span class="opt-ico">🏡</span><span class="opt-txt"><b>Where</b><small>Everyone goes to the village. Roles come once they're there. When it ends, everyone goes back to the Bet Midrash.</small></span></div>
+                  <div class="opt-row" data-for="classic"><span class="opt-ico">📜</span><span class="opt-txt"><b>Where</b><small>Everyone is sent to the Bet Midrash and sits at a parchment.</small></span></div>
+                  <div class="opt-row" data-for="feed boats"><span class="opt-ico">📲</span><span class="opt-txt"><b>Where</b><small>Everyone is sent to the Bet Midrash and the game opens on their screen.</small></span></div>
+                  <div class="opt-row" data-for="corners"><span class="opt-ico">🟥</span><span class="opt-txt"><b>Where</b><small>Everyone goes to the Four Corners room, then back to the Bet Midrash when it ends. The first question comes when they're all there.</small></span></div>
                   <div class="opt-row"><span class="opt-ico">🪙</span><span class="opt-txt"><b>Prizes</b><small id="opt-prize">Every right answer earns real coins for the Tailor.</small></span></div>
                 </div>
               </div>

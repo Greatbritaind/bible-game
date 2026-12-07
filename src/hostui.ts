@@ -4,7 +4,7 @@
 // its (hidden) ▶ Start round / ▶ Start Four Corners buttons.
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const TABS = ["class", "games", "sets", "reports"];
-const GAME_NAMES: Record<string, string> = { classic: "🎰 Classic Quiz", corners: "🟥🟦 Four Corners", wolves: "🐺 Wolves Among the Sheep", fish: "🎣 Fishers of Men", feed: "🍞 Feed the 5,000", boats: "⛵ Boats on the Lake" };
+const GAME_NAMES: Record<string, string> = { classic: "📜 Classic Quiz", corners: "🟥🟦 Four Corners", wolves: "🐺 Wolves Among the Sheep", fish: "🎣 Fishers of Men", feed: "🍞 Feed the 5,000", boats: "⛵ Boats on the Lake" };
 const PRIZES: Record<string, string> = {
   classic: "Every right answer earns real coins for the Tailor. Most points wins the round.",
   feed: "Every right answer earns real coins and adds bread to the class's baskets.",

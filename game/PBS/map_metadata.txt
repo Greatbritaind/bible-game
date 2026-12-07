@@ -556,7 +556,7 @@ Outdoor = true
 Weather = Rain,10
 #-------------------------------
 [124]   # Cana Game Corner
-Name = Cana Game Corner
+Name = Cana Bet Midrash
 MapPosition = 2,13,5
 #-------------------------------
 [125]   # Route 4
