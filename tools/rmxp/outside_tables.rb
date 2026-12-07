@@ -6,7 +6,7 @@ ts = Marshal.load(File.binread(f))
 out, src = ts[1], ts[3]
 abort "unexpected tilesets" unless iv(out, :tileset_name) == "Outside" && iv(src, :tileset_name) == "Interior general"
 SIZE = 384 + 661 * 8
-LAYOUT = [[1285, 1286, 1309, 1310, 1311, 1950], [1293, 1294, 1317, 1318, 1319, 1958]]
+LAYOUT = [[1285, 1286, 1309, 1310, 1311, 1950, 2086, 2087], [1293, 1294, 1317, 1318, 1319, 1958, 2094, 2095]]
 MAP = {}
 LAYOUT.each_with_index { |row, r| row.each_with_index { |n, c| MAP[384 + (659 + r) * 8 + c] = n } }
 %i[passages priorities terrain_tags].each do |k|
