@@ -28,9 +28,9 @@ sign_text.(bm_sign, "CANA BET MIDRASH\\nSit, read, and win coins!")
 sign_text.(vine_sign, "CANA VINEYARD\\nThe grapes for Hannah's wine grow here.")
 
 # vines: one at the foot of each column of vines (face it and press the action button)
-ev.delete_if { |_, e| iv(e, :name) =~ /\AVine/ }
+# (only the first time: Britain then copied them onto every vine tile himself)
 nid = ev.keys.max
-[[11, 14], [12, 14], [14, 13], [15, 13], [17, 13], [18, 13], [20, 13], [21, 13]].each_with_index do |(x, y), i|
+(ev.values.any? { |e| iv(e, :name) =~ /\AVine/ } ? [] : [[11, 14], [12, 14], [14, 13], [15, 13], [17, 13], [18, 13], [20, 13], [21, 13]]).each_with_index do |(x, y), i|
   e = deep(vine_sign)
   nid += 1
   setv(e, id: nid, name: "Vine #{i + 1}", x: x, y: y)
