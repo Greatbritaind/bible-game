@@ -261,7 +261,9 @@ class Game_FollowingPkmn < Game_Follower
       new_terrain = $map_factory.getTerrainTag(self.map.map_id, self.x, self.y)
       if old_terrain && (old_terrain.can_surf != new_terrain.can_surf)
         pkmn = FollowingPkmn.get_pokemon
-        FollowingPkmn.change_sprite(pkmn) if pkmn
+        # Road to Jerusalem: only when it's out (put away, or on a class map, it stays away: this
+        # brought it back on bridges and docks over water)
+        FollowingPkmn.change_sprite(pkmn) if pkmn && FollowingPkmn.active?
       end
     end
   end
