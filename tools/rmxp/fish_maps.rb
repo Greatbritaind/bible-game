@@ -154,18 +154,19 @@ SPOTS.each do |id, s|
     stall(g, :shop, 21, 12)
     dock(g, 16, s[:lake], 3)
     # (Britain's layout, Dec 7 2026: three stalls, a long dock and a boat to each other shore)
+    # (Dec 7, afternoon: Britain grew the map to 54x48; everything moved 10 right, 4 down)
     # (Dec 7, later: the long table at the top is the question spot, the round table the sell
     # station, the right tent the gear shop with a vendor. "Name WxH" = the marker covers that
     # table or tent from its top-left tile, so the box shows from any side of it.)
-    ev["Start"] = [17, 12]
-    ev["Fish stand 3x2"] = [16, 6]
-    ev["Fish market 3x2"] = [9, 12]
-    ev["Fish shop 3x3"] = [22, 11]
-    ev["Gear vendor"] = [23, 13, "aMarket Vendor1"]
-    ev["Boat to Bethsaida"] = [15, 21]
-    ev["Boat to Magdala"] = [19, 24]   # (boats on both sides of the dock)
-    ev["Boat to Gennesaret"] = [15, 27]
-    ev["Boat to The Deep"] = [19, 30]
+    ev["Start"] = [27, 16]
+    ev["Fish stand 3x2"] = [26, 10]
+    ev["Fish market 3x2"] = [19, 16]
+    ev["Fish shop 3x3"] = [32, 15]
+    ev["Gear vendor"] = [33, 17, "aMarket Vendor1"]
+    ev["Boat to Bethsaida"] = [25, 25]
+    ev["Boat to Magdala"] = [29, 28]   # (boats on both sides of the dock)
+    ev["Boat to Gennesaret"] = [25, 31]
+    ev["Boat to The Deep"] = [29, 34]
   else
     g.rect(10, 8, 19, s[:lake] - 1, 1, DIRT)
     stall(g, :stand, mid - 1, 4)
