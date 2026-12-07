@@ -2162,10 +2162,37 @@ module RTJMP
     define_ghost
     if defined?(EventHandlers)
       EventHandlers.add(:on_wild_species_chosen, :rtj_class_swarm, proc { |encounter| RTJMP.swarm_species(encounter) })
+      # Escape Rope: walking from outside into a cave remembers the way out (any cave, no event needed)
+      EventHandlers.add(:on_leave_map, :rtj_escape_point, proc { |new_id, _new_map| RTJMP.escape_point(new_id) })
     end
     @ready = true
   rescue StandardError => e
     puts "[mp] install: #{e.message}" if $__debug
+  end
+
+  def self.cave_map?(id)
+    md = GameData::MapMetadata.try_get(id)
+    return false if md.nil? || md.outdoor_map
+    md.battle_environment == :Cave || md.battle_background.to_s =~ /cave/i || md.name.to_s =~ /cave/i
+  rescue StandardError
+    false
+  end
+
+  def self.outdoor_map?(id)
+    !!GameData::MapMetadata.try_get(id)&.outdoor_map
+  rescue StandardError
+    false
+  end
+
+  def self.escape_point(new_id)
+    return unless $game_map && $PokemonGlobal
+    if outdoor_map?(new_id)
+      pbEraseEscapePoint
+    elsif cave_map?(new_id) && outdoor_map?($game_map.map_id)
+      pbSetEscapePoint
+    end
+  rescue StandardError => e
+    puts "[mp] escape point: #{e.message}" if $__debug
   end
 
   # Bonus time: double prize money (Happy Hour) and more EXP (like the Exp. Charm). Hooked on the

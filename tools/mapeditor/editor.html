@@ -400,6 +400,8 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
 };
 const b64ToI16 = (b) => { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Int16Array(u.buffer); };
+// A readable copy of a whole-map send: one line per row (layer by layer), each "tile*count".
+const i16ToRle = (a, w) => { const rows = []; for (let r = 0; r * w < a.length; r++) { const row = a.subarray(r * w, r * w + w); const parts = []; let v = row[0], n = 0; for (const x of row) { if (x === v) n++; else { parts.push(n > 1 ? v + "*" + n : String(v)); v = x; n = 1; } } parts.push(n > 1 ? v + "*" + n : String(v)); rows.push(parts.join(" ")); } return rows.join("\n"); };
 const i16ToB64 = (a) => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 const fmtDate = (t) => { try { return new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch { return ""; } };
 
@@ -509,6 +511,12 @@ async function connectDb() {
     sends = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created || 0) - (a.created || 0));
     renderHistory(); buildTree();
     if (cur) { applyPending(cur); rebuildAll(); }
+    // older whole-map sends: add the readable copy once
+    for (const sd of sends) {
+      if (sd.status !== "sent" || !(sd.maps || []).some((m) => m.full?.d && !m.full.rle)) continue;
+      const maps = sd.maps.map((m) => (m.full?.d && !m.full.rle ? { ...m, full: { ...m.full, rle: i16ToRle(b64ToI16(m.full.d), m.full.w) } } : m));
+      db.doc("sends/" + sd.id).update({ maps }).catch(() => {});
+    }
   }, () => {});
 }
 
@@ -1984,7 +1992,7 @@ $("send-go").onclick = async () => {
     const d = drafts[id];
     const out = { id, name: mapName(id), v: d.v, cells: Object.entries(d.cells || {}).map(([i, [o, n]]) => [+i, o, n]), ev: Object.entries(d.ev || {}).map(([eid, [ox, oy, x, y]]) => [+eid, ox, oy, x, y]) };
     if (d.bw && !d.full) { out.bw = d.bw; out.bh = d.bh; }   // (the map size its tile numbers are for)
-    if (d.full) out.full = d.full;
+    if (d.full) out.full = { ...d.full, rle: i16ToRle(b64ToI16(d.full.d), d.full.w) };
     if (d.isNew) out.isNew = d.isNew;
     if (d.add) out.add = Object.entries(d.add).map(([tmp, a]) => ({ tmp, from: a.from, x: a.x, y: a.y, name: a.ev.name, ev: { c: a.ev.c, dir: a.ev.dir, pat: a.ev.pat, tile: a.ev.tile, name: a.ev.name } }));
     if (d.del) out.del = Object.keys(d.del).map(Number);
