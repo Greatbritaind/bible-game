@@ -192,7 +192,8 @@ SPOTS.each do |id, s|
   File.binwrite(f, Marshal.dump(m))
 
   info = infos[id] || deep(infos[137]).tap { |x| setv(x, order: order += 1) }
-  setv(info, name: "Fishers: #{s[:name]}", parent_id: PARENT, expanded: false)
+  # (the islands sit under Capernaum Shore in the map list, Britain, Dec 7)
+  setv(info, name: "Fishers: #{s[:name]}", parent_id: s[:main] ? PARENT : 148, expanded: s[:main] ? true : false)
   infos[id] = info
   x = deep(md[137]); setv(x, id: id, real_name: s[:name], outdoor_map: true, announce_location: true)
   md[id] = x
