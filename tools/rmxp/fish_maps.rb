@@ -186,9 +186,19 @@ SPOTS.each do |id, s|
     dock(g, mid - 1, s[:lake], 3)
     # (Dec 7: Britain made Bethsaida an island you reach by boat, copied to the other three spots:
     # the question table at (14,8), the dock ends at (15,14), a boat below it)
-    ev["Fish stand 3x2"] = [14, 8]
-    ev["Start"] = [15, 14]
-    ev["Fish dock"] = [15, 15]
+    case id
+    when 150   # (Britain's own Magdala, 40x35: sand, a raised green with a house, the dock bottom left)
+      ev["Fish stand 3x2"] = [16, 10]
+      ev["Start"] = [11, 25]
+      ev["Fish dock"] = [11, 27]
+    when 152   # (Britain's The Deep, 30x32: a hidden forest pond; the boat comes in at the bottom)
+      ev["Start"] = [14, 23]
+      ev["Fish dock"] = [14, 24]
+    else       # (the Bethsaida island)
+      ev["Fish stand 3x2"] = [14, 8]
+      ev["Start"] = [15, 14]
+      ev["Fish dock"] = [15, 15]
+    end
     case id
     when 150   # Magdala: the fish salter buys their catch on the island (for less than Capernaum pays)
       ev["Fish salter"] = [9, 10, "Market Vendor2"]
