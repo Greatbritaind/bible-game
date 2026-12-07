@@ -713,6 +713,8 @@ export class ClassPlay {
   onWolves: () => void = () => {};
   /** the game asks for a task question at a station (the card closes with gcClosed) */
   onWolfTask: (station: string) => void = () => {};
+  /** what's in front in the Bet Midrash (for its prompt box: roomprompt.ts) */
+  onGcNear: (what: string) => void = () => {};
   /** what the action button would do here on the wolves map (for the prompt box) */
   wolfNear = "";
   onWolfNear: () => void = () => {};
@@ -958,6 +960,7 @@ export class ClassPlay {
     if (k === "wolf_shop") { this.onWolfShop(); return; }
     if (k === "wolf_scared") { this.onWolfScared(); return; }
     if (k === "fish_use") { this.onFishUse(String(m.what ?? "")); return; }
+    if (k === "gc_near") { this.onGcNear(String(m.what ?? "")); return; }
     if (k === "wolf_near") { this.wolfNear = String(m.what ?? ""); this.onWolfNear(); return; }
     if (k === "fish_near") { this.fishNear = String(m.what ?? ""); this.onFishNear(); return; }
     if (k === "fish_landed") { this.onFishLanded(); return; }

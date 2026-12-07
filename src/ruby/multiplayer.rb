@@ -1316,11 +1316,34 @@ module RTJMP
       @fish_near = want
       RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "fish_near", "what" => want }))
     end
+    want = gc_near_what
+    if want != @gc_near.to_s
+      @gc_near = want
+      RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "gc_near", "what" => want }))
+    end
     want = wolf_near_what
     if want != @wolf_near.to_s
       @wolf_near = want
       RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "wolf_near", "what" => want }))
     end
+  end
+
+  # the Bet Midrash's prompt box: what's in front (across the counter too) or the door mat below
+  GC_NEAR = { "Game Corner Trader" => "trader", "Tailor" => "tailor", "Storage box" => "box" }.freeze
+  def self.gc_near_what
+    return "" unless on_map? && $game_map.map_id == GC_MAP && !$game_temp.message_window_showing
+    px, py = $game_player.x, $game_player.y
+    d = $game_player.direction
+    dx = d == 6 ? 1 : d == 4 ? -1 : 0
+    dy = d == 2 ? 1 : d == 8 ? -1 : 0
+    find = ->(x, y) { $game_map.events.values.find { |e| e.x == x && e.y == y } }
+    e = find.(px + dx, py + dy)
+    e ||= find.(px + 2 * dx, py + 2 * dy) if ($game_map.counter?(px + dx, py + dy) rescue false)
+    return "" unless e
+    n = e.name.to_s.strip
+    return(parch_closed? ? "parch_closed" : (@active ? "parch" : "parch_solo")) if n.start_with?("Parchment")
+    return(@active && gc_return && !gc_released ? "door_locked" : "door") if n == "Exit"
+    GC_NEAR[n] || ""
   end
 
   # the wolves game's prompt box: what the action button would do here (like wolf_action and the

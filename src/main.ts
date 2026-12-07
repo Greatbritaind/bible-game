@@ -18,6 +18,7 @@ import { setupCorners } from "./corners";
 import { setupWolves } from "./wolfplay";
 import { setupFish } from "./fishplay";
 import { setupCardKeys } from "./cardkeys";
+import { setupRoomPrompt } from "./roomprompt";
 
 const SAVE_FILE = "Game.rxdata";
 /** The trade mailbox (a Cloudflare Worker). Students trade Pokémon through it with short codes. */
@@ -1291,6 +1292,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
   tryPart("Wolves", () => setupWolves(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
   tryPart("Fishers", () => setupFish(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
   tryPart("Card keys", () => setupCardKeys());
+  tryPart("Room prompts", () => setupRoomPrompt(classPlay.play));
   hudClick("hud-save", () => { if (!document.body.classList.contains("in-class-game")) void downloadSave(title); });
   hudClick("hud-full", () => {
     if (document.fullscreenElement) void document.exitFullscreen();
