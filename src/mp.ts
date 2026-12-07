@@ -262,6 +262,9 @@ export class ClassPlay {
   onAnnounce: (a: Announcement) => void = () => {};
   /** The teacher pressed Pause everyone (true) or Resume (false). */
   onPause: (on: boolean) => void = () => {};
+  /** the teacher's "Everyone to their seat" (the id of the one this student followed) */
+  private sitId = "";
+  private parchOpen = true;
   private paused = false;
   /** the teacher released the class (null: not heard yet) */
   private free: boolean | null = null;
@@ -500,6 +503,23 @@ export class ClassPlay {
     if (setsChanged) this.onSets();
     const paused = !!all.pause?.on;
     if (paused !== this.paused) { this.paused = paused; this.onPause(paused); }
+    // "Everyone to their seat" (each student gets their own seat) and the parchments switch
+    const sit = all.sit as Json | undefined;
+    if (sit && sit.id) {
+      const on = !!sit.on;
+      if (on && this.sitId !== String(sit.id)) {
+        this.sitId = String(sit.id);
+        const seats = (sit.seats ?? {}) as Record<string, number>;
+        let seat = Number(seats[db.uid]);
+        if (!Number.isFinite(seat)) { seat = 0; for (const ch of db.uid) seat = (seat * 31 + ch.charCodeAt(0)) % 997; }
+        this.send({ k: "sit", on: true, seat });
+      } else if (!on && this.sitId) {
+        this.sitId = "";
+        this.send({ k: "sit", on: false });
+      }
+    }
+    const parchOpen = (all.parch as Json | undefined)?.open !== false;
+    if (parchOpen !== this.parchOpen) { this.parchOpen = parchOpen; this.send({ k: "parch", open: parchOpen }); }
     // until the teacher releases the class, everyone waits in the Game Corner (ruby: hold / free)
     const free = !!all.free;
     // Joining (or rejoining after a reload) always starts in the Game Corner; if the class is already
@@ -519,7 +539,7 @@ export class ClassPlay {
       this.send({ k: "gc_go", ev: go, rem: 0 });
     }
     for (const [id, ev] of Object.entries(all)) {
-      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "corners" || id === "wolves" || id === "sets") continue; // class state, handled above
+      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "sit" || id === "parch" || id === "corners" || id === "wolves" || id === "sets") continue; // class state, handled above
       if (this.pushedEvents.has(id) || !ev) continue;
       this.pushedEvents.add(id);
       const rem = Number(ev.t) + Number(ev.dur ?? 0) - db.now();

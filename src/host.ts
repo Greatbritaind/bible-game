@@ -92,6 +92,19 @@ function show(c: string, expires: number) {
       $("hold-box").hidden = on;
       $("go-note").hidden = !on;
     }),
+    onValue(ref(db, `sessions/${c}/events/sit`), (s) => {
+      const v = s.val() as { on?: boolean; id?: string } | null;
+      sitOn = !!v?.on;
+      const b = $("sit");
+      b.textContent = sitOn ? "🚶 Let them get up" : "🪑 Everyone to their seat";
+      b.classList.toggle("on", sitOn);
+    }),
+    onValue(ref(db, `sessions/${c}/events/parch`), (s) => {
+      parchOpen = (s.val() as { open?: boolean } | null)?.open !== false;
+      const b = $("parch");
+      b.textContent = parchOpen ? "📜 Parchments: open" : "📜 Parchments: closed";
+      b.classList.toggle("closed", !parchOpen);
+    }),
     onValue(ref(db, `sessions/${c}/events/pause`), (s) => {
       paused = !!(s.val() as { on?: boolean } | null)?.on;
       const b = $("pause");
@@ -118,6 +131,34 @@ $("go").onclick = async () => {
   } catch (e) {
     console.error(e);
     status("Couldn't let everyone go. Check the internet and try again.");
+  }
+};
+// Everyone to their seat: one seat each in the Bet Midrash (in name order), frozen there until
+// "Let them get up". The parchments switch is separate (closed: nobody can answer).
+let sitOn = false;
+let parchOpen = true;
+$("sit").onclick = async () => {
+  if (!code) return;
+  try {
+    if (sitOn) {
+      await set(ref(db, `sessions/${code}/events/sit`), { k: "sit", on: false, id: now().toString(36), t: serverTimestamp() });
+      return;
+    }
+    const seats: Record<string, number> = {};
+    Object.entries(whoNow).sort((a, b) => String(a[1].n ?? "").localeCompare(String(b[1].n ?? ""))).forEach(([u], i) => (seats[u] = i));
+    await set(ref(db, `sessions/${code}/events/sit`), { k: "sit", on: true, id: now().toString(36), seats, t: serverTimestamp() });
+  } catch (e) {
+    console.error(e);
+    status("Couldn't reach the students. Check the internet and try again.");
+  }
+};
+$("parch").onclick = async () => {
+  if (!code) return;
+  try {
+    await set(ref(db, `sessions/${code}/events/parch`), { k: "parch", open: !parchOpen, t: serverTimestamp() });
+  } catch (e) {
+    console.error(e);
+    status("Couldn't reach the students. Check the internet and try again.");
   }
 };
 // Pause everyone: freezes every game with "Eyes on your teacher" until Resume

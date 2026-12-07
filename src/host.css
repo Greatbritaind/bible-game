@@ -207,3 +207,7 @@ dialog.extra-dlg::backdrop { background: rgba(43,36,24,.55); }
 .wolf-players li.asleep { opacity: .55; }
 .wolf-log { margin: 0; padding-left: 22px; font-size: 16px; max-height: 220px; overflow: auto; }
 .place-row select { flex: 1 1 200px; font: inherit; font-size: 16px; padding: 8px; border-radius: 8px; }
+.sit-row { margin-top: 8px; gap: 8px; }
+.sit-row .pause-btn { flex: 2; margin-top: 0; }
+.parch-btn { flex: 1; font-weight: 700; }
+.parch-btn.closed { background: #59536a; color: #fff; border-color: #59536a; }

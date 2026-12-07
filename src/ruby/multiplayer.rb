@@ -389,7 +389,7 @@ module RTJMP
   # ---------------------------------------------------------------- the class inbox
   # The teacher moving everyone (to a game, a meeting, back) happens right away: any card on the page
   # closes, and open menus and message boxes close by themselves (as if the player pressed Back)
-  URGENT = %w[go_place gc_go fc_go fc_back wolf_go wolf_back wolf_meet wolf_unmeet wolf_sleep wolf_scatter fish_go fish_back].freeze
+  URGENT = %w[sit go_place gc_go fc_go fc_back wolf_go wolf_back wolf_meet wolf_unmeet wolf_sleep wolf_scatter fish_go fish_back].freeze
   def self.urgent? = !@queue.empty? && @queue.any? { |q| URGENT.include?(q["k"]) } && !($game_temp && $game_temp.in_battle)
   def self.rush
     # the urgent ones go first (in the order they came)
@@ -487,6 +487,19 @@ module RTJMP
       @queue << m
     when "fish_travel", "fish_cast" then @queue << m
     when "fish_run" then @fish_run = m["on"] ? true : false
+    # the teacher's "Everyone to their seat" and the parchments switch (the Bet Midrash)
+    when "sit"
+      @sit_on = m["on"] ? true : false
+      @sit_seat = m["seat"].to_i
+      @queue.reject! { |q| q["k"] == "sit" || q["k"] == "unsit" }
+      @queue << (@sit_on ? m : { "k" => "unsit" })   # (only sitting down is urgent)
+    when "parch"
+      was = @parch_closed
+      @parch_closed = m["open"] == false
+      # (closing them: any parchment open in the room shuts)
+      if @parch_closed && !was && on_map? && $game_map.map_id == GC_MAP
+        RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "close_cards" }))
+      end
     when "wolf_bodies" then @wolf_bodies = (m["list"].is_a?(Array) ? m["list"] : [])
     when "wolf_skin"
       s = m["s"].to_s[0, 64]
@@ -552,6 +565,8 @@ module RTJMP
     when "fc_back" then run_fc_back
     when "wolf_go" then run_wolf_go
     when "fish_go" then run_fish_go
+    when "sit" then run_sit(true)
+    when "unsit" then run_sit(false)
     when "fish_back" then run_fish_back
     when "fish_travel" then run_fish_travel(m["map"].to_i)
     when "fish_cast" then run_fish_cast(m["wait"].to_i, m["got"] == true)
@@ -1111,6 +1126,32 @@ module RTJMP
     pbSEPlay("GUI sel decision") rescue nil
     teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
     pbMessage(_INTL("Find a seat and read\nthe parchment on the table."))
+  end
+
+  # ---------------------------------------------------------------- Everyone to their seat
+  # The teacher's page sends everyone to a seat in the Bet Midrash (one each, at the study tables),
+  # facing their table, and they stay put until the teacher lets them up. (Not during the other class
+  # games: those have their own rooms.)
+  def self.sit_frozen? = @sit_on == true && on_map? && $game_map.map_id == GC_MAP
+  def self.parch_closed? = @parch_closed == true && @active
+
+  def self.run_sit(on)
+    return if $game_map.map_id == FC_MAP || wolf_here? || fish_here?
+    unless on
+      pbMessage(_INTL("\\se[GUI sel decision]You can get up now.\\wtnp[30]")) if $game_map.map_id == GC_MAP
+      return
+    end
+    return unless @sit_on
+    pbMessage(_INTL("\\se[GUI sel decision]Everyone to your seat!\\wtnp[40]"))
+    seats = (1..18).map { |n| wolf_spot(GC_MAP, "Parchment #{n}") }
+    x, y = seats[@sit_seat.to_i % seats.length]
+    if $game_map.map_id != GC_MAP
+      # (out in the world after being let go: back in, and the door takes them back later)
+      released = gc_released
+      self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction] unless gc_return
+      self.gc_released = released if released
+    end
+    teleport(GC_MAP, x, y + 1, 8)
   end
 
   # ---------------------------------------------------------------- Four Corners room
@@ -1915,6 +1956,10 @@ module RTJMP
   # the parchment at a seat. Free to read; every right answer earns coins (kept even if you stop
   # early). In class it's the teacher's round when one is going, practice when not.
   def self.gc_seat
+    if parch_closed?
+      pbMessage(_INTL("The parchment is rolled up for now.\nEyes on your teacher!"))
+      return
+    end
     goal = defined?(RTJOutfits) ? RTJOutfits.goal_info : nil
     unless @active
       pbMessage(_INTL("A quiz parchment!\nRight answers earn coins."))
@@ -2154,7 +2199,7 @@ module RTJMPFxPlayer
   end
 
   def update_command_new
-    return if (RTJMP.fx?("freeze") || RTJMP.wolf_frozen?) && !$PokemonGlobal.forced_movement?
+    return if (RTJMP.fx?("freeze") || RTJMP.wolf_frozen? || RTJMP.sit_frozen?) && !$PokemonGlobal.forced_movement?
     super
   end
 
