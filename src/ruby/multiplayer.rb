@@ -99,6 +99,10 @@ module RTJMP
       @last = nil
     end
     return unless on_map?
+    if @fol_map != $game_map.map_id   # (class maps: the Pokémon stops following, session or not)
+      @fol_map = $game_map.map_id
+      (FollowingPkmn.refresh(false) rescue nil) if defined?(FollowingPkmn) && class_room?
+    end
     if @active
       if @map_id != $game_map.map_id
         clear
@@ -1572,6 +1576,8 @@ module RTJMP
   # the Four Corners room, the wolves village), only while in a class
   CLASS_MAPS = [124, 136] + (137..144).to_a + (148..152).to_a
   def self.class_lobby? = @active == true && !$game_map.nil? && CLASS_MAPS.include?($game_map.map_id)
+  # on a class-game map at all (session or not): no Surf, no Pokémon following
+  def self.class_room? = !$game_map.nil? && CLASS_MAPS.include?($game_map.map_id)
   # In the Wolves game nobody plays as their own game character (it would give away who they are):
   # no class look picked = a starter one. In the Game Corner their own look is fine.
   WOLF_STARTER = ["NPC 01", "NPC 02", "NPC 05", "NPC 09"].freeze
@@ -2115,8 +2121,18 @@ module RTJMP
       ev = (EventHandlers.class_variable_get(:@@events)[:following_pkmn_appear] rescue nil)
       cbs = ev&.instance_variable_get(:@callbacks)
       if cbs.is_a?(Hash) && !cbs.key?(:rtj_class_games)
-        mine = { rtj_class_games: proc { |_pk| RTJMP.class_lobby? ? false : nil } }
+        mine = { rtj_class_games: proc { |_pk| RTJMP.class_room? ? false : nil } }
         cbs.replace(mine.merge(cbs))
+      end
+    end
+    # no Surf in the class game rooms: Enter at the water is for fishing (Fishers' ponds and lake)
+    if defined?(pbSurf) && !defined?(rtj_pbSurf)
+      Object.class_eval do
+        alias_method :rtj_pbSurf, :pbSurf
+        def pbSurf(*a)
+          return false if RTJMP.class_room?
+          rtj_pbSurf(*a)
+        end
       end
     end
     # no bike or other key items (the Ready menu) in the class game rooms
