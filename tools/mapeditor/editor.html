@@ -519,7 +519,8 @@ function mapName(id) {
   if (m) return m.name;
   return drafts[id]?.isNew?.name ?? `Map ${id}`;
 }
-function pendingFor(id) { return sends.filter((s) => !applied.has(s.id) && s.status !== "problem" && (s.maps || []).some((m) => String(m.id) === String(id))); }
+// (a send is waiting until it's in the maps: on the applied list, or marked published by Claude)
+function pendingFor(id) { return sends.filter((s) => !applied.has(s.id) && s.status !== "problem" && s.status !== "published" && (s.maps || []).some((m) => String(m.id) === String(id))); }
 function buildTree() {
   if (!INDEX) return;
   const q = $("map-search").value.trim().toLowerCase();
