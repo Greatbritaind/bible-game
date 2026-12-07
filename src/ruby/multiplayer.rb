@@ -1158,6 +1158,7 @@ module RTJMP
   # A Four Corners game moves everyone to the room; when it's over they go back to the Game Corner
   # (where the door still takes them back to where they were, as always).
   def self.run_fc_go
+    @sit_on = false   # (out of their seats for the game)
     return unless @fc_on
     return if $game_map.map_id == FC_MAP
     unless $game_map.map_id == GC_MAP && gc_return
@@ -1214,6 +1215,7 @@ module RTJMP
   FISH_MARKERS = { "Fish stand" => "stand", "Fish market" => "market", "Fish shop" => "shop", "Fish dock" => "dock" }.freeze
 
   def self.run_fish_go
+    @sit_on = false   # (out of their seats for the game)
     return unless @fish_on && @fish_map.to_i > 0
     return if fish_here?
     unless [GC_MAP, FC_MAP].include?($game_map.map_id) && gc_return
@@ -1378,6 +1380,7 @@ module RTJMP
   def self.no_save_here? = !$game_map.nil? && ([FC_MAP] + WOLF_MAPS_ALL + FISH_MAPS_ALL).include?($game_map.map_id)
 
   def self.run_wolf_go
+    @sit_on = false   # (out of their seats for the game)
     return unless @wolf_on && @wolf_map.to_i > 0
     unghost   # (a new game: nobody is a ghost any more, even when "Play again" finds them still in the village)
     return if wolf_here?

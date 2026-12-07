@@ -152,6 +152,12 @@ $("sit").onclick = async () => {
     status("Couldn't reach the students. Check the internet and try again.");
   }
 };
+/** let everyone up (quietly: starting a class game moves them anyway) */
+async function standUp() {
+  if (!code || !sitOn) return;
+  sitOn = false;
+  await set(ref(db, `sessions/${code}/events/sit`), { k: "sit", on: false, id: now().toString(36), t: serverTimestamp() }).catch((e) => console.error(e));
+}
 $("parch").onclick = async () => {
   if (!code) return;
   try {
@@ -933,6 +939,7 @@ async function fcWrite(extra: Record<string, unknown>) {
 }
 
 $("fc-start").onclick = async () => {
+  void standUp();   // (a class game takes them out of their seats)
   const st = playSets();
   if (!code) return;
   const usable = st ? st.qs.filter((q) => q.c.length >= 2 && q.c.length <= 4) : [];
@@ -1037,6 +1044,7 @@ const hostDB: HostDB = {
   now,
 };
 $("wolf-start").onclick = async () => {
+  void standUp();   // (a class game takes them out of their seats)
   if (!code) return;
   if (!WOLF_MAP) return flash("fc-msg", "The village map for Wolves Among the Sheep isn't ready yet.");
   const st = playSets();
@@ -1095,6 +1103,7 @@ setInterval(() => { if (wolf && wolf.g.state !== "done") wolfRender(); }, 1000);
 // Each student's page runs their own fishing; fishhost.ts keeps the clock and the leaderboard.
 let fishG: FishHost | null = null;
 $("fish-start").onclick = async () => {
+  void standUp();   // (a class game takes them out of their seats)
   if (!code) return;
   const st = playSets();
   const usable = st ? st.qs.filter((q) => q.c.length >= 2 && q.c.length <= 4) : [];
