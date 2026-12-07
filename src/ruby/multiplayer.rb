@@ -92,7 +92,7 @@ module RTJMP
     @frame += 1
     install_late unless @late_done
     @active = RGSSRuntime.call(:mp_active).to_i == 1 if @frame % 30 == 1
-    poll_inbox if @frame % 10 == 0
+    poll_inbox   # (every frame: one number to check, and Stop / Fish again feel instant)
     update_force
     unless @active
       clear unless @ghosts.empty?
@@ -1295,10 +1295,23 @@ module RTJMP
     wait_secs(wait_ms.clamp(0, 6000) / 1000.0)
     RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "fish_landed" }))
   end
+  # (like pbFishingEnd, but snappier: it starts on the next frame (the line-in-water one is already
+  # showing) and goes straight to walking after the last one)
   def self.fish_rod_in
     return unless @rod_out
     @rod_out = false
-    (pbFishingEnd rescue nil)
+    begin
+      [1, 2, 3].each_with_index do |pt, i|
+        $game_player.pattern = pt
+        pbWait(i == 2 ? 0.03 : 0.05)
+      end
+      $game_player.set_movement_type($PokemonGlobal.surfing ? :surfing_stopped : :walking_stopped)
+      $game_player.lock_pattern = false
+      $game_player.straighten
+      $PokemonGlobal.fishing = false
+    rescue StandardError
+      (pbFishingEnd rescue nil)
+    end
   end
 
   # the "!" without its sound (it would get old fast)

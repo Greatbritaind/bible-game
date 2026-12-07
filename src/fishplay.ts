@@ -37,7 +37,11 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
   card.hidden = true;
   const toastEl = mk("div", "fish-toast");
   toastEl.hidden = true;
-  document.body.append(hud, prompt, card, toastEl);
+  // (the catch, shown for a moment when the rod comes in by itself)
+  const catchEl = mk("div", "fish-catch");
+  catchEl.hidden = true;
+  let catchTimer = 0;
+  document.body.append(hud, prompt, card, toastEl, catchEl);
 
   let gid = "";
   let acts: FishActs | null = null;
@@ -201,11 +205,8 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
         acts.earned += total;
         acts.pack = [];
         save();
-        voice.say(`Sold for ${total} dollars!`);
-        render();
-        draw();
-        const m2 = card.querySelector(".wolf-card-msg");
-        if (m2) m2.textContent = `💰 Sold for ${money(total)}! You have ${money(acts.money)}.`;
+        close();
+        toast(`💰 Sold for ${money(total)}! You have ${money(acts.money)}.`);
       };
       let t0 = 0, raf = 0;
       const tick = () => {
@@ -405,6 +406,19 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
       save();
     }
     const no = cantCast();
+    if (no) {
+      // out of bait or a full backpack: the rod comes in by itself, and the catch shows for a moment
+      reelIn();
+      catchEl.replaceChildren(...body.childNodes, mk("span", "fish-catch-why", no.replace(/ [^ ]*$/u, "")));
+      catchEl.classList.remove("go");
+      catchEl.hidden = false;
+      void catchEl.offsetWidth;
+      catchEl.classList.add("go");
+      clearTimeout(catchTimer);
+      catchTimer = window.setTimeout(() => (catchEl.hidden = true), 3500);
+      render();
+      return;
+    }
     const again = mk("button", "fish-go", "🎣 Fish again");
     again.type = "button";
     again.disabled = !!no;
