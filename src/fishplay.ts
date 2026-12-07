@@ -37,9 +37,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
   card.hidden = true;
   const toastEl = mk("div", "fish-toast");
   toastEl.hidden = true;
-  const catchEl = mk("div", "fish-catch");
-  catchEl.hidden = true;
-  document.body.append(hud, prompt, card, toastEl, catchEl);
+  document.body.append(hud, prompt, card, toastEl);
 
   let gid = "";
   let acts: FishActs | null = null;
@@ -75,6 +73,8 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
     gid = f.id;
     acts = emptyActs(play.myName, f.opts);
     casting = false;
+    rodOut = false;
+    play.fishStop();
     pending = undefined;
     // came back after a reload: pick up where they were
     const old = await play.fishLoad(f.id);
@@ -355,12 +355,20 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
   }
 
   // ---- casting: the page decides the catch; the game plays the rod
+  // Fishing (Britain, Dec 7): Enter casts (the game plays the rod going out), a wait, then a box
+  // says what they got, with Fish again (the line stays in the water: no new cast) or Stop (the rod
+  // comes in). No "!".
+  let rodOut = false;
+  /** why they can't cast right now ("" = they can) */
+  const cantCast = () => !acts ? "The game is over." : acts.bait <= 0 ? "You're out of bait. Answer questions at the stand ❓"
+    : acts.pack.length >= capacity() ? "Your backpack is full. Take your catch to the fish market at Capernaum Shore 🐟" : "";
   function cast() {
     if (!acts || casting || !inGame()) return;
-    if (acts.bait <= 0) { toast("You're out of bait. Answer questions at the stand ❓"); return; }
-    if (acts.pack.length >= capacity()) { toast("Your backpack is full. Take your catch to the fish market at Capernaum Shore 🐟"); return; }
+    const no = cantCast();
+    if (no) { toast(no); if (rodOut) reelIn(); return; }
     acts.bait--;
     casting = true;
+    rodOut = true;
     pending = rollCatch(play.map, has("rod"));
     const wait = has("fast") ? 150 : OLD_WAIT_MS[0] + Math.random() * (OLD_WAIT_MS[1] - OLD_WAIT_MS[0]);
     save();
@@ -369,31 +377,61 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
     // (in case the game never answers)
     window.setTimeout(() => { if (casting) landed(); }, wait + 4000);
   }
+  function reelIn() {
+    rodOut = false;
+    play.fishStop();
+    render();
+  }
   function landed() {
-    if (!casting || !acts) return;
+    if (!casting) return;
     casting = false;
     const got = pending;
     pending = undefined;
-    if (got === undefined) return;
-    catchEl.replaceChildren();
-    catchEl.classList.remove("go");
+    if (got === undefined || !acts || !inGame()) { reelIn(); return; }
+    const x = mk("button", "wolf-card-x", "✕");
+    x.type = "button";
+    const body = mk("div", "fish-got");
     if (got === null) {
       const t = TRASH[Math.floor(Math.random() * TRASH.length)];
-      catchEl.append(mk("span", "fish-trash", t.e), mk("b", "", `You pulled up ${t.name}.`), mk("span", "", "It's trash. Better luck next time!"));
+      body.append(mk("span", "fish-trash", t.e), mk("b", "", `You pulled up ${t.name}.`), mk("span", "", "It's trash. Better luck next time!"));
       voice.say(`You pulled up ${t.name}.`);
     } else {
       const p = price(got.price);
       acts.pack.push({ id: got.id, p: got.price });
       acts.caught++;
       if (!acts.best || got.price > acts.best.p) acts.best = { id: got.id, p: got.price };
-      catchEl.append(monPic(got.id, 96), mk("b", "", `${got.tier === 2 ? "✨ " : ""}You caught a ${got.name}!`), mk("span", "", `Worth ${money(p)} · Backpack ${acts.pack.length}/${capacity()}`));
+      body.append(monPic(got.id, 96), mk("b", "", `${got.tier === 2 ? "✨ " : ""}You caught a ${got.name}!`), mk("span", "", `Worth ${money(p)} · Backpack ${acts.pack.length}/${capacity()}`));
       voice.say(`You caught a ${got.name}!`);
       save();
     }
-    catchEl.hidden = false;
-    void catchEl.offsetWidth;
-    catchEl.classList.add("go");
-    window.setTimeout(() => (catchEl.hidden = true), 2600);
+    const no = cantCast();
+    const again = mk("button", "fish-go", "🎣 Fish again");
+    again.type = "button";
+    again.disabled = !!no;
+    const stop = mk("button", "fish-stop", "Stop");
+    stop.type = "button";
+    let done = false;
+    const finish = (more: boolean) => {
+      if (done) return;
+      done = true;
+      cardOpen = false;
+      cardClose = null;
+      card.hidden = true;
+      focusGame();
+      if (more) cast(); else reelIn();
+      render();
+    };
+    again.onclick = () => finish(true);
+    stop.onclick = () => finish(false);
+    x.onclick = () => finish(false);
+    const btns = mk("div", "fish-got-btns");
+    btns.append(again, stop);
+    cardOpen = true;
+    cardClose = () => finish(false);
+    card.replaceChildren(x, mk("p", "wolf-card-title", "🎣 Fishing"), body, btns,
+      mk("p", "wolf-card-msg", no || `🪱 Bait left: ${acts.bait}`));
+    card.hidden = false;
+    (no ? stop : again).focus();
     render();
   }
 

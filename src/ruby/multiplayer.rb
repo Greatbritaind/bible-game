@@ -177,7 +177,7 @@ module RTJMP
     end
     run_queue if !@queue.empty? && (safe? || (urgent? && !@busy && RTJAutoSave.safe?(true)))   # (urgent moves don't wait for the player to stop walking)
     # the action button on a classmate (in Wolves: scatter, or find someone asleep), even mid-step
-    if @active && Input.trigger?(Input::USE) && @fish_on && fish_here? && !@fish_near.to_s.empty? && safe?
+    if @active && Input.trigger?(Input::USE) && @fish_on && fish_here? && !@fish_near.to_s.empty? && safe? && !@rod_out
       fish_use(@fish_near)
     elsif @active && Input.trigger?(Input::USE) && (safe? || (@wolf_on && wolf_here? && !@busy && RTJAutoSave.safe?(true)))
       @wolf_on && wolf_here? ? wolf_action : talk_to_classmate
@@ -491,7 +491,7 @@ module RTJMP
       @fish_run = false
       @queue.reject! { |q| %w[fish_go fish_travel fish_cast].include?(q["k"]) }
       @queue << m
-    when "fish_travel", "fish_cast" then @queue << m
+    when "fish_travel", "fish_cast", "fish_stop" then @queue << m
     when "fish_run" then @fish_run = m["on"] ? true : false
     when "lobby_freeze" then @lobby_frozen = m["on"] ? true : false
     # the teacher's "Everyone to their seat" and the parchments switch (the Bet Midrash)
@@ -577,6 +577,7 @@ module RTJMP
     when "fish_back" then run_fish_back
     when "fish_travel" then run_fish_travel(m["map"].to_i)
     when "fish_cast" then run_fish_cast(m["wait"].to_i, m["got"] == true)
+    when "fish_stop" then fish_rod_in
     when "wolf_back" then run_wolf_back
     when "wolf_meet" then run_wolf_meet(m["i"].to_i, m["of"].to_i)
     when "wolf_scatter" then run_wolf_scatter(m["x"].to_i, m["y"].to_i)
@@ -1102,6 +1103,7 @@ module RTJMP
   end
 
   def self.teleport(map, x, y, dir)
+    fish_rod_in   # (anywhere they're sent, the rod comes in first)
     pbCancelVehicles rescue nil
     pbFadeOutIn do
       $game_temp.player_new_map_id    = map
@@ -1280,16 +1282,23 @@ module RTJMP
   end
 
   # the rod: out it goes, a wait, then "!" (a bite) and it comes back in
-  def self.run_fish_cast(wait_ms, got)
+  # Fishing (Britain, Dec 7): Enter casts (the rod animation), a wait, then the page's box says what
+  # they got (no "!") with Fish again / Stop. Fish again keeps the line in the water (no new cast
+  # animation); Stop reels in. They can't walk with the rod out.
+  def self.rod_out? = @rod_out == true
+  def self.run_fish_cast(wait_ms, _got = true)
     return unless @fish_on && fish_here?
-    pbFishingBegin rescue nil
-    wait_secs(wait_ms.clamp(0, 6000) / 1000.0)
-    if got
-      ($scene.spriteset.addUserAnimation(silent_exclaim, $game_player.x, $game_player.y, true, 3) rescue nil)
-      wait_secs(0.5)
+    unless @rod_out
+      pbFishingBegin rescue nil
+      @rod_out = true
     end
-    (pbFishingEnd rescue nil)
+    wait_secs(wait_ms.clamp(0, 6000) / 1000.0)
     RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "fish_landed" }))
+  end
+  def self.fish_rod_in
+    return unless @rod_out
+    @rod_out = false
+    (pbFishingEnd rescue nil)
   end
 
   # the "!" without its sound (it would get old fast)
@@ -2266,7 +2275,7 @@ module RTJMPFxPlayer
   end
 
   def update_command_new
-    return if (RTJMP.fx?("freeze") || RTJMP.wolf_frozen? || RTJMP.sit_frozen? || RTJMP.lobby_frozen?) && !$PokemonGlobal.forced_movement?
+    return if (RTJMP.fx?("freeze") || RTJMP.wolf_frozen? || RTJMP.sit_frozen? || RTJMP.lobby_frozen? || RTJMP.rod_out?) && !$PokemonGlobal.forced_movement?
     super
   end
 

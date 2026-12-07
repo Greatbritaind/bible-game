@@ -889,6 +889,8 @@ export class ClassPlay {
   fishRun(on: boolean) { this.send({ k: "fish_run", on }); }
   /** the rod animation: wait ms before the bite, then "!" (got: something on the line) */
   fishCast(wait: number, got: boolean) { this.send({ k: "fish_cast", wait, got }); }
+  /** the rod comes in (the end of the fishing animation; they can walk again) */
+  fishStop() { this.send({ k: "fish_stop" }); }
   async fishSave(id: string, acts: FishActs) {
     const db = this.db;
     if (!db || !this.code) return;
