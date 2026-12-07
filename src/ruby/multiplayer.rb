@@ -1304,9 +1304,15 @@ module RTJMP
     px, py = $game_player.x, $game_player.y
     $game_map.events.each_value do |e|
       n = e.name.to_s.strip
+      # "Fish market 3x2": the marker sits on the top-left of a table or tent that size, and the box
+      # shows from any side of it (one tile around it, corners too)
+      sw = sh = 1
+      if (sz = n.match(/\A(.*?)\s+(\d+)x(\d+)\z/))
+        n, sw, sh = sz[1], sz[2].to_i, sz[3].to_i
+      end
       kind = FISH_MARKERS[n] || (n.start_with?("Boat to ") ? "boat:#{n.sub("Boat to ", "")}" : nil)
       next unless kind
-      return kind if (e.x - px).abs <= 1 && (e.y - py).abs <= 1
+      return kind if px >= e.x - 1 && px <= e.x + sw && py >= e.y - 1 && py <= e.y + sh
     end
     d = $game_player.direction
     fx = px + (d == 6 ? 1 : d == 4 ? -1 : 0)

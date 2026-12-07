@@ -189,11 +189,15 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
         row.append(monPic(id, 40), mk("b", "", `${nm} × ${v.n}`), mk("em", "", money(v.p)));
         list.append(row);
       }
-      const sell = mk("button", "fish-go", total ? `💰 Sell all for ${money(total)}` : "Nothing to sell yet");
+      // Selling takes a 2-second hold (Enter, or the mouse held down on the button) with a bar that
+      // fills up: let go early and nothing is sold. No selling a whole backpack by an accidental tap.
+      const sell = mk("button", "fish-go hold");
       sell.type = "button";
       sell.disabled = !total;
-      sell.onclick = () => {
-        if (!acts) return;
+      const bar = mk("span", "fish-hold-bar");
+      sell.append(bar, mk("span", "fish-hold-text", total ? `💰 Hold Enter to sell all for ${money(total)}` : "Nothing to sell yet"));
+      const finish = () => {
+        if (!acts || !cardOpen || card.hidden) return;
         acts.money += total;
         acts.earned += total;
         acts.pack = [];
@@ -204,8 +208,24 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
         const m2 = card.querySelector(".wolf-card-msg");
         if (m2) m2.textContent = `💰 Sold for ${money(total)}! You have ${money(acts.money)}.`;
       };
+      let t0 = 0, raf = 0;
+      const tick = () => {
+        const f = Math.min(1, (performance.now() - t0) / 2000);
+        bar.style.width = `${f * 100}%`;
+        if (f < 1) { raf = requestAnimationFrame(tick); return; }
+        raf = 0;
+        finish();
+      };
+      const start = () => { if (sell.disabled || raf) return; t0 = performance.now(); raf = requestAnimationFrame(tick); };
+      const cancel = () => { if (!raf) return; cancelAnimationFrame(raf); raf = 0; bar.style.width = "0"; };
+      sell.addEventListener("holdstart", start);
+      sell.addEventListener("holdend", cancel);
+      sell.onpointerdown = (e) => { e.preventDefault(); start(); };
+      sell.onpointerup = cancel;
+      sell.onpointerleave = cancel;
+      sell.onpointercancel = cancel;
       card.replaceChildren(x, mk("p", "wolf-card-title", "🐟 Fish market"), mk("p", "wolf-card-q", `Your backpack: ${acts.pack.length}/${capacity()}`), list, sell,
-        mk("p", "wolf-card-msg", total ? "" : "Catch Pokémon at the water, then bring them here."));
+        mk("p", "wolf-card-msg", total ? "Keep holding until the bar is full." : "Catch Pokémon at the water, then bring them here."));
       sell.focus();
     };
     draw();

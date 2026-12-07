@@ -2,13 +2,20 @@
 // mouse in the middle of running around with the arrow keys.
 //   1–4: answer A–D right away
 //   arrows: move between the buttons (the answers are a 2×2 grid, like choosing a move in battle)
-//   Enter / Space / Z / C: press the highlighted button (the first press just highlights one)
+//   Enter / Space / Z / C: press the highlighted button (the first press just highlights one);
+//     a button with the "hold" class gets holdstart / holdend events instead (held down, let go)
 //   Esc / X: close the card (when it can be closed)
 // (The Game Corner's own question screen has its own keys, in gamecorner.ts.)
 
 const visible = (e: Element | null): e is HTMLElement => !!e && !(e as HTMLElement).hidden && e.getClientRects().length > 0;
 
+let holding: HTMLElement | null = null;
+let holdKey = "";
+const letGo = () => { if (holding) { holding.dispatchEvent(new Event("holdend")); holding = null; } };
+
 export function setupCardKeys() {
+  window.addEventListener("keyup", (e) => { if (holding && e.code === holdKey) { e.preventDefault(); e.stopImmediatePropagation(); letGo(); } }, true);
+  window.addEventListener("blur", letGo);
   window.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const card = [...document.querySelectorAll<HTMLElement>(".wolf-card")].find(visible);
@@ -37,6 +44,12 @@ export function setupCardKeys() {
     }
     if (code === "Enter" || code === "NumpadEnter" || code === "Space" || code === "KeyZ" || code === "KeyC") {
       stop();
+      // a "hold" button (the fish market's Sell) runs while the key is held down, not on a press
+      const tgt = at >= 0 ? main[at] : main.length === 1 ? main[0] : undefined;
+      if (tgt?.classList.contains("hold")) {
+        if (!e.repeat && !holding) { holding = tgt; holdKey = code; tgt.dispatchEvent(new Event("holdstart")); }
+        return;
+      }
       if (e.repeat) return;
       if (at >= 0) main[at].click();
       else focus(answers[0] ?? main[0]);

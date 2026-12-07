@@ -1080,6 +1080,9 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .fish-sell-row em { font-style: normal; font-weight: 700; }
 .fish-go { display: block; width: 100%; padding: 12px; font: inherit; font-size: 20px; font-weight: 800; color: #fff; background: #2f7a3a; border: 3px solid #1b2347; border-radius: 10px; cursor: pointer; }
 .fish-go:disabled { background: #9a9a9a; cursor: default; }
+.fish-go.hold { position: relative; overflow: hidden; user-select: none; touch-action: none; }
+.fish-hold-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #e9b52b; pointer-events: none; }
+.fish-hold-text { position: relative; pointer-events: none; }
 .fish-podium { display: grid; gap: 4px; margin: 6px 0; }
 .fish-place { margin: 0; font-size: 20px; font-weight: 800; }
 /* the class games' cards on the keyboard (cardkeys.ts): the answer's number, and the highlighted button */

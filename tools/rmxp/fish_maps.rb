@@ -114,13 +114,17 @@ SPOTS = {
   152 => { name: "The Deep", w: 30, h: 22, lake: 12, ponds: [] },
 }
 
-def mk_event(id, name, x, y)
+def mk_event(id, name, x, y, sprite = nil)
   e = deep(iv(TEMPLATE, :events).values.find { |v| iv(v, :name) == "Start" } || iv(TEMPLATE, :events).values.first)
   setv(e, id: id, name: name, x: x, y: y)
   pg = iv(e, :pages)[0]
   iv(e, :pages).replace([pg])
   setv(iv(pg, :graphic), character_name: "", tile_id: 0)
   setv(pg, trigger: 0, list: [cmd(0, 0, [])], through: true)
+  if sprite   # a person standing there (no talking: the prompt box does the work)
+    setv(iv(pg, :graphic), character_name: sprite, direction: 2, pattern: 0)
+    setv(pg, through: false, direction_fix: false, walk_anime: true, step_anime: false, move_type: 0)
+  end
   setv(iv(pg, :condition), switch1_valid: false, switch2_valid: false, variable_valid: false, self_switch_valid: false)
   e
 end
@@ -150,10 +154,14 @@ SPOTS.each do |id, s|
     stall(g, :shop, 21, 12)
     dock(g, 16, s[:lake], 3)
     # (Britain's layout, Dec 7 2026: three stalls, a long dock and a boat to each other shore)
+    # (Dec 7, later: the long table at the top is the question spot, the round table the sell
+    # station, the right tent the gear shop with a vendor. "Name WxH" = the marker covers that
+    # table or tent from its top-left tile, so the box shows from any side of it.)
     ev["Start"] = [17, 12]
-    ev["Fish stand"] = [17, 8]
-    ev["Fish market"] = [10, 14]
-    ev["Fish shop"] = [23, 14]
+    ev["Fish stand 3x2"] = [16, 6]
+    ev["Fish market 3x2"] = [9, 12]
+    ev["Fish shop 3x3"] = [22, 11]
+    ev["Gear vendor"] = [23, 13, "Man 2"]
     ev["Boat to Bethsaida"] = [15, 21]
     ev["Boat to Magdala"] = [15, 24]
     ev["Boat to Gennesaret"] = [15, 27]
@@ -176,7 +184,7 @@ SPOTS.each do |id, s|
     setv(m, data: t, width: w, height: h, tileset_id: 1)
   end
   events = {}
-  ev.each_with_index { |(name, (x, y)), i| events[i + 1] = mk_event(i + 1, name, x, y) }
+  ev.each_with_index { |(name, (x, y, sp)), i| events[i + 1] = mk_event(i + 1, name, x, y, sp) }
   setv(m, events: events, encounter_list: [], encounter_step: 30)
   File.binwrite(f, Marshal.dump(m))
 
