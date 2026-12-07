@@ -612,9 +612,35 @@ function applyPending(m) {
   }
   m.pendingBase = data; m.w = w; m.h = h; m.data = data.slice(); m.events = evs;
 }
+// tile numbers are z*w*h + y*w + x for the size the draft was made on; move them to a new size by spot
+function remapCells(cells, bw, bh, w, h) {
+  const out = {};
+  for (const [i, v] of Object.entries(cells || {})) {
+    const k = +i, z = Math.floor(k / (bw * bh)), r = k % (bw * bh), y = Math.floor(r / bw), x = r % bw;
+    if (x < w && y < h && z < 3) out[z * w * h + y * w + x] = v;
+  }
+  return out;
+}
 function applyDraft(m) {
   const d = drafts[m.id];
+  m.staleDraft = false;
   if (!d) return;
+  if (!d.full && !d.isNew) {
+    const src = MAPS[m.id];
+    // an older draft (from before drafts knew their map size) on a map that has changed since: if most of
+    // its tiles no longer match what they replaced, it was made on another version of the map (resized,
+    // copied over): hold it back until they choose, so it doesn't land in the wrong spots
+    const ent = Object.entries(d.cells || {});
+    if (!d.bw && d.v !== m.v && ent.length && !d.keepOld) {
+      const pb = m.data;
+      const bad = ent.filter(([i, [o, n]]) => +i >= pb.length || (pb[+i] !== o && pb[+i] !== n)).length;
+      if (bad > Math.max(3, ent.length * 0.3)) { m.staleDraft = true; return; }
+    }
+    if (!d.bw && d.keepOld) { d.bw = m.w; d.bh = m.h; delete d.keepOld; saveDrafts(); }
+    if (d.bw && (d.bw !== m.w || d.bh !== m.h)) {
+      d.cells = remapCells(d.cells, d.bw, d.bh, m.w, m.h); d.bw = m.w; d.bh = m.h; saveDrafts();
+    }
+  }
   if (d.full) { m.w = d.full.w; m.h = d.full.h; m.data = b64ToI16(d.full.d); }
   for (const [i, [, nv]] of Object.entries(d.cells || {})) if (+i < m.data.length) m.data[+i] = nv;
   for (const [eid, [, , x, y]] of Object.entries(d.ev || {})) { const e = m.events.find((q) => String(q.id) === eid); if (e) { e.x = x; e.y = y; } }
@@ -626,6 +652,11 @@ function applyDraft(m) {
 function checkConflict() {
   const d = drafts[cur.id];
   const b = $("banner");
+  if (d && cur.staleDraft) {
+    $("banner-text").textContent = "You have unsent edits here from an older version of this map (before it was resized or redone). They're hidden so they don't land in the wrong spots. Drop them, or keep them if you really want them back.";
+    b.classList.add("show");
+    return;
+  }
   if (!d || cur.isNew || d.v === cur.v) { b.classList.remove("show"); return; }
   let clash = 0;
   const pb = cur.pendingBase || cur.base;
@@ -633,7 +664,7 @@ function checkConflict() {
   $("banner-text").textContent = `This map changed after you started editing it (on your PC or by Claude).` + (clash ? ` ${clash} of your tiles were also changed there.` : " None of your tiles clash.");
   b.classList.add("show");
 }
-$("banner-keep").onclick = () => { const d = drafts[cur.id]; if (d) { d.v = cur.v; saveDrafts(); } $("banner").classList.remove("show"); };
+$("banner-keep").onclick = () => { const d = drafts[cur.id]; if (d) { if (cur.staleDraft) { d.keepOld = true; saveDrafts(); $("banner").classList.remove("show"); openMap(cur.id); return; } d.v = cur.v; saveDrafts(); } $("banner").classList.remove("show"); };
 $("banner-drop").onclick = () => { delete drafts[cur.id]; saveDrafts(); openMap(cur.id); };
 
 // ---------------------------------------------------------------- drawing tiles
@@ -1226,7 +1257,7 @@ function warnCovered(o) {
   if (hit) toast(`Something on layer ${hit} is covering what you painted, so it won't show. Switch to layer ${hit} and erase it there.`, 6500);
 }
 function recordDraft(o, reverse) {
-  const d = drafts[cur.id] ?? (drafts[cur.id] = { v: cur.v, cells: {}, ev: {} });
+  const d = drafts[cur.id] ?? (drafts[cur.id] = { v: cur.v, bw: cur.w, bh: cur.h, cells: {}, ev: {} });
   const pb = cur.pendingBase || cur.base;
   const entries = o.cells instanceof Map ? [...o.cells.entries()] : o.cells;
   if (d.full) d.full = { w: cur.w, h: cur.h, d: i16ToB64(cur.data) };
@@ -1244,7 +1275,7 @@ function recordDraft(o, reverse) {
   saveDrafts();
 }
 const draftEmpty = (d) => !d.full && !d.isNew && !d.set && !Object.keys(d.look || {}).length && !Object.keys(d.names || {}).length && !Object.keys(d.cells || {}).length && !Object.keys(d.ev || {}).length && !Object.keys(d.add || {}).length && !Object.keys(d.del || {}).length;
-function draftFor(id) { return drafts[id] ?? (drafts[id] = { v: cur.v, cells: {}, ev: {} }); }
+function draftFor(id) { return drafts[id] ?? (drafts[id] = { v: cur.v, bw: cur.w, bh: cur.h, cells: {}, ev: {} }); }
 function saveDrafts() {
   if (!store.set("me.drafts", drafts)) toast("Couldn't save your edits on this computer. Send them soon.");
   updateSendCount(); buildTree();
@@ -1789,7 +1820,7 @@ $("rs-go").onclick = () => {
   const nd = new Int16Array(w * h * 3);
   for (let z = 0; z < 3; z++) for (let y = 0; y < Math.min(h, cur.h); y++) for (let x = 0; x < Math.min(w, cur.w); x++) nd[z * w * h + y * w + x] = cur.data[z * cur.w * cur.h + y * cur.w + x];
   cur.w = w; cur.h = h; cur.data = nd;
-  const d = drafts[cur.id] ?? (drafts[cur.id] = { v: cur.v, cells: {}, ev: {} });
+  const d = drafts[cur.id] ?? (drafts[cur.id] = { v: cur.v, bw: cur.w, bh: cur.h, cells: {}, ev: {} });
   d.full = { w, h, d: i16ToB64(nd) }; d.cells = {};
   for (const e of cur.events) if (e.x >= w || e.y >= h) toast(`${e.name} is now outside the map. Move it back in.`);
   undoStack = []; redoStack = [];
@@ -1951,6 +1982,7 @@ $("send-go").onclick = async () => {
   const maps = ids.map((id) => {
     const d = drafts[id];
     const out = { id, name: mapName(id), v: d.v, cells: Object.entries(d.cells || {}).map(([i, [o, n]]) => [+i, o, n]), ev: Object.entries(d.ev || {}).map(([eid, [ox, oy, x, y]]) => [+eid, ox, oy, x, y]) };
+    if (d.bw && !d.full) { out.bw = d.bw; out.bh = d.bh; }   // (the map size its tile numbers are for)
     if (d.full) out.full = d.full;
     if (d.isNew) out.isNew = d.isNew;
     if (d.add) out.add = Object.entries(d.add).map(([tmp, a]) => ({ tmp, from: a.from, x: a.x, y: a.y, name: a.ev.name, ev: { c: a.ev.c, dir: a.ev.dir, pat: a.ev.pat, tile: a.ev.tile, name: a.ev.name } }));

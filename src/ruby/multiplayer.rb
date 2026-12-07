@@ -100,6 +100,7 @@ module RTJMP
     end
     return unless on_map?
     RTJBalls.check if @frame % 60 == 0
+    shaymin_check
     # (class maps: the Pokémon stops following, session or not; checked again now and then in case
     # something brought it back)
     if defined?(FollowingPkmn) && class_room? && (@fol_map != $game_map.map_id || (@frame % 20 == 0 && (FollowingPkmn.active? rescue false)))
@@ -1316,6 +1317,37 @@ module RTJMP
     end
   end
 
+  # Shaymin, the Gratitude Pokémon (Britain, Dec 7): only in the tall grass of The Deep's hidden
+  # forest, during a Fishers game. Its level matches their highest-level Pokémon (never under 10), it is
+  # easier to catch than usual (class time is short), and once caught it never shows up for them again.
+  # Losing doesn't send them out of the class game. It goes to the party, or the PC box if that's full.
+  SHAYMIN_MAP = 152
+  SHAYMIN_ODDS = 6          # 1 in 6 steps in the grass
+  def self.shaymin_caught? = ($PokemonGlobal.instance_variable_get(:@rtj_shaymin) == true rescue false)
+  def self.shaymin_check
+    return unless @fish_on && $game_map.map_id == SHAYMIN_MAP && !$game_player.moving? && safe?
+    pos = [$game_map.map_id, $game_player.x, $game_player.y]
+    return if pos == @shay_pos
+    @shay_pos = pos
+    return if shaymin_caught? || @rod_out
+    tag = ($game_map.terrain_tag($game_player.x, $game_player.y) rescue nil)
+    return unless tag && (tag.land_wild_encounters rescue false)
+    return unless rand(SHAYMIN_ODDS) == 0
+    return if ($player.able_pokemon_count rescue 0) <= 0
+    level = [($player.party.map(&:level).max rescue 10) || 10, 10].max.clamp(10, 100)
+    @busy = true
+    begin
+      setBattleRule("canLose")
+      outcome = WildBattle.start_core(:SHAYMIN, level)
+      $PokemonGlobal.instance_variable_set(:@rtj_shaymin, true) if outcome == 4
+    ensure
+      @busy = false
+    end
+  rescue StandardError => e
+    @busy = false
+    puts "[mp] shaymin #{e.class}: #{e.message}" if $__debug
+  end
+
   # the "!" without its sound (it would get old fast)
   def self.silent_exclaim
     @silent_exclaim ||= begin
@@ -2152,6 +2184,7 @@ module RTJMP
         cbs.replace(mine.merge(cbs))
       end
     end
+    Battle.prepend(RTJShayminCatch) if defined?(Battle) && Battle.method_defined?(:pbCaptureCalc) && !(Battle < RTJShayminCatch)
     # the balls Britain retired (Dec 7): no free Premier Ball for buying 10 (tools/rmxp/kept_balls.rb)
     PokemonMartAdapter.prepend(RTJNoPremierItem) if defined?(PokemonMartAdapter) && !(PokemonMartAdapter < RTJNoPremierItem)
     PokemonMartScreen.prepend(RTJNoPremierMsg) if defined?(PokemonMartScreen) && !(PokemonMartScreen < RTJNoPremierMsg)
@@ -2243,6 +2276,14 @@ module RTJMPMenu
   def each_available(menu, *args, &blk)
     return super unless menu == :pause_menu && RTJMP.class_lobby?
     super(menu, *args) { |option, hash, name| blk.call(option, hash, name) if [:rtj_characters, :options].include?(option) }
+  end
+end
+
+# Shaymin at The Deep is easier to catch than usual (3x; its own catch rate is legendary-hard)
+module RTJShayminCatch
+  def pbCaptureCalc(pkmn, battler, catch_rate, ball)
+    catch_rate *= 3 if pkmn.species == :SHAYMIN && $game_map && $game_map.map_id == RTJMP::SHAYMIN_MAP
+    super(pkmn, battler, catch_rate, ball)
   end
 end
 

@@ -95,6 +95,16 @@ send["maps"].each do |m|
     w, h, cells = nw, nh, full
   end
   ok = clash = 0
+  # (tile numbers are for the size the editor had: if this map has since changed size, place each tile at
+  # the same spot (x, y, layer) instead of the same position in the data)
+  bw, bh = m["bw"].to_i, m["bh"].to_i
+  if bw > 0 && bh > 0 && !m["full"] && (bw != w || bh != h)
+    report << "  (made on the #{bw}x#{bh} map; now #{w}x#{h}: tiles placed by spot)"
+    m["cells"] = (m["cells"] || []).filter_map do |i, old, nv|
+      z, r = i.divmod(bw * bh); y, x = r.divmod(bw)
+      [z * w * h + y * w + x, old, nv] if x < w && y < h && z < 3
+    end
+  end
   (m["cells"] || []).each do |i, old, nv|
     next if i >= cells.size
     if cells[i] == old || cells[i] == nv
