@@ -151,9 +151,9 @@ SPOTS.each do |id, s|
     dock(g, 16, s[:lake], 3)
     # (Britain's layout, Dec 7 2026: three stalls, a long dock and a boat to each other shore)
     ev["Start"] = [17, 12]
-    ev["Fish stand"] = [17, 7]
-    ev["Fish market"] = [10, 13]
-    ev["Fish shop"] = [23, 13]
+    ev["Fish stand"] = [17, 8]
+    ev["Fish market"] = [10, 14]
+    ev["Fish shop"] = [23, 14]
     ev["Boat to Bethsaida"] = [15, 21]
     ev["Boat to Magdala"] = [15, 24]
     ev["Boat to Gennesaret"] = [15, 27]
