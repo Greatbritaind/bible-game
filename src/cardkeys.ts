@@ -6,7 +6,7 @@
 //   Esc / X: close the card (when it can be closed)
 // (The Game Corner's own question screen has its own keys, in gamecorner.ts.)
 
-const visible = (e: Element | null): e is HTMLElement => !!e && (e as HTMLElement).offsetParent !== null && !(e as HTMLElement).hidden;
+const visible = (e: Element | null): e is HTMLElement => !!e && !(e as HTMLElement).hidden && e.getClientRects().length > 0;
 
 export function setupCardKeys() {
   window.addEventListener("keydown", (e) => {
