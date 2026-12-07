@@ -157,7 +157,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
         };
         list.append(b);
       });
-      card.replaceChildren(x, mk("p", "wolf-card-title", "❓ Question stand"), mk("p", "wolf-card-q", q.q), list, msg);
+      card.replaceChildren(x, mk("p", "wolf-card-title", "❓ Question stand"), mk("p", "wolf-card-q", q.q), list, msg, mk("p", "wolf-card-keys", "⌨ Press 1–4 to answer"));
       voice.say(`${q.q} ... ${q.c.map((c) => label(c)).join(". ")}`);
     };
     next();

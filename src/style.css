@@ -1082,3 +1082,9 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .fish-go:disabled { background: #9a9a9a; cursor: default; }
 .fish-podium { display: grid; gap: 4px; margin: 6px 0; }
 .fish-place { margin: 0; font-size: 20px; font-weight: 800; }
+/* the class games' cards on the keyboard (cardkeys.ts): the answer's number, and the highlighted button */
+.wolf-ans { position: relative; padding-left: 44px; }
+.wolf-ans::before { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.9); color: #2b2418; display: grid; place-items: center; font-size: 16px; }
+.wolf-ans.wa0::before { content: "1"; } .wolf-ans.wa1::before { content: "2"; } .wolf-ans.wa2::before { content: "3"; } .wolf-ans.wa3::before { content: "4"; }
+.wolf-card button:focus-visible { outline: 5px solid #f2b33d; outline-offset: 2px; }
+.wolf-card-keys { margin: 8px 0 0; font-size: 13px; opacity: .7; text-align: center; }

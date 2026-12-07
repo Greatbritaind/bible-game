@@ -693,6 +693,9 @@ export class ClassPlay {
   onWolves: () => void = () => {};
   /** the game asks for a task question at a station (the card closes with gcClosed) */
   onWolfTask: (station: string) => void = () => {};
+  /** what the action button would do here on the wolves map (for the prompt box) */
+  wolfNear = "";
+  onWolfNear: () => void = () => {};
   /** the teacher is moving everyone: every card on the page closes (each module adds its own) */
   closers: (() => void)[] = [];
   /** action button facing a classmate (uid) or a sleeping classmate (body: true) */
@@ -935,6 +938,7 @@ export class ClassPlay {
     if (k === "wolf_shop") { this.onWolfShop(); return; }
     if (k === "wolf_scared") { this.onWolfScared(); return; }
     if (k === "fish_use") { this.onFishUse(String(m.what ?? "")); return; }
+    if (k === "wolf_near") { this.wolfNear = String(m.what ?? ""); this.onWolfNear(); return; }
     if (k === "fish_near") { this.fishNear = String(m.what ?? ""); this.onFishNear(); return; }
     if (k === "fish_landed") { this.onFishLanded(); return; }
     if (k === "fish_arrive") { this.onFishArrive(Number(m.map) | 0); return; }

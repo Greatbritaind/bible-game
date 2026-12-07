@@ -332,7 +332,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     });
     const x = Object.assign(document.createElement("button"), { type: "button", className: "wolf-card-x", textContent: "✕" });
     x.onclick = close;
-    card.replaceChildren(x, head, quest, list, msg);
+    card.replaceChildren(x, head, quest, list, msg, p("wolf-card-keys", "⌨ Press 1–4 to answer"));
     card.hidden = false;
     voice.say(`${q.q} ... ${q.c.map((c) => label(c)).join(". ")}`);
   }
@@ -786,6 +786,51 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     count.hidden = !ct;
     if (count.textContent !== ct) { count.textContent = ct; if (ct && ct !== "Get ready...") voice.say(ct); }
   }
-  play.onWolves = render;
-  window.setInterval(() => { if (w() && w()!.state !== "done") render(); }, 250);
+  // ---- the prompt box (like Fishers of Men): what the action button does right here
+  const promptEl = document.createElement("div");
+  promptEl.className = "fish-prompt";
+  promptEl.hidden = true;
+  document.body.append(promptEl);
+  const keyName = () => (navigator.getGamepads?.() ?? []).some((x) => x && x.connected) ? "A" : "Enter";
+  let promptKey = "";
+  function drawPrompt() {
+    const g = w();
+    const near = play.wolfNear;
+    let text = "";
+    let off = false;
+    if (g && g.state === "play" && role && role !== "late" && !cardOpen && !work && play.now() >= g.starts) {
+      const ghost = !!g.asleep[me()];
+      const helping = role === "sheep" && myTasks() >= TASKS_EACH;
+      if (near === "body") {
+        if (ghost) { text = "Ghosts can't call meetings"; off = true; } else text = "Report: call a meeting";
+      } else if (near.startsWith("task:")) {
+        const st = near.slice(5);
+        if (role === "wolf") text = ghost ? "" : `Look busy: ${st}`;
+        else if (helping) { if (acts.tasks[st] || helpedAt.has(st)) { text = "You already helped here"; off = true; } else text = `Help out: ${st}`; }
+        else if (!myJobs.includes(st)) { text = "Not one of your jobs"; off = true; }
+        else if (acts.tasks[st]) { text = `Done: ${st} ✔`; off = true; }
+        else text = `Do your job: ${st}`;
+      } else if (near === "well") text = "The well: draw water or ring the alarm";
+      else if (near === "shop") text = "Market tent: spend your ⭐";
+      else if (near === "player" && role === "wolf" && !ghost) {
+        const wait = Math.max(g.calm, coolUntil) - play.now();
+        if (charge >= CHARGE_NEEDED && wait <= 0) text = "Scatter this sheep";
+      }
+    }
+    const k = `${text}|${off}`;
+    promptEl.hidden = !text;
+    if (k === promptKey) return;
+    promptKey = k;
+    if (!text) return;
+    promptEl.classList.toggle("off", off);
+    const key = Object.assign(document.createElement("span"), { className: "fish-key", textContent: off ? "✋" : keyName() });
+    const t = Object.assign(document.createElement("span"), { className: "fish-prompt-txt" });
+    if (off) t.textContent = text;
+    else t.append(Object.assign(document.createElement("small"), { textContent: `Press ${keyName()}` }), Object.assign(document.createElement("b"), { textContent: text }));
+    promptEl.replaceChildren(key, t);
+  }
+  play.onWolfNear = drawPrompt;
+
+  play.onWolves = () => { render(); drawPrompt(); };
+  window.setInterval(() => { if (w() && w()!.state !== "done") { render(); drawPrompt(); } else if (!promptEl.hidden) drawPrompt(); }, 250);
 }

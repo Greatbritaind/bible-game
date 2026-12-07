@@ -1271,9 +1271,40 @@ module RTJMP
   end
   def self.fish_near_check
     want = fish_near_what
-    return if want == @fish_near.to_s
-    @fish_near = want
-    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "fish_near", "what" => want }))
+    if want != @fish_near.to_s
+      @fish_near = want
+      RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "fish_near", "what" => want }))
+    end
+    want = wolf_near_what
+    if want != @wolf_near.to_s
+      @wolf_near = want
+      RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "wolf_near", "what" => want }))
+    end
+  end
+
+  # the wolves game's prompt box: what the action button would do here (like wolf_action and the
+  # events: someone asleep next to you, the work spot / well / market tent in front, a classmate in front)
+  def self.wolf_near_what
+    return "" unless on_map? && @wolf_on && wolf_here? && !@wolf_frozen
+    px, py = $game_player.x, $game_player.y
+    here = (@wolf_bodies || []).select { |z| z["m"].to_i == $game_map.map_id }
+    return "body" if here.any? { |z| (z["x"].to_i - px).abs <= 1 && (z["y"].to_i - py).abs <= 1 }
+    d = $game_player.direction
+    fx = px + (d == 6 ? 1 : d == 4 ? -1 : 0)
+    fy = py + (d == 2 ? 1 : d == 8 ? -1 : 0)
+    $game_map.events.each_value do |e|
+      next unless e.x == fx && e.y == fy
+      n = e.name.to_s.strip
+      return "task:#{$1}" if n =~ /\ATask: (.+)\z/
+      if n =~ /\AMaze spot (\d+)/
+        job = maze_job($1)
+        return "task:#{job}" if job
+      end
+      return "well" if n == "Well"
+      return "shop" if n == "Market vendor"
+    end
+    return "player" if @ghosts.values.any? { |gh| gh.x == fx && gh.y == fy }
+    ""
   end
 
   # the village and its houses (each house inside is its own map)
