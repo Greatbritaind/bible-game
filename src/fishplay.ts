@@ -170,8 +170,10 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
     card.hidden = false;
   }
 
-  // ---- the fish market: sell the whole backpack
-  function market() {
+  // ---- the fish market: sell the whole backpack (rate < 1: the Magdala fish salter, who buys on the
+  // island so they don't have to sail back, but pays less than Capernaum's market)
+  const SALTER_RATE = 0.8;
+  function market(rate = 1) {
     if (!acts) { play.gcClosed(false); return; }
     cardOpen = true;
     const close = () => { cardOpen = false; card.hidden = true; cardClose = null; play.gcClosed(false); focusGame(); render(); };
@@ -183,7 +185,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
       if (!acts) return;
       const o = opts()!;
       const groups = new Map<string, { n: number; p: number }>();
-      for (const it of acts.pack) { const k = groups.get(it.id) ?? { n: 0, p: 0 }; k.n++; k.p += sellPrice(it.p, o, acts.gear); groups.set(it.id, k); }
+      for (const it of acts.pack) { const k = groups.get(it.id) ?? { n: 0, p: 0 }; k.n++; k.p += Math.round(sellPrice(it.p, o, acts.gear) * rate); groups.set(it.id, k); }
       const total = [...groups.values()].reduce((s, v) => s + v.p, 0);
       const list = mk("div", "fish-sell");
       for (const [id, v] of groups) {
@@ -224,13 +226,13 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
       sell.onpointerup = cancel;
       sell.onpointerleave = cancel;
       sell.onpointercancel = cancel;
-      card.replaceChildren(x, mk("p", "wolf-card-title", "🐟 Fish market"), mk("p", "wolf-card-q", `Your backpack: ${acts.pack.length}/${capacity()}`), list, sell,
-        mk("p", "wolf-card-msg", total ? "Keep holding until the bar is full." : "Catch Pokémon at the water, then bring them here."));
+      card.replaceChildren(x, mk("p", "wolf-card-title", rate < 1 ? "🧂 Fish salter" : "🐟 Fish market"), mk("p", "wolf-card-q", `Your backpack: ${acts.pack.length}/${capacity()}`), list, sell,
+        mk("p", "wolf-card-msg", total ? (rate < 1 ? "He pays less than the market at Capernaum. Keep holding until the bar is full." : "Keep holding until the bar is full.") : "Catch Pokémon at the water, then bring them here."));
       sell.focus();
     };
     draw();
     card.hidden = false;
-    voice.say("The fish market.");
+    voice.say(rate < 1 ? "The fish salter." : "The fish market.");
   }
 
   // ---- the gear shop: the next backpack, rod and bait each
@@ -360,6 +362,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
   // says what they got, with Fish again (the line stays in the water: no new cast) or Stop (the rod
   // comes in). No "!".
   let rodOut = false;
+  const JAR_CHANCE = 0.06;
   /** why they can't cast right now ("" = they can) */
   const cantCast = () => !acts ? "The game is over." : acts.bait <= 0 ? "You're out of bait. Answer questions at the stand ❓"
     : acts.pack.length >= capacity() ? "Your backpack is full. Take your catch to the fish market at Capernaum Shore 🐟" : "";
@@ -403,6 +406,16 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
       if (!acts.best || got.price > acts.best.p) acts.best = { id: got.id, p: got.price };
       body.append(monPic(got.id, 96), mk("b", "", `${got.tier === 2 ? "✨ " : ""}You caught a ${got.name}!`), mk("span", "", `Worth ${money(p)} · Backpack ${acts.pack.length}/${capacity()}`));
       voice.say(`You caught a ${got.name}!`);
+      save();
+    }
+    // rare find: a jar of old coins (worth twice this spot's best fish)
+    if (Math.random() < JAR_CHANCE) {
+      const spot = SPOTS.find((x) => x.map === play.map) ?? SPOTS[0];
+      const v = price(Math.max(...spot.mons.map((mm) => mm.price)) * 2);
+      acts.money += v;
+      acts.earned += v;
+      body.append(mk("span", "fish-jar", `🏺 Rare find! A jar of old coins: +${money(v)}`));
+      voice.say(`Rare find! A jar of old coins!`);
       save();
     }
     const no = cantCast();
@@ -454,6 +467,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
     if (what === "water") cast();
     else if (what === "stand") stand();
     else if (what === "market") market();
+    else if (what === "salter") market(SALTER_RATE);
     else if (what === "shop") shop();
     else if (what === "dock") dock();
     else if (what.startsWith("boat:")) boat(what);
@@ -524,6 +538,9 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
     else if (near === "market") {
       const total = acts.pack.reduce((s, it) => s + sellPrice(it.p, f.opts, acts!.gear), 0);
       text = acts.pack.length ? `Sell ${acts.pack.length} for ${money(total)}` : "Fish market (nothing to sell yet)";
+    } else if (near === "salter") {
+      const total = acts.pack.reduce((s, it) => s + Math.round(sellPrice(it.p, f.opts, acts!.gear) * SALTER_RATE), 0);
+      text = acts.pack.length ? `Fish salter: sell ${acts.pack.length} for ${money(total)}` : "Fish salter (nothing to sell yet)";
     } else if (near === "shop") text = "Gear shop";
     else if (near === "dock") text = "Take the boat";
     else if (near.startsWith("boat:")) {

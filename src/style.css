@@ -1083,6 +1083,7 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .fish-go { display: block; width: 100%; padding: 12px; font: inherit; font-size: 20px; font-weight: 800; color: #fff; background: #2f7a3a; border: 3px solid #1b2347; border-radius: 10px; cursor: pointer; }
 .fish-go:disabled { background: #9a9a9a; cursor: default; }
 .fish-got { display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 18px; margin-bottom: 12px; }
+.fish-jar { margin-top: 4px; padding: 4px 10px; font-weight: 800; color: #6b4a10; background: #f6e3a8; border: 2px solid #b8892c; border-radius: 8px; }
 .fish-got .fish-trash { font-size: 64px; line-height: 1; }
 .fish-got-btns { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
 .fish-stop { padding: 12px; font: inherit; font-size: 20px; font-weight: 800; color: #1b2347; background: #fff; border: 3px solid #1b2347; border-radius: 10px; cursor: pointer; }

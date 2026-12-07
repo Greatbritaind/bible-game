@@ -1224,7 +1224,8 @@ module RTJMP
   # Map events (tools/rmxp/fish_maps.rb): "Start", "Fish stand", "Fish market", "Fish shop", "Fish dock".
   FISH_MAPS_ALL = (148..152).to_a
   def self.fish_here?(map = $game_map&.map_id) = !map.nil? && FISH_MAPS_ALL.include?(map)
-  FISH_MARKERS = { "Fish stand" => "stand", "Fish market" => "market", "Fish shop" => "shop", "Fish dock" => "dock" }.freeze
+  FISH_MARKERS = { "Fish stand" => "stand", "Fish market" => "market", "Fish shop" => "shop", "Fish dock" => "dock",
+                   "Fish salter" => "salter" }.freeze
 
   def self.run_fish_go
     @sit_on = false   # (out of their seats for the game)

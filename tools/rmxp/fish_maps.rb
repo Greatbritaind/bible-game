@@ -114,7 +114,19 @@ SPOTS = {
   152 => { name: "The Deep", w: 30, h: 22, lake: 12, ponds: [] },
 }
 
-def mk_event(id, name, x, y, sprite = nil)
+# a message box per string: wrapped to short lines (the first goes in Show Text, the rest continue it)
+def talk_list(boxes)
+  list = []
+  boxes.each do |b|
+    lines = []
+    b.split(" ").each { |w| lines << +"" if lines.empty? || (lines[-1] + " " + w).strip.length > 34; lines[-1] = (lines[-1] + " " + w).strip }
+    list << cmd(101, 0, [lines[0]])
+    lines[1..].each { |l| list << cmd(401, 0, [l]) }
+  end
+  list << cmd(0, 0, [])
+end
+
+def mk_event(id, name, x, y, sprite = nil, talk = nil)
   e = deep(iv(TEMPLATE, :events).values.find { |v| iv(v, :name) == "Start" } || iv(TEMPLATE, :events).values.first)
   setv(e, id: id, name: name, x: x, y: y)
   pg = iv(e, :pages)[0]
@@ -125,6 +137,7 @@ def mk_event(id, name, x, y, sprite = nil)
     setv(iv(pg, :graphic), character_name: sprite, direction: 2, pattern: 0)
     setv(pg, through: false, direction_fix: false, walk_anime: true, step_anime: false, move_type: 0)
   end
+  setv(pg, list: talk_list(talk)) if talk
   setv(iv(pg, :condition), switch1_valid: false, switch2_valid: false, variable_valid: false, self_switch_valid: false)
   e
 end
@@ -175,7 +188,23 @@ SPOTS.each do |id, s|
     # the question table at (14,8), the dock ends at (15,14), a boat below it)
     ev["Fish stand 3x2"] = [14, 8]
     ev["Start"] = [15, 14]
-    ev["Fish dock"] = [15, 15]   # (between the dock's end (15,14) and the boat: its box shows from the dock)
+    ev["Fish dock"] = [15, 15]
+    case id
+    when 150   # Magdala: the fish salter buys their catch on the island (for less than Capernaum pays)
+      ev["Fish salter"] = [9, 10, "Market Vendor2"]
+    when 151   # Gennesaret: people of the garden plain (Mark 6:53-56)
+      ev["Gardener"] = [9, 10, "Man 6", [
+        "\\bGardener: Welcome to Gennesaret! The soil here is the best around the whole lake.",
+        "\\bFigs, grapes and dates all grow here. Some call this plain the garden of Galilee."]]
+      ev["Leah"] = [19, 9, "trainer_ELDER_F", [
+        "\\rLeah: I will never forget the day Jesus came here by boat.",
+        "\\rPeople ran all over the plain. They carried the sick to him on mats.",
+        "\\rThey laid the sick in the market. They begged to touch the edge of his cloak.",
+        "\\rAnd everyone who touched it was healed. You can read it in Mark 6."]]
+      ev["Fisherman"] = [21, 11, "aFisherman2", [
+        "\\bFisherman: The water here is calm, like a garden pond.",
+        "\\bThis lake has many names. The Sea of Galilee. Lake Gennesaret. Some even call it the Sea of Tiberias!"]]
+    end   # (between the dock's end (15,14) and the boat: its box shows from the dock)
   end
   fix_autos(g, 1)
 
@@ -187,7 +216,7 @@ SPOTS.each do |id, s|
     setv(m, data: t, width: w, height: h, tileset_id: 1)
   end
   events = {}
-  ev.each_with_index { |(name, (x, y, sp)), i| events[i + 1] = mk_event(i + 1, name, x, y, sp) }
+  ev.each_with_index { |(name, (x, y, sp, talk)), i| events[i + 1] = mk_event(i + 1, name, x, y, sp, talk) }
   setv(m, events: events, encounter_list: [], encounter_step: 30)
   File.binwrite(f, Marshal.dump(m))
 
