@@ -99,6 +99,7 @@ module RTJMP
       @last = nil
     end
     return unless on_map?
+    RTJBalls.check if @frame % 60 == 0
     # (class maps: the Pokémon stops following, session or not; checked again now and then in case
     # something brought it back)
     if defined?(FollowingPkmn) && class_room? && (@fol_map != $game_map.map_id || (@frame % 20 == 0 && (FollowingPkmn.active? rescue false)))
@@ -2150,6 +2151,9 @@ module RTJMP
         cbs.replace(mine.merge(cbs))
       end
     end
+    # the balls Britain retired (Dec 7): no free Premier Ball for buying 10 (tools/rmxp/kept_balls.rb)
+    PokemonMartAdapter.prepend(RTJNoPremierItem) if defined?(PokemonMartAdapter) && !(PokemonMartAdapter < RTJNoPremierItem)
+    PokemonMartScreen.prepend(RTJNoPremierMsg) if defined?(PokemonMartScreen) && !(PokemonMartScreen < RTJNoPremierMsg)
     # ...and whatever else asks the plugin (a step, the toggle, a map change): never on a class map
     FollowingPkmn.singleton_class.prepend(RTJMPNoFollow) if defined?(FollowingPkmn) && !(FollowingPkmn.singleton_class < RTJMPNoFollow)
     # no Surf in the class game rooms: Enter at the water is for fishing (Fishers' ponds and lake)
@@ -2238,6 +2242,41 @@ module RTJMPMenu
   def each_available(menu, *args, &blk)
     return super unless menu == :pause_menu && RTJMP.class_lobby?
     super(menu, *args) { |option, hash, name| blk.call(option, hash, name) if [:rtj_characters, :options].include?(option) }
+  end
+end
+
+# The retired balls (Britain, Dec 7): kept are Poké, Great, Ultra, Master, Net, Lure and Lamp (Dusk).
+module RTJNoPremierItem
+  def addItem(item)
+    return false if item.to_s == "PREMIERBALL"
+    super
+  end
+end
+module RTJNoPremierMsg
+  def pbDisplayPaused(msg, &block)
+    return if msg.to_s.include?("on the house")   # (the Premier Ball bonus line)
+    super
+  end
+end
+module RTJBalls
+  # any retired ball in a bag becomes a kept one (old saves, gifts from before)
+  SWAP = { SAFARIBALL: :POKEBALL, SPORTBALL: :POKEBALL, PREMIERBALL: :POKEBALL, LUXURYBALL: :POKEBALL,
+           HEALBALL: :POKEBALL, CHERISHBALL: :POKEBALL, LEVELBALL: :POKEBALL, MOONBALL: :POKEBALL,
+           FRIENDBALL: :POKEBALL, LOVEBALL: :POKEBALL, HEAVYBALL: :POKEBALL, FASTBALL: :POKEBALL,
+           DREAMBALL: :POKEBALL, BEASTBALL: :ULTRABALL, DIVEBALL: :NETBALL, NESTBALL: :GREATBALL,
+           REPEATBALL: :GREATBALL, TIMERBALL: :GREATBALL, QUICKBALL: :GREATBALL }.freeze
+  def self.check
+    return unless $bag && @bag_id != $bag.object_id
+    @bag_id = $bag.object_id
+    SWAP.each do |old, kept|
+      next unless GameData::Item.exists?(old)
+      n = ($bag.quantity(old) rescue 0).to_i
+      next if n <= 0
+      $bag.remove(old, n)
+      $bag.add(kept, n)
+    end
+  rescue StandardError
+    nil
   end
 end
 

@@ -3919,13 +3919,13 @@ Flags = PokeBall
 Description = A somewhat rare Poké Ball that has been specially made to commemorate an event of some sort.
 #-------------------------------
 [DUSKBALL]
-Name = Dusk Ball
-NamePlural = Dusk Balls
+Name = Lamp Ball
+NamePlural = Lamp Balls
 Pocket = 3
 Price = 1000
 BattleUse = OnFoe
 Flags = PokeBall
-Description = A somewhat different Poké Ball that makes it easier to catch wild Pokémon at night or in dark places like caves.
+Description = A clay ball shaped like an oil lamp. It works better at night and in dark places like caves.
 #-------------------------------
 [HEALBALL]
 Name = Heal Ball

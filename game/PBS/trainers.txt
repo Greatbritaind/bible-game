@@ -21,7 +21,7 @@ Pokemon = ONIX,14
     Gender = male
     IV = 20,20,20,20,20,20
     Shiny = true
-    Ball = HEAVYBALL
+    Ball = POKEBALL
 #-------------------------------
 [TEAMROCKET_M,Grunt,1]
 LoseText = You're too good for me!
