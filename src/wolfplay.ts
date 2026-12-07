@@ -119,6 +119,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   const helpedAt = new Set<string>();
   /** closes the card that is up (locker, question or market) */
   let cardClose: (() => void) | null = null;
+  /** the game they pressed "Done" on the lobby screen for */
+  let lobbyDone = (() => { try { return sessionStorage.getItem("wolfLobbyDone") ?? ""; } catch { return ""; } })();
   /** the name used last game: they pick a different one */
   let lastName = "";
   let nameView = "";
@@ -703,6 +705,10 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       wrap.append(fill, Object.assign(document.createElement("b"), { textContent: `Sheep's tasks ${pct}%` }));
       return wrap;
     };
+    // the lobby: a big screen to pick a name and a character; walking around comes after "Done"
+    const lobby = g.state === "join" && lobbyDone !== g.id;
+    box.classList.toggle("lobby", lobby);
+    play.setWolfLobby(lobby);
     if (g.state === "join" && !g.names[me()]) {
       // pick a name (kept on screen while they type: only rebuilt when something changes)
       const clash = g.taken?.[me()];
@@ -711,16 +717,33 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       nameView = view;
       if (clash && clash === asked) { nameMsg.textContent = `Someone already has "${clash}". Pick another name.`; nameIn.value = ""; }
       else if (!asked) nameMsg.textContent = "Click the box and type. No two players can have the same name.";
-      L.push(p("corners-q", "Pick a name for this game"), nameForm, nameMsg);
+      L.push(p("corners-q", "Step 1: Pick a name for this game"), nameForm, nameMsg);
       say(`name${g.id}`, "Wolves Among the Sheep! Type a name for this game.");
       box.replaceChildren(...L);
+      if (document.activeElement !== nameIn) setTimeout(() => nameIn.focus(), 50);
       return;
-    } else if (g.state === "join") {
+    } else if (g.state === "join" && lobby) {
       const view = `${g.id}|named|${g.names[me()]}`;
       if (view === nameView && box.contains(skinGrid)) return;
       nameView = view;
-      L.push(p("corners-q", `You're ${g.names[me()]}. Get ready!`), p("corners-note", "Pick your character (or open a character pack). You can change it any time in the menu: Characters. Walk around while everyone joins!"), skinGrid, packRow);
-      say(`join${g.id}`, "Pick how you look. Your secret role is coming.");
+      const done = Object.assign(document.createElement("button"), { type: "button", className: "pack-ok lobby-done", textContent: "Done ✔" });
+      done.onclick = () => {
+        lobbyDone = g.id;
+        try { sessionStorage.setItem("wolfLobbyDone", g.id); } catch { /* ignore */ }
+        nameView = "";
+        $<HTMLCanvasElement>("screen")?.focus();
+        render();
+      };
+      L.push(p("corners-q", `You're ${g.names[me()]}!`), p("corners-q", "Step 2: Pick your character"), p("corners-note", "Pick who you'll look like (or open a character pack). Then press Done to walk around while everyone joins."), skinGrid, packRow, done);
+      say(`join${g.id}`, "Pick your character, then press Done.");
+      box.replaceChildren(...L);
+      setTimeout(() => done.focus(), 50);
+      return;
+    } else if (g.state === "join") {
+      const view = `${g.id}|ready|${g.names[me()]}`;
+      if (view === nameView && box.contains(box.querySelector(".corners-q"))) return;
+      nameView = view;
+      L.push(p("corners-q", `You're ${g.names[me()]}. Get ready!`), p("corners-note", "Walk around while everyone joins. Your secret role is coming! (Change your character any time in the menu: Characters.)"));
       box.replaceChildren(...L);
       return;
     } else if (role === "late") {

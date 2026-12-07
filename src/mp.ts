@@ -736,6 +736,14 @@ export class ClassPlay {
   private wolfMet = false;
   private wolfRaw: Json | null = null;
   private wolfStartTimer = 0;
+  /** the big "pick your name and character" screen is up (Wolves lobby): they can't walk yet */
+  private wolfLobby = false;
+  setWolfLobby(on: boolean) {
+    if (on === this.wolfLobby) return;
+    this.wolfLobby = on;
+    this.send({ k: "wolf_freeze", on });
+    this.wolfSent = "";   // (the next update works the freeze out again)
+  }
   private wolvesState(v: Json | null) {
     this.wolfRaw = v;
     const w: WolfGame | null = v && v.id ? {
@@ -774,7 +782,7 @@ export class ClassPlay {
       const bodies = Object.entries(w.asleep).filter(([id, z]) => z.body && id !== this.uid).map(([id, z]) => ({ uid: id, n: z.n, m: Number(z.m) || w.map, x: z.x, y: z.y, s: z.s }));
       // the join step is a lobby (walk around); then everyone is spread out and waits for the countdown
       const counting = w.state === "play" && this.now() < w.starts;
-      const frozen = counting || w.state === "meeting" || w.state === "vote" || w.state === "result";
+      const frozen = counting || w.state === "meeting" || w.state === "vote" || w.state === "result" || this.wolfLobby;
       if (counting) {
         clearTimeout(this.wolfStartTimer);
         this.wolfStartTimer = window.setTimeout(() => this.wolvesState(this.wolfRaw), w.starts - this.now() + 50);
@@ -809,6 +817,7 @@ export class ClassPlay {
         if (this.wolves && this.wolves.state !== "done") return;
         this.wolfIn = "";
         this.wolfSent = "";
+        this.wolfLobby = false;
         this.send({ k: "wolf_freeze", on: false });
         this.send({ k: "wolf_bodies", list: [] });
         this.send({ k: "wolf_back" });

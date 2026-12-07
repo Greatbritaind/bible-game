@@ -1088,3 +1088,11 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .wolf-ans.wa0::before { content: "1"; } .wolf-ans.wa1::before { content: "2"; } .wolf-ans.wa2::before { content: "3"; } .wolf-ans.wa3::before { content: "4"; }
 .wolf-card button:focus-visible { outline: 5px solid #f2b33d; outline-offset: 2px; }
 .wolf-card-keys { margin: 8px 0 0; font-size: 13px; opacity: .7; text-align: center; }
+/* the Wolves lobby: picking a name and a character takes most of the screen until "Done" */
+.corners.wolves.lobby { top: 50%; transform: translate(-50%, -50%); width: min(920px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; padding: 22px 26px; pointer-events: auto; }
+.corners.wolves.lobby .corners-q { font-size: 26px; }
+.corners.wolves.lobby .corners-note { font-size: 18px; }
+.corners.wolves.lobby .wolf-skins { max-height: 46vh; gap: 8px; }
+.corners.wolves.lobby .wolf-skin { zoom: 1.5; }
+.corners.wolves.lobby .wolf-name-in { font-size: 24px; }
+.lobby-done { display: block; margin: 12px auto 0; font-size: 22px; padding: 10px 40px; }
