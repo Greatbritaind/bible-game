@@ -161,11 +161,11 @@ SPOTS.each do |id, s|
     ev["Fish stand 3x2"] = [16, 6]
     ev["Fish market 3x2"] = [9, 12]
     ev["Fish shop 3x3"] = [22, 11]
-    ev["Gear vendor"] = [23, 13, "Man 2"]
+    ev["Gear vendor"] = [23, 13, "aMarket Vendor1"]
     ev["Boat to Bethsaida"] = [15, 21]
-    ev["Boat to Magdala"] = [15, 24]
+    ev["Boat to Magdala"] = [19, 24]   # (boats on both sides of the dock)
     ev["Boat to Gennesaret"] = [15, 27]
-    ev["Boat to The Deep"] = [15, 30]
+    ev["Boat to The Deep"] = [19, 30]
   else
     g.rect(10, 8, 19, s[:lake] - 1, 1, DIRT)
     stall(g, :stand, mid - 1, 4)
