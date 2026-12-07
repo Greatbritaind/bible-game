@@ -482,9 +482,11 @@ module RTJMP
       @queue << m
     when "fish_back"
       @fish_on = false
+      @fish_run = false
       @queue.reject! { |q| %w[fish_go fish_travel fish_cast].include?(q["k"]) }
       @queue << m
     when "fish_travel", "fish_cast" then @queue << m
+    when "fish_run" then @fish_run = m["on"] ? true : false
     when "wolf_bodies" then @wolf_bodies = (m["list"].is_a?(Array) ? m["list"] : [])
     when "wolf_skin"
       s = m["s"].to_s[0, 64]
@@ -1231,12 +1233,23 @@ module RTJMP
     pbFishingBegin rescue nil
     wait_secs(wait_ms.clamp(0, 6000) / 1000.0)
     if got
-      ($scene.spriteset.addUserAnimation(Settings::EXCLAMATION_ANIMATION_ID, $game_player.x, $game_player.y, true, 3) rescue nil)
-      pbSEPlay("Battle ball shake") rescue nil
+      ($scene.spriteset.addUserAnimation(silent_exclaim, $game_player.x, $game_player.y, true, 3) rescue nil)
       wait_secs(0.5)
     end
     (pbFishingEnd rescue nil)
     RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "fish_landed" }))
+  end
+
+  # the "!" without its sound (it would get old fast)
+  def self.silent_exclaim
+    @silent_exclaim ||= begin
+      a = Marshal.load(Marshal.dump($data_animations[Settings::EXCLAMATION_ANIMATION_ID]))
+      a.timings.each { |t| t.se.name = "" if t.se }
+      $data_animations << a
+      a.id = $data_animations.length - 1
+    end
+  rescue
+    Settings::EXCLAMATION_ANIMATION_ID
   end
 
   # what the player is next to: a marker one step away (any side), or the water they're facing
@@ -1465,7 +1478,7 @@ module RTJMP
     open_card({ "k" => "locker_open" })
     $game_player.refresh_charset rescue nil
   end
-  def self.wolf_shoes? = @wolf_shoes == true && @wolf_on == true && wolf_here?
+  def self.wolf_shoes? = (@wolf_shoes == true && @wolf_on == true && wolf_here?) || (@fish_run == true && @fish_on == true && fish_here?)
 
   # a task station (map event): the page asks a question
   def self.wolf_task(name)

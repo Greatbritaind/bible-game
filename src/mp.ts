@@ -849,6 +849,8 @@ export class ClassPlay {
   /** on the fishing maps (the page's part of the game is on) */
   fishOn = () => !!this.fishIn;
   fishTravel(map: number) { this.send({ k: "fish_travel", map }); }
+  /** Auto run (from the gear shop): walk faster on the fishing maps */
+  fishRun(on: boolean) { this.send({ k: "fish_run", on }); }
   /** the rod animation: wait ms before the bite, then "!" (got: something on the line) */
   fishCast(wait: number, got: boolean) { this.send({ k: "fish_cast", wait, got }); }
   async fishSave(id: string, acts: FishActs) {

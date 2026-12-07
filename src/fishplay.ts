@@ -2,7 +2,7 @@
 // tickets), on top of the fishing maps. The rules are in fish.ts; the teacher's page keeps the clock.
 import type { ClassPlay } from "./mp";
 import { mixAnswers } from "./mix";
-import { ALL_MONS, BAITS, OLD_WAIT_MS, PACKS, RODS, SPOTS, TOP_BONUS, TRASH, emptyActs, money, rollCatch, sellPrice, type FishActs, type FishGame, type Mon } from "./fish";
+import { ALL_MONS, GEAR, OLD_WAIT_MS, PACKS, SPOTS, TOP_BONUS, TRASH, emptyActs, money, rollCatch, sellPrice, type FishActs, type FishGame, type Mon } from "./fish";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
@@ -53,7 +53,9 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
   const g = () => play.fish;
   const opts = () => g()?.opts;
   const capacity = () => PACKS[acts?.packLv ?? 0].n;
-  const baitPer = () => (opts()?.bait ?? 2) + BAITS[acts?.baitLv ?? 0].plus;
+  const baitPer = () => opts()?.bait ?? 2;
+  const has = (id: string) => !!acts?.gear.includes(id);
+  const price = (base: number) => sellPrice(base, opts()!, acts?.gear ?? []);
   const save = () => {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => { if (gid && acts) void play.fishSave(gid, acts); }, 400);
@@ -77,8 +79,9 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
     // came back after a reload: pick up where they were
     const old = await play.fishLoad(f.id);
     if (gid !== f.id) return;
-    if (old && typeof old === "object") acts = { ...emptyActs(play.myName, f.opts), ...old, pack: Array.isArray(old.pack) ? old.pack : [], tickets: Array.isArray(old.tickets) ? old.tickets : [148], miss: old.miss ?? {} };
+    if (old && typeof old === "object") acts = { ...emptyActs(play.myName, f.opts), ...old, pack: Array.isArray(old.pack) ? old.pack : [], tickets: Array.isArray(old.tickets) ? old.tickets : [148], gear: Array.isArray(old.gear) ? old.gear : [], miss: old.miss ?? {} };
     acts.n = play.myName;
+    play.fishRun(acts.gear.includes("run"));
     save();
     render();
   }
@@ -174,7 +177,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
       if (!acts) return;
       const o = opts()!;
       const groups = new Map<string, { n: number; p: number }>();
-      for (const it of acts.pack) { const k = groups.get(it.id) ?? { n: 0, p: 0 }; k.n++; k.p += sellPrice(it.p, o); groups.set(it.id, k); }
+      for (const it of acts.pack) { const k = groups.get(it.id) ?? { n: 0, p: 0 }; k.n++; k.p += sellPrice(it.p, o, acts.gear); groups.set(it.id, k); }
       const total = [...groups.values()].reduce((s, v) => s + v.p, 0);
       const list = mk("div", "fish-sell");
       for (const [id, v] of groups) {
@@ -219,7 +222,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
     const item = (name: string, what: string, price: number | null, buy: () => void) => {
       const b = mk("button", "wolf-item");
       b.type = "button";
-      b.append(mk("b", "", name), mk("span", "", what), mk("em", "", price === null ? "✔ Best one" : money(price)));
+      b.append(mk("b", "", name), mk("span", "", what), mk("em", "", price === null ? "✔ Yours" : money(price)));
       b.disabled = price === null || (acts?.money ?? 0) < price;
       b.onclick = () => {
         if (!acts || price === null || acts.money < price) return;
@@ -238,12 +241,9 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
       const list = mk("div", "wolf-shop");
       const np = PACKS[a.packLv + 1];
       list.append(item(np ? `🎒 ${np.name}` : `🎒 ${PACKS[a.packLv].name}`, np ? `Holds ${np.n} Pokémon (now ${PACKS[a.packLv].n}).` : `Holds ${PACKS[a.packLv].n} Pokémon.`, np ? np.price : null, () => { a.packLv++; }));
-      const nr = RODS[a.rod + 1];
-      list.append(item(nr ? `🎣 ${nr.name}` : `🎣 ${RODS[a.rod].name}`, nr ? nr.what : RODS[a.rod].what, nr ? nr.price : null, () => { a.rod++; }));
-      const nb = BAITS[a.baitLv + 1];
-      list.append(item("🪱 Better bait", nb ? `Each right answer gives ${(opts()?.bait ?? 2) + nb.plus} bait (now ${baitPer()}).` : `Each right answer gives ${baitPer()} bait.`, nb ? nb.price : null, () => { a.baitLv++; }));
+      for (const gr of GEAR) list.append(item(`${gr.e} ${gr.name}`, gr.what, a.gear.includes(gr.id) ? null : gr.price, () => { a.gear.push(gr.id); if (gr.id === "run") play.fishRun(true); }));
       card.replaceChildren(x, mk("p", "wolf-card-title", "🛒 Gear shop"), mk("p", "wolf-card-q", `You have ${money(a.money)}`), list,
-        mk("p", "wolf-card-msg", `Rod: ${RODS[a.rod].name} · Backpack: ${PACKS[a.packLv].n} · Bait: ${baitPer()} per answer`));
+        mk("p", "wolf-card-msg", `Backpack: holds ${PACKS[a.packLv].n}`));
     };
     draw();
     card.hidden = false;
@@ -269,7 +269,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
         b.type = "button";
         const has = a.tickets.includes(s.map);
         const best = s.mons.reduce((t, mm) => (mm.price > t.price ? mm : t), s.mons[0]);
-        b.append(mk("b", "", `⛵ ${s.name}`), mk("span", "", s.map === 148 ? "The fish market and gear shop are here." : `Up to ${best.name} (${money(sellPrice(best.price, opts()!))})`),
+        b.append(mk("b", "", `⛵ ${s.name}`), mk("span", "", s.map === 148 ? "The fish market and gear shop are here." : `Up to ${best.name} (${money(price(best.price))})`),
           mk("em", "", s.map === here ? "You're here" : has ? "Go" : money(s.ticket)));
         b.disabled = s.map === here || (!has && a.money < s.ticket);
         b.onclick = () => {
@@ -302,8 +302,8 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
     if (acts.pack.length >= capacity()) { toast("Your backpack is full. Take your catch to the fish market at Capernaum Shore 🐟"); return; }
     acts.bait--;
     casting = true;
-    pending = rollCatch(play.map, acts.rod);
-    const wait = acts.rod === 0 ? OLD_WAIT_MS[0] + Math.random() * (OLD_WAIT_MS[1] - OLD_WAIT_MS[0]) : 150;
+    pending = rollCatch(play.map, has("rod"));
+    const wait = has("fast") ? 150 : OLD_WAIT_MS[0] + Math.random() * (OLD_WAIT_MS[1] - OLD_WAIT_MS[0]);
     save();
     render();
     play.fishCast(Math.round(wait), true);
@@ -323,7 +323,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
       catchEl.append(mk("span", "fish-trash", t.e), mk("b", "", `You pulled up ${t.name}.`), mk("span", "", "It's trash. Better luck next time!"));
       voice.say(`You pulled up ${t.name}.`);
     } else {
-      const p = sellPrice(got.price, opts()!);
+      const p = price(got.price);
       acts.pack.push({ id: got.id, p: got.price });
       acts.caught++;
       if (!acts.best || got.price > acts.best.p) acts.best = { id: got.id, p: got.price };
@@ -410,7 +410,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
       else text = "Cast your rod";
     } else if (near === "stand") text = "Answer questions for bait";
     else if (near === "market") {
-      const total = acts.pack.reduce((s, it) => s + sellPrice(it.p, f.opts), 0);
+      const total = acts.pack.reduce((s, it) => s + sellPrice(it.p, f.opts, acts!.gear), 0);
       text = acts.pack.length ? `Sell ${acts.pack.length} for ${money(total)}` : "Fish market (nothing to sell yet)";
     } else if (near === "shop") text = "Gear shop";
     else if (near === "dock") text = "Take the boat";
