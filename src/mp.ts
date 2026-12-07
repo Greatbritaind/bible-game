@@ -736,6 +736,8 @@ export class ClassPlay {
   private wolfMet = false;
   private wolfRaw: Json | null = null;
   private wolfStartTimer = 0;
+  /** the lobby screen for Fishers / Four Corners (charpick.ts) is up: they can't walk yet */
+  lobbyFreeze(on: boolean) { this.send({ k: "lobby_freeze", on }); }
   /** the big "pick your name and character" screen is up (Wolves lobby): they can't walk yet */
   private wolfLobby = false;
   setWolfLobby(on: boolean) {

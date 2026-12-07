@@ -2,6 +2,7 @@
 // tickets), on top of the fishing maps. The rules are in fish.ts; the teacher's page keeps the clock.
 import type { ClassPlay } from "./mp";
 import { mixAnswers } from "./mix";
+import { CharPick } from "./charpick";
 import { ALL_MONS, GEAR, OLD_WAIT_MS, PACKS, SPOTS, TOP_BONUS, TRASH, emptyActs, money, rollCatch, sellPrice, type FishActs, type FishGame, type Mon } from "./fish";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -41,6 +42,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
   catchEl.hidden = true;
   document.body.append(hud, prompt, card, toastEl, catchEl);
 
+  const pick = new CharPick(play, voice);
   let gid = "";
   let acts: FishActs | null = null;
   let casting = false;
@@ -81,6 +83,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
     if (gid !== f.id) return;
     if (old && typeof old === "object") acts = { ...emptyActs(play.myName, f.opts), ...old, pack: Array.isArray(old.pack) ? old.pack : [], tickets: Array.isArray(old.tickets) ? old.tickets : [148], gear: Array.isArray(old.gear) ? old.gear : [], miss: old.miss ?? {} };
     acts.n = play.myName;
+    pick.show(`fish:${f.id}`, "🎣 Fishers of Men");
     play.fishRun(acts.gear.includes("run"));
     save();
     render();
@@ -425,7 +428,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
   play.onFish = () => {
     const f = g();
     if (f && f.state === "play" && f.id !== gid && play.fishLate !== f.id) void startGame(f);
-    if (f && f.state === "done" && f.id === gid) gameOver(f);
+    if (f && f.state === "done" && f.id === gid) { pick.hide(); gameOver(f); }
     if (play.fishLate && f && play.fishLate === f.id && f.state === "play" && !toastEl.textContent?.includes("already")) toast("Fishers of Men already started. Watch the projector!", 6000);
     render();
   };

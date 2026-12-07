@@ -6,6 +6,7 @@
 // in the room for a few seconds, or a Shield that blocks the next one aimed at you.
 import type { ClassPlay } from "./mp";
 import { makeMinimizable } from "./boxes";
+import { CharPick } from "./charpick";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 export const CORNER_NAMES = ["Red · top left", "Blue · top right", "Green · bottom left", "Yellow · bottom right"];
@@ -21,6 +22,7 @@ const POWERS = [
 export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void }, label: (t: string) => string) {
   const box = $("corners");
   makeMinimizable(box);
+  const pick = new CharPick(play, voice);
   const paid = new Set<string>();
   let spoken = "";
   let closed = "";          // the game id whose "game over" box the student closed (or that timed out)
@@ -102,7 +104,7 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
 
   const render = () => {
     const c = play.corners;
-    if (!c || !play.joined || (c.state === "done" && closed === c.id)) { box.hidden = true; if (!document.querySelector(".corners.wolves:not([hidden])")) document.body.classList.remove("in-class-game"); return; }
+    if (!c || !play.joined || (c.state === "done" && closed === c.id)) { pick.hide(); box.hidden = true; if (!document.querySelector(".corners.wolves:not([hidden])")) document.body.classList.remove("in-class-game"); return; }
     if (c.id !== gameId) { gameId = c.id; stars = 0; shield = false; usedOn = ""; lastTarget = ""; }
     box.hidden = false;
     document.body.classList.toggle("in-class-game", c.state !== "done");   // (no save downloads while it's on)
@@ -113,6 +115,8 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
     const p = (cls: string, text: string) => Object.assign(document.createElement("p"), { className: cls, textContent: text });
     const nextIn = c.next ? Math.max(0, Math.ceil((c.next - play.now()) / 1000)) : 0;
     lines.push(p("corners-title", "🟥🟦 Four Corners"));
+    if (c.state === "lobby" && play.map === 136) pick.show(`fc:${c.id}`, "🟥🟦 Four Corners");
+    else if (c.state !== "lobby") pick.hide();
     if (c.state === "lobby") {
       lines.push(p("corners-q", "Get ready!"), p("corners-note", "Each color on the floor is an answer. Stand on your answer before time runs out!"));
       if (c.next) lines.push(p("corners-time", `First question in ${nextIn}s`));

@@ -43,7 +43,10 @@ export class Locker {
   onChange: () => void = () => {};
   private waiting: ((res: string) => void) | null = null;
   constructor(private play: ClassPlay) {
+    // (more than one locker can listen: the Wolves box and the lobby screens)
+    const before = play.onLocker;
     play.onLocker = (m) => {
+      before?.(m);
       this.owned = new Set([...STARTER, ...m.skins.filter((s) => WOLF_SKINS.includes(s))]);
       this.coins = m.coins;
       this.waiting?.(m.res);

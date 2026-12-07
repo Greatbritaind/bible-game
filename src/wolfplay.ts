@@ -195,6 +195,12 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     };
     packRow.replaceChildren(open, Object.assign(document.createElement("span"), { textContent: `${locker.coins >= 0 ? `You have ${locker.coins} 🪙 · ` : ""}${locker.count()}/${WOLF_SKINS.length} characters` }));
   }
+  // (picked on a Fishers / Four Corners lobby screen: the same look here)
+  window.addEventListener("classlook", (e) => {
+    skin = String((e as CustomEvent).detail ?? "");
+    skinSent = skin;
+    skinGrid.querySelectorAll<HTMLElement>(".wolf-skin").forEach((x) => x.classList.toggle("on", (x.dataset.s ?? "") === skin));
+  });
   locker.onChange = buildLooks;
   buildLooks();
   // tell the game who I play as (again after joining or reloading)

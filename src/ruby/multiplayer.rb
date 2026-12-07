@@ -487,6 +487,7 @@ module RTJMP
       @queue << m
     when "fish_travel", "fish_cast" then @queue << m
     when "fish_run" then @fish_run = m["on"] ? true : false
+    when "lobby_freeze" then @lobby_frozen = m["on"] ? true : false
     # the teacher's "Everyone to their seat" and the parchments switch (the Bet Midrash)
     when "sit"
       @sit_on = m["on"] ? true : false
@@ -1133,6 +1134,8 @@ module RTJMP
   # facing their table, and they stay put until the teacher lets them up. (Not during the other class
   # games: those have their own rooms.)
   def self.sit_frozen? = @sit_on == true && on_map? && $game_map.map_id == GC_MAP
+  # (the lobby screen of Fishers of Men / Four Corners: only in their rooms)
+  def self.lobby_frozen? = @lobby_frozen == true && on_map? && (fish_here? || $game_map.map_id == FC_MAP)
   def self.parch_closed? = @parch_closed == true && @active
 
   def self.run_sit(on)
@@ -2225,7 +2228,7 @@ module RTJMPFxPlayer
   end
 
   def update_command_new
-    return if (RTJMP.fx?("freeze") || RTJMP.wolf_frozen? || RTJMP.sit_frozen?) && !$PokemonGlobal.forced_movement?
+    return if (RTJMP.fx?("freeze") || RTJMP.wolf_frozen? || RTJMP.sit_frozen? || RTJMP.lobby_frozen?) && !$PokemonGlobal.forced_movement?
     super
   end
 
