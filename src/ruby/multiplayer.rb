@@ -1081,7 +1081,7 @@ module RTJMP
   # The quiz itself is a big card on the page (src/gamecorner.ts). The game's part: the host who opens
   # it, and the teacher's "send everyone to the Game Corner / back" buttons.
   GC_MAP = 124
-  GC_SPOT = [9, 12]
+  GC_SPOT = [8, 12]
 
   # the teacher let everyone go, but they're still in the Game Corner: the door is open and takes
   # them back to where they were (gc_return)

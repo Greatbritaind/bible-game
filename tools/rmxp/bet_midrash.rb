@@ -53,7 +53,7 @@ iv(cana, :events).each_value do |e|
   iv(e, :pages).each do |pg|
     iv(pg, :list).each do |c|
       pr = iv(c, :parameters)
-      pr[2], pr[3], pr[4] = 9, 13, 8 if iv(c, :code) == 201 && pr[0] == 0 && pr[1] == GCM
+      pr[2], pr[3], pr[4] = 8, 13, 8 if iv(c, :code) == 201 && pr[0] == 0 && pr[1] == GCM
     end
   end
 end
