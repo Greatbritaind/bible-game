@@ -172,10 +172,10 @@ SPOTS.each do |id, s|
     stall(g, :stand, mid - 1, 4)
     dock(g, mid - 1, s[:lake], 3)
     # (Dec 7: Britain made Bethsaida an island you reach by boat, copied to the other three spots:
-    # the question table at (14,8), the dock down to a boat at (14..16, 16..17))
+    # the question table at (14,8), the dock ends at (15,14), a boat below it)
     ev["Fish stand 3x2"] = [14, 8]
     ev["Start"] = [15, 14]
-    ev["Fish dock"] = [15, 16]
+    ev["Fish dock"] = [15, 15]   # (between the dock's end (15,14) and the boat: its box shows from the dock)
   end
   fix_autos(g, 1)
 
