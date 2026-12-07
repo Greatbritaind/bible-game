@@ -170,10 +170,12 @@ SPOTS.each do |id, s|
   else
     g.rect(10, 8, 19, s[:lake] - 1, 1, DIRT)
     stall(g, :stand, mid - 1, 4)
-    ev["Fish stand"] = [mid, 6]
-    ev["Start"] = [mid, 10]
     dock(g, mid - 1, s[:lake], 3)
-    ev["Fish dock"] = [mid, s[:lake] + 3]
+    # (Dec 7: Britain made Bethsaida an island you reach by boat, copied to the other three spots:
+    # the question table at (14,8), the dock down to a boat at (14..16, 16..17))
+    ev["Fish stand 3x2"] = [14, 8]
+    ev["Start"] = [15, 14]
+    ev["Fish dock"] = [15, 16]
   end
   fix_autos(g, 1)
 
