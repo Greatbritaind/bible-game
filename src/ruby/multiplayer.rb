@@ -99,10 +99,12 @@ module RTJMP
       @last = nil
     end
     return unless on_map?
-    if @fol_map != $game_map.map_id   # (class maps: the Pokémon stops following, session or not)
-      @fol_map = $game_map.map_id
-      (FollowingPkmn.refresh(false) rescue nil) if defined?(FollowingPkmn) && class_room?
+    # (class maps: the Pokémon stops following, session or not; checked again now and then in case
+    # something brought it back)
+    if defined?(FollowingPkmn) && class_room? && (@fol_map != $game_map.map_id || (@frame % 20 == 0 && (FollowingPkmn.active? rescue false)))
+      (FollowingPkmn.refresh(false) rescue nil)
     end
+    @fol_map = $game_map.map_id
     if @active
       if @map_id != $game_map.map_id
         clear
@@ -1583,6 +1585,7 @@ module RTJMP
   WOLF_STARTER = ["NPC 01", "NPC 02", "NPC 05", "NPC 09"].freeze
   def self.wolf_skin
     return nil unless class_lobby?
+    return nil if fish_here?   # (Fishers: their own trainer, the only look with a fishing animation)
     return @wolf_skin if @wolf_skin
     wolf_here? ? (@wolf_default ||= WOLF_STARTER.sample) : nil
   end
@@ -2125,6 +2128,8 @@ module RTJMP
         cbs.replace(mine.merge(cbs))
       end
     end
+    # ...and whatever else asks the plugin (a step, the toggle, a map change): never on a class map
+    FollowingPkmn.singleton_class.prepend(RTJMPNoFollow) if defined?(FollowingPkmn) && !(FollowingPkmn.singleton_class < RTJMPNoFollow)
     # no Surf in the class game rooms: Enter at the water is for fishing (Fishers' ponds and lake)
     if defined?(pbSurf) && !defined?(rtj_pbSurf)
       Object.class_eval do
@@ -2150,7 +2155,7 @@ module RTJMP
       MenuHandlers.add(:pause_menu, :rtj_characters, {
         "name"      => _INTL("Characters"),
         "order"     => 5,
-        "condition" => proc { next RTJMP.class_lobby? },
+        "condition" => proc { next RTJMP.class_lobby? && !RTJMP.fish_here? },
         "effect"    => proc { |menu|
           pbPlayDecisionSE
           RTJMP.open_locker
@@ -2211,6 +2216,16 @@ module RTJMPMenu
   def each_available(menu, *args, &blk)
     return super unless menu == :pause_menu && RTJMP.class_lobby?
     super(menu, *args) { |option, hash, name| blk.call(option, hash, name) if [:rtj_characters, :options].include?(option) }
+  end
+end
+
+# No Pokémon following on the class maps, whatever the plugin's own rules say
+module RTJMPNoFollow
+  def refresh_internal
+    super
+    return unless RTJMP.class_room? && FollowingPkmn.class_variable_get(:@@can_refresh)
+    FollowingPkmn.class_variable_set(:@@can_refresh, false)
+    $PokemonGlobal.call_refresh[1] = true if $PokemonGlobal
   end
 end
 
