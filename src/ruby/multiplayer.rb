@@ -1303,7 +1303,8 @@ module RTJMP
     return "" unless on_map? && @fish_on && fish_here?
     px, py = $game_player.x, $game_player.y
     $game_map.events.each_value do |e|
-      kind = FISH_MARKERS[e.name.to_s.strip]
+      n = e.name.to_s.strip
+      kind = FISH_MARKERS[n] || (n.start_with?("Boat to ") ? "boat:#{n.sub("Boat to ", "")}" : nil)
       next unless kind
       return kind if (e.x - px).abs <= 1 && (e.y - py).abs <= 1
     end

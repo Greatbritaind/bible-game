@@ -5,7 +5,8 @@
 # Simple first versions (grass, trees, dirt, water, Capernaum's market stalls, a plank dock and a
 # rowboat) for Britain to redo in the map editor. Events (what the game looks for by name):
 #   "Start" (where you appear), "Fish stand", "Fish market", "Fish shop", "Fish dock" (empty markers:
-#   stand next to one and the prompt box shows; the action button uses it).
+#   stand next to one and the prompt box shows; the action button uses it). "Boat to <spot>" (a boat
+#   that goes to one spot, e.g. "Boat to Magdala"; "Fish dock" lists them all).
 # Re-runnable: Britain's own tile edits are kept (REBUILD_TILES=1 to draw them fresh); the events are
 # always rebuilt.
 require_relative 'stubs'
@@ -147,12 +148,16 @@ SPOTS.each do |id, s|
     stall(g, :stand, 15, 5)
     stall(g, :market, 9, 12)
     stall(g, :shop, 21, 12)
-    ev["Fish stand"] = [16, 7]
-    ev["Fish market"] = [10, 14]
-    ev["Fish shop"] = [22, 14]
-    ev["Start"] = [17, 12]
     dock(g, 16, s[:lake], 3)
-    ev["Fish dock"] = [17, s[:lake] + 3]
+    # (Britain's layout, Dec 7 2026: three stalls, a long dock and a boat to each other shore)
+    ev["Start"] = [17, 12]
+    ev["Fish stand"] = [17, 7]
+    ev["Fish market"] = [10, 13]
+    ev["Fish shop"] = [23, 13]
+    ev["Boat to Bethsaida"] = [15, 21]
+    ev["Boat to Magdala"] = [15, 24]
+    ev["Boat to Gennesaret"] = [15, 27]
+    ev["Boat to The Deep"] = [15, 30]
   else
     g.rect(10, 8, 19, s[:lake] - 1, 1, DIRT)
     stall(g, :stand, mid - 1, 4)

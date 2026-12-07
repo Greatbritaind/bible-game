@@ -298,6 +298,43 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
     voice.say("The dock. Where do you want to go?");
   }
 
+  // ---- a boat to one shore ("Boat to Magdala"): buy the ticket (once) and go
+  const boatSpot = (what: string) => SPOTS.find((x) => x.name.toLowerCase() === what.slice(5).trim().toLowerCase());
+  function boat(what: string) {
+    const s = boatSpot(what);
+    if (!acts || !s) { play.gcClosed(false); return; }
+    const a = acts;
+    const open = SPOTS.indexOf(s) <= (opts()?.spots ?? 4);
+    cardOpen = true;
+    const close = () => { cardOpen = false; card.hidden = true; cardClose = null; play.gcClosed(false); focusGame(); render(); };
+    cardClose = close;
+    const x = mk("button", "wolf-card-x", "✕");
+    x.type = "button";
+    x.onclick = close;
+    const has = a.tickets.includes(s.map);
+    const best = s.mons.reduce((t, mm) => (mm.price > t.price ? mm : t), s.mons[0]);
+    const go = mk("button", "fish-go", !open ? "Closed today" : has ? `⛵ Sail to ${s.name}` : `⛵ Buy a ticket and go · ${money(s.ticket)}`);
+    go.type = "button";
+    go.disabled = !open || (!has && a.money < s.ticket);
+    go.onclick = () => {
+      if (!has) {
+        if (a.money < s.ticket) return;
+        a.money -= s.ticket;
+        a.tickets.push(s.map);
+        save();
+      }
+      close();
+      toast(`⛵ Sailing to ${s.name}...`, 2500);
+      play.fishTravel(s.map);
+    };
+    card.replaceChildren(x, mk("p", "wolf-card-title", `⛵ The boat to ${s.name}`),
+      mk("p", "wolf-card-q", has ? "You have a ticket!" : `Ticket: ${money(s.ticket)} · You have ${money(a.money)}`),
+      mk("p", "wolf-card-msg", !open ? "Your teacher closed this shore for today." : `Pokémon there are worth up to ${money(price(best.price))} (${best.name}). Remember: you sell them back here!`), go);
+    card.hidden = false;
+    go.focus();
+    voice.say(`The boat to ${s.name}.`);
+  }
+
   // ---- casting: the page decides the catch; the game plays the rod
   function cast() {
     if (!acts || casting || !inGame()) return;
@@ -348,6 +385,7 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
     else if (what === "market") market();
     else if (what === "shop") shop();
     else if (what === "dock") dock();
+    else if (what.startsWith("boat:")) boat(what);
     else play.gcClosed(false);
   };
   play.onFishLanded = () => landed();
@@ -417,6 +455,10 @@ export function setupFish(play: ClassPlay, voice: { say: (t: string) => void }, 
       text = acts.pack.length ? `Sell ${acts.pack.length} for ${money(total)}` : "Fish market (nothing to sell yet)";
     } else if (near === "shop") text = "Gear shop";
     else if (near === "dock") text = "Take the boat";
+    else if (near.startsWith("boat:")) {
+      const s2 = boatSpot(near);
+      if (s2) text = acts.tickets.includes(s2.map) ? `Sail to ${s2.name}` : `Boat to ${s2.name} (ticket ${money(s2.ticket)})`;
+    }
     prompt.hidden = !text || cardOpen;
     if (text) {
       prompt.classList.toggle("off", off);
