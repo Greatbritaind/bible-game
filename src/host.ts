@@ -426,6 +426,27 @@ $("cls-add").onclick = () => {
 };
 const saveSets = () => { try { localStorage.setItem("gcSets", JSON.stringify(sets)); } catch { /* full or private */ } void shareSets(); };
 
+// Ready-made sets from the lesson slides (public/lesson_sets.json): each is added once, to its class
+// (the class is added if this browser doesn't have it); one the teacher deletes stays deleted.
+void fetch(`lesson_sets.json?t=${Date.now()}`).then((r) => r.json()).then((j: { sets?: (GCSet & { cls: string })[] }) => {
+  let seen: string[] = [];
+  try { seen = JSON.parse(localStorage.getItem("gcSeeded") ?? "[]"); } catch { /* ignore */ }
+  const added = (j.sets ?? []).filter((st) => st?.id && Array.isArray(st.qs) && !seen.includes(st.id) && !sets.some((x) => x.id === st.id));
+  if (!added.length) return;
+  for (const st of added) {
+    sets.push({ id: st.id, title: st.title, qs: st.qs, cls: st.cls });
+    if (!classes.includes(st.cls)) classes.push(st.cls);
+    seen.push(st.id);
+  }
+  try {
+    localStorage.setItem("gcSeeded", JSON.stringify(seen));
+    localStorage.setItem("gcClasses", JSON.stringify(classes));
+  } catch { /* ignore */ }
+  saveSets();
+  renderClasses();
+  renderSets();
+}).catch(() => { /* offline: try next time */ });
+
 // Which sets the next game uses (one or more, mixed together); remembered on this computer
 let picked: string[] = (() => { try { return JSON.parse(localStorage.getItem("gcPicked") ?? "[]"); } catch { return []; } })();
 const savePicked = () => { try { localStorage.setItem("gcPicked", JSON.stringify(picked)); } catch { /* ignore */ } };

@@ -1,0 +1,646 @@
+{
+ "note": "Ready-made question sets from Britain's lesson slides. The teacher's page adds each one once (to its class); deleting one there keeps it deleted.",
+ "sets": [
+  {
+   "id": "lesson-2.8a",
+   "title": "2.8a Jacob and Esau",
+   "cls": "Old Testament",
+   "qs": [
+    {
+     "q": "Who did Isaac marry?",
+     "c": [
+      "Rachel",
+      "Sarah",
+      "Leah",
+      "Rebekah"
+     ],
+     "a": 3
+    },
+    {
+     "q": "Who were Isaac's parents?",
+     "c": [
+      "Laban and Rebekah",
+      "Adam and Eve",
+      "Abraham and Sarah",
+      "Jacob and Leah"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Jacob and Esau were...",
+     "c": [
+      "Friends",
+      "Twins",
+      "Cousins",
+      "Uncle and nephew"
+     ],
+     "a": 1
+    },
+    {
+     "q": "Which brother was born first (the older one)?",
+     "c": [
+      "Laban",
+      "Isaac",
+      "Esau",
+      "Jacob"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Which son was Rebekah's favorite?",
+     "c": [
+      "Abraham",
+      "Laban",
+      "Jacob",
+      "Esau"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Which son was Isaac's favorite?",
+     "c": [
+      "Laban",
+      "Joseph",
+      "Esau",
+      "Jacob"
+     ],
+     "a": 2
+    },
+    {
+     "q": "What did Esau love to do?",
+     "c": [
+      "Build houses",
+      "Fish on the lake",
+      "Hunt outdoors",
+      "Stay home"
+     ],
+     "a": 2
+    },
+    {
+     "q": "What was Jacob like?",
+     "c": [
+      "A soldier",
+      "A homebody who stayed near the tents",
+      "A rough hunter",
+      "A sailor"
+     ],
+     "a": 1
+    },
+    {
+     "q": "Having the birthright meant one day you would...",
+     "c": [
+      "Lead the family and run its money",
+      "Become a priest",
+      "Leave home forever",
+      "Get a new name"
+     ],
+     "a": 0
+    },
+    {
+     "q": "Why couldn't Isaac tell his sons apart?",
+     "c": [
+      "He was old and almost blind",
+      "He was far away",
+      "He was asleep",
+      "It was too dark"
+     ],
+     "a": 0
+    },
+    {
+     "q": "What did Isaac ask Esau to do before the blessing?",
+     "c": [
+      "Feed the sheep",
+      "Find a wife",
+      "Hunt and make him a meal",
+      "Build an altar"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Who came up with the plan to trick Isaac?",
+     "c": [
+      "Rebekah",
+      "Jacob",
+      "Esau",
+      "Laban"
+     ],
+     "a": 0
+    },
+    {
+     "q": "What did Jacob put on his arms and neck?",
+     "c": [
+      "Gold bracelets",
+      "Mud",
+      "Bandages",
+      "Hairy animal skins"
+     ],
+     "a": 3
+    },
+    {
+     "q": "What did Jacob tell his father?",
+     "c": [
+      "\"I found a lost sheep\"",
+      "\"Father, it's me, Jacob\"",
+      "\"I am your servant\"",
+      "\"Father, it's me... Esau\""
+     ],
+     "a": 3
+    },
+    {
+     "q": "How did Esau feel when he found out?",
+     "c": [
+      "Sleepy",
+      "Proud",
+      "Very angry",
+      "Happy"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Where did Jacob run to?",
+     "c": [
+      "Jerusalem",
+      "Egypt",
+      "Esau's tent",
+      "His uncle Laban's house"
+     ],
+     "a": 3
+    },
+    {
+     "q": "Laban was Rebekah's...",
+     "c": [
+      "Son",
+      "Brother",
+      "Father",
+      "Servant"
+     ],
+     "a": 1
+    },
+    {
+     "q": "Who did Jacob want to marry?",
+     "c": [
+      "Rachel",
+      "Rebekah",
+      "Leah",
+      "Sarah"
+     ],
+     "a": 0
+    },
+    {
+     "q": "How many years did Jacob first agree to work for Laban?",
+     "c": [
+      "40",
+      "3",
+      "7",
+      "1"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Who did Laban trick Jacob into marrying first?",
+     "c": [
+      "Rebekah",
+      "Leah, Rachel's sister",
+      "Esau's wife",
+      "Sarah"
+     ],
+     "a": 1
+    },
+    {
+     "q": "How many more years did Jacob work so he could marry Rachel?",
+     "c": [
+      "1 more",
+      "2 more",
+      "7 more",
+      "20 more"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Jacob tricked his father. Who tricked Jacob later?",
+     "c": [
+      "Isaac",
+      "Rachel",
+      "Laban",
+      "Esau"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Which wife was Jacob's favorite?",
+     "c": [
+      "Rachel",
+      "Leah",
+      "Sarah",
+      "Rebekah"
+     ],
+     "a": 0
+    }
+   ]
+  },
+  {
+   "id": "lesson-2.7",
+   "title": "2.7 Herod's Atrocities",
+   "cls": "New Testament",
+   "qs": [
+    {
+     "q": "Matthew wrote his Gospel mostly for...",
+     "c": [
+      "Greeks",
+      "Egyptians",
+      "Romans",
+      "Jewish readers"
+     ],
+     "a": 3
+    },
+    {
+     "q": "In Matthew's Gospel, the angel comes to Joseph...",
+     "c": [
+      "At the temple",
+      "In dreams",
+      "In the desert",
+      "On a mountain"
+     ],
+     "a": 1
+    },
+    {
+     "q": "Who came from the east looking for the child?",
+     "c": [
+      "The magi (wise men)",
+      "Shepherds",
+      "Roman soldiers",
+      "Fishermen"
+     ],
+     "a": 0
+    },
+    {
+     "q": "What did the magi see that led them?",
+     "c": [
+      "A star",
+      "A fire",
+      "A rainbow",
+      "A cloud"
+     ],
+     "a": 0
+    },
+    {
+     "q": "Who did the magi say they were looking for?",
+     "c": [
+      "The child born king of the Jews",
+      "A new high priest",
+      "Caesar's son",
+      "A lost lamb"
+     ],
+     "a": 0
+    },
+    {
+     "q": "How did King Herod feel when he heard about the new king?",
+     "c": [
+      "Happy",
+      "Bored",
+      "Frightened",
+      "Thankful"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Where was the Messiah supposed to be born?",
+     "c": [
+      "Rome",
+      "Nazareth",
+      "Capernaum",
+      "Bethlehem"
+     ],
+     "a": 3
+    },
+    {
+     "q": "What did Herod tell the magi to do?",
+     "c": [
+      "Find the child and tell him where",
+      "Bring the child to Rome",
+      "Go home right away",
+      "Stay in Jerusalem"
+     ],
+     "a": 0
+    },
+    {
+     "q": "What gifts did the magi give?",
+     "c": [
+      "Bread, fish, and wine",
+      "Sheep and goats",
+      "Gold, frankincense, and myrrh",
+      "Silver coins"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Why didn't the magi go back to Herod?",
+     "c": [
+      "They were warned in a dream",
+      "Herod was asleep",
+      "They got lost",
+      "The star told them"
+     ],
+     "a": 0
+    },
+    {
+     "q": "Where did Joseph take Mary and Jesus to be safe?",
+     "c": [
+      "Babylon",
+      "Rome",
+      "Jericho",
+      "Egypt"
+     ],
+     "a": 3
+    },
+    {
+     "q": "When did Joseph leave with Mary and Jesus?",
+     "c": [
+      "After a year",
+      "At night",
+      "On the Sabbath",
+      "At noon"
+     ],
+     "a": 1
+    },
+    {
+     "q": "What did Herod order when the magi tricked him?",
+     "c": [
+      "The magi to be found",
+      "A new temple",
+      "All children in Bethlehem two and under to be killed",
+      "A big feast"
+     ],
+     "a": 2
+    },
+    {
+     "q": "By religion Herod was Jewish. Politically, he worked for...",
+     "c": [
+      "Egypt",
+      "Greece",
+      "Rome",
+      "Persia"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Which words describe Herod at the end of his life?",
+     "c": [
+      "Brave and fair",
+      "Humble and gentle",
+      "Paranoid and brutal",
+      "Kind and calm"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Which ruler in Exodus also tried to kill baby boys?",
+     "c": [
+      "Pharaoh",
+      "King David",
+      "Caesar",
+      "Moses"
+     ],
+     "a": 0
+    },
+    {
+     "q": "Matthew shows Jesus as a new...",
+     "c": [
+      "Moses",
+      "Pharaoh",
+      "Herod",
+      "Abraham"
+     ],
+     "a": 0
+    },
+    {
+     "q": "Israel spent 40 years in the desert. Jesus spent 40...",
+     "c": [
+      "Weeks",
+      "Days",
+      "Years",
+      "Months"
+     ],
+     "a": 1
+    },
+    {
+     "q": "Israel went to Egypt to escape a famine. Jesus' family went to escape...",
+     "c": [
+      "Wild animals",
+      "A flood",
+      "Herod",
+      "A famine"
+     ],
+     "a": 2
+    },
+    {
+     "q": "How does Matthew begin and end his book?",
+     "c": [
+      "With a wedding",
+      "With innocent people suffering (Herod and the cross)",
+      "With a big party",
+      "With a battle"
+     ],
+     "a": 1
+    },
+    {
+     "q": "Why would Matthew tell such a sad story?",
+     "c": [
+      "It's not in Matthew",
+      "To scare kids",
+      "Evil will try to stop Jesus, but the good news grows anyway",
+      "To make Herod look good"
+     ],
+     "a": 2
+    },
+    {
+     "q": "At Christmas, God became...",
+     "c": [
+      "A baby who needed help",
+      "A wise man",
+      "A powerful king",
+      "A Roman soldier"
+     ],
+     "a": 0
+    }
+   ]
+  },
+  {
+   "id": "lesson-2.4b",
+   "title": "2.4 Can God Suffer? Part 2",
+   "cls": "Theology",
+   "qs": [
+    {
+     "q": "Finish the prayer: \"Lord, make me an instrument of your...\"",
+     "c": [
+      "Glory",
+      "Peace",
+      "Kingdom",
+      "Power"
+     ],
+     "a": 1
+    },
+    {
+     "q": "\"Where there is hatred, let me sow...\"",
+     "c": [
+      "Peace",
+      "Hope",
+      "Love",
+      "Joy"
+     ],
+     "a": 2
+    },
+    {
+     "q": "\"Where there is darkness, let me sow...\"",
+     "c": [
+      "Light",
+      "Faith",
+      "Pardon",
+      "Joy"
+     ],
+     "a": 0
+    },
+    {
+     "q": "The classic view that God can't suffer came partly from...",
+     "c": [
+      "Modern science",
+      "Roman law",
+      "Greek thinking",
+      "Egyptian stories"
+     ],
+     "a": 2
+    },
+    {
+     "q": "View 2 speaks of God as a fellow sufferer who...",
+     "c": [
+      "Forgets",
+      "Punishes",
+      "Understands",
+      "Stays far away"
+     ],
+     "a": 2
+    },
+    {
+     "q": "Why were many people doubtful of View 2 at first?",
+     "c": [
+      "It was in the Bible",
+      "It came from Rome",
+      "It was too old",
+      "Most Christians in history didn't think this way"
+     ],
+     "a": 3
+    },
+    {
+     "q": "Abraham Heschel showed that the Old Testament shows God...",
+     "c": [
+      "Being unable to feel",
+      "Leaving Israel alone",
+      "Never caring about Israel",
+      "Sharing in Israel's hurt"
+     ],
+     "a": 3
+    },
+    {
+     "q": "View 2 asks: Can someone really love without sharing in...",
+     "c": [
+      "Food",
+      "Money",
+      "Power",
+      "Suffering and feelings"
+     ],
+     "a": 3
+    },
+    {
+     "q": "Who wrote The Crucified God?",
+     "c": [
+      "Jürgen Moltmann",
+      "Saint Francis",
+      "Abraham Heschel",
+      "Saint Paul"
+     ],
+     "a": 0
+    },
+    {
+     "q": "The Crucified God came out in...",
+     "c": [
+      "1072",
+      "1972",
+      "1572",
+      "2002"
+     ],
+     "a": 1
+    },
+    {
+     "q": "Moltmann said a God who cannot suffer is...",
+     "c": [
+      "Perfect",
+      "Easy to understand",
+      "Stronger than any human",
+      "Poorer than any human"
+     ],
+     "a": 3
+    },
+    {
+     "q": "Moltmann said God can't be forced to change, but God...",
+     "c": [
+      "Changes every day",
+      "Forgets us",
+      "Never suffers",
+      "Chose to suffer"
+     ],
+     "a": 3
+    },
+    {
+     "q": "Moltmann: \"The one who cannot suffer cannot... either.\"",
+     "c": [
+      "Rule",
+      "Win",
+      "Speak",
+      "Love"
+     ],
+     "a": 3
+    },
+    {
+     "q": "Philippians 2: Christ emptied himself, taking the form of a...",
+     "c": [
+      "King",
+      "Lion",
+      "Angel",
+      "Slave (servant)"
+     ],
+     "a": 3
+    },
+    {
+     "q": "Philippians 2: He was obedient to the point of...",
+     "c": [
+      "Death on a cross",
+      "Running away",
+      "Leaving Israel",
+      "Becoming king"
+     ],
+     "a": 0
+    },
+    {
+     "q": "View 2 says God can be moved by you because...",
+     "c": [
+      "God wants to be",
+      "God is weak",
+      "God has to be",
+      "God is confused"
+     ],
+     "a": 0
+    },
+    {
+     "q": "In View 2, God identifies with...",
+     "c": [
+      "Only priests",
+      "No one",
+      "All who suffer and die",
+      "Only kings"
+     ],
+     "a": 2
+    }
+   ]
+  }
+ ]
+}
