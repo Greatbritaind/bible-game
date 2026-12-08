@@ -41,6 +41,9 @@ let spots: Record<string, Json> = {};
 let who: Record<string, Json> = {};
 let stops: Unsubscribe[] = [];
 
+// click the timer for one more minute (the teacher's page, open in this same browser, adds it)
+$("pj-time").title = "Click to add 1 minute";
+$("pj-time").onclick = () => { if (!$("pj-time").textContent) return; try { localStorage.setItem("addMinute", String(Date.now())); } catch { /* ignore */ } };
 $("pj-full").onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
 
 function watch(c: string) {

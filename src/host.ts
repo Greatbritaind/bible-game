@@ -826,6 +826,25 @@ async function endRound(msg: string) {
     flash("gc-msg", "Couldn't end the round. Check the internet and try again.");
   }
 }
+// Click the timer (here, or on the projector window) for one more minute, like Gimkit
+async function addMinute() {
+  if (!code) return;
+  if (round && round.state === "live" && round.ends > now()) {
+    round.ends += 60000;
+    tickRound();
+    await update(ref(db, `sessions/${code}/events/gc`), { ends: round.ends }).catch((e) => console.error(e));
+    flash("gc-msg", "⏱ +1 minute");
+    return;
+  }
+  if (fishG) await fishG.addMinute();
+}
+for (const id of ["gc-live-time", "gc-proj-time", "fish-time"]) {
+  const t = $(id);
+  t.classList.add("add-min");
+  t.title = "Click to add 1 minute";
+  t.onclick = (e) => { e.stopPropagation(); void addMinute(); };
+}
+window.addEventListener("storage", (e) => { if (e.key === "addMinute" && e.newValue) void addMinute(); });
 $("gc-stop").onclick = () => { if (confirm("End the round now?")) void endRound("Round ended ✔"); };
 $("gc-go").onclick = () => void sendEvent({ k: "gc_go" }, 10, "gc-msg", "Sending everyone to the Bet Midrash ✔ (they go as soon as they're free)");
 $("place-go").onclick = () => {
@@ -1133,8 +1152,9 @@ function fishRender() {
   const g = f.g;
   const left = g.ends ? Math.max(0, Math.ceil((g.ends - now()) / 1000)) : -1;
   const st = g.stats;
-  $("fish-status").textContent = g.state === "done" ? "Game over." :
-    `Playing${left >= 0 ? ` · ⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left` : ""} · ${g.board.length} fishing · ✔ ${st.right}/${st.asked} right · 🐟 ${st.caught} caught`;
+  $("fish-status").textContent = g.state === "done" ? "Game over." : `Playing · ${g.board.length} fishing · ✔ ${st.right}/${st.asked} right · 🐟 ${st.caught} caught`;
+  $("fish-time").hidden = g.state === "done" || left < 0;
+  $("fish-time").textContent = left >= 0 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "";
   $("fish-end").hidden = g.state === "done";
   $("fish-again").hidden = g.state !== "done";
   $("fish-new").hidden = g.state !== "done";

@@ -84,6 +84,15 @@ export class FishHost {
     this.onChange();
   }
 
+  /** the teacher clicked the timer: one more minute */
+  async addMinute() {
+    if (this.g.state !== "play" || !this.g.ends) return false;
+    this.g.ends = Math.max(this.g.ends, this.db.now()) + 60000;
+    await this.write();
+    this.onChange();
+    return true;
+  }
+
   /** for the teacher's list */
   where = (u: string) => spotOf(Number(this.acts[u]?.spot)).name;
 }

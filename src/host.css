@@ -211,3 +211,5 @@ dialog.extra-dlg::backdrop { background: rgba(43,36,24,.55); }
 .sit-row .pause-btn { flex: 2; margin-top: 0; }
 .parch-btn { flex: 1; font-weight: 700; }
 .parch-btn.closed { background: #59536a; color: #fff; border-color: #59536a; }
+.add-min { cursor: pointer; border-radius: 8px; padding: 0 6px; }
+.add-min:hover { background: rgba(242, 179, 61, .25); }

@@ -57,3 +57,4 @@ html, body { margin: 0; height: 100%; background: #1b2347; color: #fff8e6; font-
 .pj-codetag { display: inline-flex; align-items: baseline; gap: .4em; padding: 4px 18px; border-radius: 12px; background: #1b2347; color: #fff8e6; font-size: clamp(28px, 3.6vw, 52px); font-variant-numeric: tabular-nums; letter-spacing: .08em; }
 .pj-codetag[hidden] { display: none; }
 .pj-codetag-label { font-size: .5em; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.pj-time { cursor: pointer; }
