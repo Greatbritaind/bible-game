@@ -210,16 +210,16 @@ SPOTS.each do |id, s|
       ev["Fish salter"] = [9, 10, "Market Vendor2"]
     when 151   # Gennesaret: people of the garden plain (Mark 6:53-56)
       ev["Gardener"] = [12, 8, "Man 6", [
-        "\\bGardener: Welcome to Gennesaret! The soil here is the best around the whole lake.",
-        "\\bFigs, grapes and dates all grow here. Some call this plain the garden of Galilee."]]
+        "\\bGardener: Welcome to Gennesaret! The garden plain is right above us. Its soil is the best around the whole lake.",
+        "Fishers found this cave long ago. Climb down the ladder to find their hidden pond."]]
       ev["Leah"] = [45, 11, "trainer_ELDER_F", [
-        "\\rLeah: I will never forget the day Jesus came here by boat.",
-        "\\rPeople ran all over the plain. They carried the sick to him on mats.",
+        "\\rLeah: I will never forget the day Jesus came to Gennesaret by boat.",
+        "\\rPeople ran all over the plain up above. They carried the sick to him on mats.",
         "\\rThey laid the sick in the market. They begged to touch the edge of his cloak.",
         "\\rAnd everyone who touched it was healed. You can read it in Mark 6."]]
       ev["Fisherman"] = [36, 7, "aFisherman2", [
-        "\\bFisherman: The water here is calm, like a garden pond.",
-        "\\bThis lake has many names. The Sea of Galilee. Lake Gennesaret. Some even call it the Sea of Tiberias!"]]
+        "\\bFisherman: Shh! The fish in this cave pond have never seen a net.",
+        "Some of them glow in the dark, like little lamps under the water."]]
       # the ladders (you step onto one and come out just below the other, facing down)
       ev["Ladder down"] = [14, 9, nil, nil, [0, 151, 42, 8, 2, 0]]
       ev["Ladder up"] = [42, 7, nil, nil, [0, 151, 14, 10, 2, 0]]
