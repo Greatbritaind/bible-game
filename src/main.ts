@@ -306,7 +306,7 @@ type Entry =
 
 async function loadAccess(): Promise<{ salt?: string; hash?: string }> {
   try {
-    const res = await fetch("access.json", { cache: "no-store" });
+    const res = await fetch(`access.json?t=${Date.now()}`, { cache: "no-store" });
     if (res.ok) return await res.json();
     if (res.status !== 404) throw new Error(String(res.status));
     return {};
@@ -314,6 +314,9 @@ async function loadAccess(): Promise<{ salt?: string; hash?: string }> {
     return { hash: "unreachable" };
   }
 }
+
+/** The password fingerprint this page last checked against (it follows a password change once typed). */
+let knownHash: string | undefined;
 
 const mpTest = () => /[?&]debug/.test(location.search) && /[?&]mptest/.test(location.search);
 
@@ -328,12 +331,20 @@ async function entryGate(): Promise<Entry> {
   } catch {
     /* ignore */
   }
-  const access = await loadAccess();
+  let access = await loadAccess();
   if (!access.hash) return { kind: "open" }; // no password set
+  knownHash = access.hash;
+  const matches = async (typed: string) => access.hash !== "unreachable" && (await sha256(`${access.salt ?? ""}:${typed}`)) === access.hash;
   const check: PasswordCheck = async (text) => {
-    if (access.hash === "unreachable") return false;
     const typed = normalizePassword(text);
-    return !!typed && (await sha256(`${access.salt ?? ""}:${typed}`)) === access.hash;
+    if (!typed) return false;
+    // the teacher may have changed the password since this page opened: always check the newest one
+    const fresh = await loadAccess();
+    if (fresh.hash && fresh.hash !== "unreachable") {
+      access = fresh;
+      knownHash = fresh.hash;
+    }
+    return matches(typed);
   };
 
   const form = $<HTMLFormElement>("password-form");
@@ -457,6 +468,19 @@ function setupRelock(opts: {
     if (due()) lock();
   };
   window.setInterval(checkTime, 15000);
+  // opened with the teacher's password: a new password closes the game (checked once a minute)
+  if (opts.timer) {
+    window.setInterval(async () => {
+      if (locked || !knownHash) return;
+      const a = await loadAccess();
+      if (a.hash && a.hash !== "unreachable" && a.hash !== knownHash)
+        lock({
+          title: "🔒 New password",
+          text: "Your teacher changed the password. Ask your teacher for the new one to keep playing.",
+          say: "Your teacher changed the password.",
+        });
+    }, 60000);
+  }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) checkTime();
   });
