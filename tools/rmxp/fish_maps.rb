@@ -126,7 +126,7 @@ def talk_list(boxes)
   list << cmd(0, 0, [])
 end
 
-def mk_event(id, name, x, y, sprite = nil, talk = nil)
+def mk_event(id, name, x, y, sprite = nil, talk = nil, go = nil)
   e = deep(iv(TEMPLATE, :events).values.find { |v| iv(v, :name) == "Start" } || iv(TEMPLATE, :events).values.first)
   setv(e, id: id, name: name, x: x, y: y)
   pg = iv(e, :pages)[0]
@@ -138,6 +138,7 @@ def mk_event(id, name, x, y, sprite = nil, talk = nil)
     setv(pg, through: false, direction_fix: false, walk_anime: true, step_anime: false, move_type: 0)
   end
   setv(pg, list: talk_list(talk)) if talk
+  setv(pg, list: [cmd(250, 0, [RPG::AudioFile.allocate.tap { |a| setv(a, name: "Door exit", volume: 80, pitch: 100) }]), cmd(201, 0, go), cmd(0, 0, [])], trigger: 1) if go
   setv(iv(pg, :condition), switch1_valid: false, switch2_valid: false, variable_valid: false, self_switch_valid: false)
   e
 end
@@ -194,6 +195,11 @@ SPOTS.each do |id, s|
     when 152   # (Britain's The Deep, 30x32: a hidden forest pond; the boat comes in at the bottom)
       ev["Start"] = [14, 23]
       ev["Fish dock"] = [14, 24]
+    when 151   # (Britain's Gennesaret, 60x22, Dec 7: a cave. The boat comes into a small room with a
+      # ladder down (14,9); it comes out by the ladder up (42,6-7) in the pond room on the right)
+      ev["Fish stand 3x2"] = [44, 6]
+      ev["Start"] = [14, 13]
+      ev["Fish dock"] = [14, 15]
     else       # (the Bethsaida island)
       ev["Fish stand 3x2"] = [14, 8]
       ev["Start"] = [15, 14]
@@ -203,17 +209,20 @@ SPOTS.each do |id, s|
     when 150   # Magdala: the fish salter buys their catch on the island (for less than Capernaum pays)
       ev["Fish salter"] = [9, 10, "Market Vendor2"]
     when 151   # Gennesaret: people of the garden plain (Mark 6:53-56)
-      ev["Gardener"] = [9, 10, "Man 6", [
+      ev["Gardener"] = [12, 8, "Man 6", [
         "\\bGardener: Welcome to Gennesaret! The soil here is the best around the whole lake.",
         "\\bFigs, grapes and dates all grow here. Some call this plain the garden of Galilee."]]
-      ev["Leah"] = [19, 9, "trainer_ELDER_F", [
+      ev["Leah"] = [45, 11, "trainer_ELDER_F", [
         "\\rLeah: I will never forget the day Jesus came here by boat.",
         "\\rPeople ran all over the plain. They carried the sick to him on mats.",
         "\\rThey laid the sick in the market. They begged to touch the edge of his cloak.",
         "\\rAnd everyone who touched it was healed. You can read it in Mark 6."]]
-      ev["Fisherman"] = [21, 11, "aFisherman2", [
+      ev["Fisherman"] = [36, 7, "aFisherman2", [
         "\\bFisherman: The water here is calm, like a garden pond.",
         "\\bThis lake has many names. The Sea of Galilee. Lake Gennesaret. Some even call it the Sea of Tiberias!"]]
+      # the ladders (you step onto one and come out just below the other, facing down)
+      ev["Ladder down"] = [14, 9, nil, nil, [0, 151, 42, 8, 2, 0]]
+      ev["Ladder up"] = [42, 7, nil, nil, [0, 151, 14, 10, 2, 0]]
     end   # (between the dock's end (15,14) and the boat: its box shows from the dock)
   end
   fix_autos(g, 1)
@@ -226,7 +235,7 @@ SPOTS.each do |id, s|
     setv(m, data: t, width: w, height: h, tileset_id: 1)
   end
   events = {}
-  ev.each_with_index { |(name, (x, y, sp, talk)), i| events[i + 1] = mk_event(i + 1, name, x, y, sp, talk) }
+  ev.each_with_index { |(name, (x, y, sp, talk, go)), i| events[i + 1] = mk_event(i + 1, name, x, y, sp, talk, go) }
   setv(m, events: events, encounter_list: [], encounter_step: 30)
   File.binwrite(f, Marshal.dump(m))
 
