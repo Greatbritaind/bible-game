@@ -86,6 +86,10 @@ function render() {
   const title = $("pj-title");
   const time = $("pj-time");
   time.textContent = "";
+  // the class code always shows at the top, whatever game is on
+  const tag = $("pj-codetag");
+  tag.hidden = !code;
+  tag.replaceChildren(el("span", "pj-codetag-label", "Code"), el("span", "pj-codetag-num", code));
   if (!code) {
     title.textContent = "Road to Jerusalem";
     body.replaceChildren(el("p", "pj-big", "No class session right now."), el("p", "pj-note", "Start one on the teacher's page."));
