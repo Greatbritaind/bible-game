@@ -110,7 +110,7 @@ SPOTS = {
   148 => { name: "Capernaum Shore", w: 34, h: 26, lake: 20, ponds: [[6, 6, 10, 9], [23, 6, 27, 9]], main: true },
   149 => { name: "Bethsaida", w: 30, h: 22, lake: 14, ponds: [[5, 6, 8, 9]] },
   150 => { name: "Magdala", w: 30, h: 22, lake: 14, ponds: [[21, 6, 24, 9]] },
-  151 => { name: "Gennesaret", w: 30, h: 22, lake: 14, ponds: [[5, 6, 8, 9], [21, 6, 24, 9]] },
+  151 => { name: "Gennesaret Cave", w: 30, h: 22, lake: 14, ponds: [[5, 6, 8, 9], [21, 6, 24, 9]] },
   152 => { name: "The Deep", w: 30, h: 22, lake: 12, ponds: [] },
 }
 
@@ -179,7 +179,7 @@ SPOTS.each do |id, s|
     ev["Gear vendor"] = [33, 17, "aMarket Vendor1"]
     ev["Boat to Bethsaida"] = [25, 25]
     ev["Boat to Magdala"] = [29, 28]   # (boats on both sides of the dock)
-    ev["Boat to Gennesaret"] = [25, 31]
+    ev["Boat to Gennesaret Cave"] = [25, 31]
     ev["Boat to The Deep"] = [29, 34]
   else
     g.rect(10, 8, 19, s[:lake] - 1, 1, DIRT)

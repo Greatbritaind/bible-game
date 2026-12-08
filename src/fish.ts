@@ -27,7 +27,7 @@ export const SPOTS: Spot[] = [
   { map: 148, name: "Capernaum Shore", ticket: 0, mons: [m("MAGIKARP", "Magikarp", 1, 0), m("GOLDEEN", "Goldeen", 3, 1), m("POLIWAG", "Poliwag", 3, 1), m("PSYDUCK", "Psyduck", 8, 2)] },
   { map: 149, name: "Bethsaida", ticket: 10, mons: [m("GOLDEEN", "Goldeen", 3, 0), m("POLIWAG", "Poliwag", 3, 0), m("KRABBY", "Krabby", 6, 1), m("HORSEA", "Horsea", 6, 1), m("SHELLDER", "Shellder", 6, 1), m("SLOWPOKE", "Slowpoke", 15, 2)] },
   { map: 150, name: "Magdala", ticket: 85, mons: [m("KRABBY", "Krabby", 6, 0), m("HORSEA", "Horsea", 6, 0), m("SHELLDER", "Shellder", 6, 0), m("STARYU", "Staryu", 12, 1), m("CHINCHOU", "Chinchou", 12, 1), m("REMORAID", "Remoraid", 12, 1), m("SEAKING", "Seaking", 30, 2), m("CORSOLA", "Corsola", 30, 2)] },
-  { map: 151, name: "Gennesaret", ticket: 250, mons: [m("STARYU", "Staryu", 12, 0), m("CHINCHOU", "Chinchou", 12, 0), m("REMORAID", "Remoraid", 12, 0), m("KINGLER", "Kingler", 30, 1), m("SEADRA", "Seadra", 30, 1), m("QWILFISH", "Qwilfish", 30, 1), m("STARMIE", "Starmie", 80, 2), m("LANTURN", "Lanturn", 80, 2)] },
+  { map: 151, name: "Gennesaret Cave", ticket: 250, mons: [m("STARYU", "Staryu", 12, 0), m("CHINCHOU", "Chinchou", 12, 0), m("REMORAID", "Remoraid", 12, 0), m("KINGLER", "Kingler", 30, 1), m("SEADRA", "Seadra", 30, 1), m("QWILFISH", "Qwilfish", 30, 1), m("STARMIE", "Starmie", 80, 2), m("LANTURN", "Lanturn", 80, 2)] },
   { map: 152, name: "The Deep", ticket: 1000, mons: [m("KINGLER", "Kingler", 30, 0), m("SEADRA", "Seadra", 30, 0), m("FEEBAS", "Feebas", 40, 0), m("GYARADOS", "Gyarados", 100, 1), m("DRATINI", "Dratini", 100, 1), m("LAPRAS", "Lapras", 250, 2), m("DRAGONAIR", "Dragonair", 250, 2)] },
 ];
 export const spotOf = (map: number) => SPOTS.find((s) => s.map === map) ?? SPOTS[0];

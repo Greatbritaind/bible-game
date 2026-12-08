@@ -649,8 +649,8 @@ Outdoor = true
 ShowArea = true
 BattleBack = field
 #-------------------------------
-[151]   # Fishers of Men: Gennesaret
-Name = Gennesaret
+[151]   # Fishers of Men: Gennesaret Cave
+Name = Gennesaret Cave
 Outdoor = true
 ShowArea = true
 BattleBack = field
