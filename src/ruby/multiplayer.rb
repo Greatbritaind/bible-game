@@ -1967,6 +1967,13 @@ module RTJMP
 
   def self.run_gc_back(m)
     mark_done(m["ev"])
+    # out of any class game for good (nothing pulls them back in: no meeting, no stray check)
+    if @wolf_on || wolf_here?
+      @wolf_on = false
+      @queue.reject! { |q| %w[wolf_go wolf_meet wolf_sleep wolf_scatter wolf_unmeet].include?(q["k"]) }
+      wolf_wake rescue nil
+    end
+    @fc_on = false if $game_map.map_id == FC_MAP
     # sent somewhere by the teacher (a town): back to where they were before that
     spot = place_return
     if spot.is_a?(Array) && spot.length == 4 && !(wolf_here? || fish_here? || $game_map.map_id == FC_MAP)

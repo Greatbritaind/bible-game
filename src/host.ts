@@ -994,7 +994,13 @@ $("place-go").onclick = () => {
   const sel = $<HTMLSelectElement>("place-pick");
   void sendEvent({ k: "go_place", to: sel.value }, 10, "gc-msg", `Sending everyone to ${sel.selectedOptions[0]?.textContent ?? "the town"} ✔ (not anyone in a class game)`);
 };
-$("gc-back").onclick = () => void sendEvent({ k: "gc_back" }, 10, "gc-msg", "Sending everyone back ✔");
+// (a class game still going ends first: otherwise it would keep pulling everyone back into it)
+$("gc-back").onclick = async () => {
+  if (wolf && wolf.g.state !== "done") await wolf.end().catch(() => {});
+  if (fishG && fishG.g.state !== "done") await fishG.end().catch(() => {});
+  if (fc && fc.state !== "done") await fcFinish("Game over.").catch(() => {});
+  void sendEvent({ k: "gc_back" }, 10, "gc-msg", "Sending everyone back ✔");
+};
 
 // ---- projector view (big leaderboard for the class)
 function renderProjector() {
