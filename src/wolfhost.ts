@@ -40,7 +40,8 @@ export class WolfHost {
   private alarmsUsed = new Map<string, number>();
   private lastScatter: Record<string, number> = {};
   /** where each student is (the village and each house are separate maps) */
-  private spots: Record<string, Spot> = {};
+  /** where each student is (the latest of all the Wolves maps) */
+  spots: Record<string, Spot> = {};
   private byMap: Record<number, Record<string, Spot>> = {};
   private stops: (() => void)[] = [];
   private timer: () => void = () => {};

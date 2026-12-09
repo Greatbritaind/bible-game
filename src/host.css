@@ -213,3 +213,8 @@ dialog.extra-dlg::backdrop { background: rgba(43,36,24,.55); }
 .parch-btn.closed { background: #59536a; color: #fff; border-color: #59536a; }
 .add-min { cursor: pointer; border-radius: 8px; padding: 0 6px; }
 .add-min:hover { background: rgba(242, 179, 61, .25); }
+.wolf-map-card { margin: 12px 0; }
+.wolf-map-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.wolf-map-tabs button { padding: 4px 10px; font-size: 14px; }
+.wolf-map-tabs button.on { background: #f2b33d; color: #1b2347; }
+.wolf-map { display: block; width: 100%; max-width: 720px; height: auto; image-rendering: pixelated; border-radius: 10px; background: #111; }

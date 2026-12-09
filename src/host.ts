@@ -13,7 +13,7 @@ import { HOURS, configFor, SESSION_MS } from "./firebase-config";
 import { BOAT_NAMES } from "./mp";
 import { CORNER_LABELS, FC_MAP, answerText, cornerOf } from "./classgames";
 import { WolfHost, type HostDB } from "./wolfhost";
-import { WOLF_MAP } from "./wolves";
+import { WOLF_MAP, WOLF_MAPS } from "./wolves";
 import { FishHost } from "./fishhost";
 import { SPOTS, money as fmtMoney } from "./fish";
 
@@ -1138,6 +1138,75 @@ function wolfRender() {
   $("wolf-log").replaceChildren(...w.log.map((x) => Object.assign(document.createElement("li"), { textContent: x })));
 }
 setInterval(() => { if (wolf && wolf.g.state !== "done") wolfRender(); }, 1000);
+
+// The live map: the Wolves maps with every student on them (roles showing; for the teacher only)
+const WOLF_MAP_NAMES: Record<number, string> = { 137: "Village", 138: "West House", 139: "East House", 140: "Stair House", 141: "Upstairs", 142: "Long House", 143: "Synagogue", 144: "Hedge Maze" };
+const wolfPics: Record<number, HTMLImageElement> = {};
+let wolfMapSel = WOLF_MAP;
+function wolfPic(m: number) {
+  if (!wolfPics[m]) { const im = new Image(); im.src = `wolfmap/${m}.webp`; im.onload = () => drawWolfMap(); wolfPics[m] = im; }
+  return wolfPics[m];
+}
+function drawWolfMap() {
+  const w = wolf;
+  if (!w) return;
+  const T = 16;
+  const g = w.g;
+  // who's on which map (a student who fell asleep stays where they fell)
+  const on: Record<number, { u: string; x: number; y: number }[]> = {};
+  for (const [u, p] of Object.entries(w.spots)) {
+    const a = g.asleep[u];
+    const m = a ? a.m : Number(p.m), x = a ? a.x : Number(p.x), y = a ? a.y : Number(p.y);
+    if (!Number.isFinite(m) || !Number.isFinite(x)) continue;
+    (on[m] ??= []).push({ u, x, y });
+  }
+  $("wolf-map-tabs").replaceChildren(...WOLF_MAPS.map((m) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    const n = (on[m] ?? []).length;
+    b.textContent = `${WOLF_MAP_NAMES[m] ?? m}${n ? ` (${n})` : ""}`;
+    b.className = m === wolfMapSel ? "on" : "";
+    b.onclick = () => { wolfMapSel = m; drawWolfMap(); };
+    return b;
+  }));
+  const im = wolfPic(wolfMapSel);
+  const cv = $("wolf-map") as HTMLCanvasElement;
+  if (!im.complete || !im.naturalWidth) return;
+  // drawn at 2x so names stay sharp
+  const S = 2;
+  if (cv.width !== im.naturalWidth * S) { cv.width = im.naturalWidth * S; cv.height = im.naturalHeight * S; }
+  const c = cv.getContext("2d")!;
+  c.imageSmoothingEnabled = false;
+  c.drawImage(im, 0, 0, cv.width, cv.height);
+  c.textAlign = "center";
+  for (const { u, x, y } of on[wolfMapSel] ?? []) {
+    const cx = (x + 0.5) * T * S, cy = (y + 0.5) * T * S;
+    const role = w.roles[u];
+    const asleep = !!g.asleep[u];
+    c.beginPath();
+    c.arc(cx, cy, 14, 0, Math.PI * 2);
+    c.fillStyle = asleep ? "#8a8f9c" : role === "wolf" ? "#d8382c" : role === "sheep" ? "#ffffff" : "#f2b33d";
+    c.fill();
+    c.lineWidth = 3; c.strokeStyle = "#1b2347"; c.stroke();
+    c.font = "18px sans-serif";
+    c.fillText(asleep ? "💤" : role === "wolf" ? "🐺" : role === "sheep" ? "🐑" : "", cx, cy + 6);
+    c.font = "bold 18px sans-serif";
+    c.lineWidth = 4; c.strokeStyle = "rgba(0,0,0,.8)";
+    const name = w.nm(u);
+    c.strokeText(name, cx, cy - 19);
+    c.fillStyle = "#fff"; c.fillText(name, cx, cy - 19);
+  }
+}
+setInterval(() => { if (wolf) drawWolfMap(); }, 500);
+// ?wolfmapdemo: a pretend game, to check the live map
+if (new URLSearchParams(location.search).has("wolfmapdemo")) {
+  const fake = { g: { asleep: { c: { n: "Caleb", m: 137, x: 20, y: 14, s: "", body: true } }, state: "play", names: {} }, roles: { a: "wolf", b: "sheep", c: "sheep", d: "sheep" },
+    spots: { a: { m: 137, x: 14, y: 12 }, b: { m: 137, x: 9, y: 9 }, c: { m: 137, x: 20, y: 14 }, d: { m: 143, x: 10, y: 8 } }, count: () => 1, log: [], here: () => [], nm: (u: string) => ({ a: "Levi", b: "Miriam", c: "Caleb", d: "Ruth" } as Record<string, string>)[u] ?? u };
+  wolf = fake as unknown as WolfHost;
+  $("wolf-live").hidden = false;
+  goTab("games", 1);
+  drawWolfMap();
+}
 
 // ---------------------------------------------------------------- Fishers of Men
 // Each student's page runs their own fishing; fishhost.ts keeps the clock and the leaderboard.
