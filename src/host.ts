@@ -13,9 +13,9 @@ import { HOURS, configFor, SESSION_MS } from "./firebase-config";
 import { BOAT_NAMES } from "./mp";
 import { CORNER_LABELS, FC_MAP, answerText, cornerOf } from "./classgames";
 import { WolfHost, type HostDB } from "./wolfhost";
-import { WOLF_MAP, WOLF_MAPS } from "./wolves";
+import { WOLF_MAP, WOLF_MAPS, type WolfGame } from "./wolves";
 import { FishHost } from "./fishhost";
-import { SPOTS, money as fmtMoney } from "./fish";
+import { SPOTS, money as fmtMoney, type FishGame } from "./fish";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = (t: string) => ($("status").textContent = t);
@@ -686,6 +686,44 @@ function gcSession(c: string) {
     const v = s.val();
     if (v && v.id && Array.isArray(v.qs)) follow({ id: String(v.id), title: String(v.title ?? ""), qs: v.qs, ends: Number(v.ends), state: v.state === "done" ? "done" : "live", mode: (v.mode ?? "classic") as GCMode, goal: Number(v.goal) || 5000, teams: v.teams ?? {} });
   }).catch(() => {});
+  void resumeGames(c);
+}
+
+/** Reopening the page in the middle of Wolves, Fishers or Four Corners picks the game back up
+ * (the students' games never stopped: only this page's view of it was gone). */
+async function resumeGames(c: string) {
+  const ev = async (k: string) => (await get(ref(db, `sessions/${c}/events/${k}`)).catch(() => null))?.val() as Record<string, unknown> | null;
+  const live = (v: Record<string, unknown> | null) => !!v && !!v.id && v.state !== "done" && now() < Number(v.t ?? 0) + Number(v.dur ?? 0);
+  try {
+    const w = await ev("wolves");
+    if (live(w) && !wolf && code === c) {
+      const g = w as unknown as WolfGame;
+      const h = await WolfHost.resume(hostDB, c, { map: g.map || WOLF_MAP, qs: g.qs ?? [], wolves: Number(val("wolf-n")), talkS: Number(val("wolf-talk")), voteS: 20, expected: fcExpected, name: fcName }, g);
+      if (!wolf && code === c) { wolf = h; wolf.onChange = wolfRender; await wolf.start(); wolfRender(); goTab("games", 1); }
+    }
+    const f = await ev("fish");
+    if (live(f) && !fishG && code === c) {
+      fishG = FishHost.resume(hostDB, c, f as unknown as FishGame);
+      fishG.onChange = fishRender;
+      await fishG.start();
+      fishRender();
+      goTab("games", 1);
+    }
+    const k = await ev("corners");
+    if (live(k) && !fc && code === c && Array.isArray(k!.qs) && Array.isArray(k!.order)) {
+      const v = k as Record<string, unknown> & { qs: GCQ[]; order: number[] };
+      fc = { id: String(v.id), qs: v.qs, order: v.order, qn: Number(v.qn) | 0, alive: null, scores: (v.scores ?? {}) as Record<string, number>,
+        state: String(v.state) as NonNullable<typeof fc>["state"], cur: v.q ? { q: String(v.q), c: (v.c ?? []) as string[], a: Number(v.a) | 0 } as NonNullable<typeof fc>["cur"] : null,
+        ends: Number(v.ends) || 0, next: Number(v.next) || 0, auto: v.auto !== false };
+      fcStop?.();
+      fcStop = onValue(ref(db, `sessions/${c}/maps/${FC_MAP}`), (s) => { fcSpots = (s.val() ?? {}) as typeof fcSpots; fcRender(); });
+      fcTimer();
+      fcTimer = every(fcTick, 500);
+      fcButtons();
+      fcRender();
+      goTab("games", 1);
+    }
+  } catch (e) { console.error("resume", e); }
 }
 
 function follow(r: NonNullable<typeof round>) {
@@ -974,7 +1012,9 @@ async function fcWrite(extra: Record<string, unknown>) {
   if (!fc || !code) return;
   await set(ref(db, `sessions/${code}/events/corners`), {
     k: "corners", t: serverTimestamp(), dur: 3 * 3600000, id: fc.id, state: fc.state, qn: fc.qn,
-    alive: null, scores: fc.scores, top: fcTop(5).map(([uid, n]) => ({ n: fcName(uid), s: n })), next: fc.next || 0, ...extra,
+    alive: null, scores: fc.scores, top: fcTop(5).map(([uid, n]) => ({ n: fcName(uid), s: n })), next: fc.next || 0,
+    qs: fc.qs, order: fc.order, auto: fc.auto,   // (so a reopened teacher's page can carry on)
+    ...extra,
   });
 }
 

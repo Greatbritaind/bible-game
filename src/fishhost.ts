@@ -21,6 +21,13 @@ export class FishHost {
       board: [], stats: { asked: 0, right: 0, caught: 0, rare: null }, missed: [], top: [],
     };
   }
+  /** the teacher's page was reopened during a game: carry on with it */
+  static resume(db: HostDB, code: string, saved: FishGame): FishHost {
+    const h = new FishHost(db, code, saved.qs, saved.opts);
+    const { k: _k, t: _t, dur: _d, ...g } = saved as FishGame & { k?: string; t?: number; dur?: number };
+    h.g = { ...h.g, ...g };
+    return h;
+  }
   private base = () => `sessions/${this.code}`;
   private write = () => this.db.set(`${this.base()}/events/fish`, { k: "fish", t: this.db.now(), dur: 3 * 3600000, ...this.g }).catch((e) => console.error("fish", e));
 

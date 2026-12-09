@@ -3,7 +3,7 @@
 // decides who wins. The database calls come in through HostDB so this can be tested on its own.
 import { every } from "./ticker";
 import type { GCQuestion as GCQ } from "./mp";
-import { hideMazeJobs, MEET_GAP_MS, BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, HAUNT_DARK_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
+import { hideMazeJobs, MEET_GAP_MS, BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, HAUNT_DARK_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, unseal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
 
 export interface HostDB {
   set(path: string, v: unknown): Promise<void>;
@@ -55,6 +55,35 @@ export class WolfHost {
       id: db.now().toString(36), state: "join", map: o.map, qs: o.qs, sealed: {}, names: {}, taken: {}, asleep: {},
       tasksDone: 0, tasksGoal: 0, ends: db.now() + JOIN_MS, meeting: null, result: null, winner: "", wolves: [], calm: 0, starts: 0, maze: hideMazeJobs(),
     };
+  }
+  /** The teacher's page was reopened in the middle of a game: pick it back up from the database
+   * (the roles come back from the sealed ones and the students' keys; what everyone already did
+   * counts as seen, so nothing happens twice). */
+  static async resume(db: HostDB, code: string, o: WolfOpts, saved: WolfGame): Promise<WolfHost> {
+    const h = new WolfHost(db, code, o);
+    const { k: _k, t: _t, dur: _d, ...g } = saved as WolfGame & { k?: string; t?: number; dur?: number };
+    h.g = { ...h.g, ...g, sealed: g.sealed ?? {}, names: g.names ?? {}, taken: g.taken ?? {}, asleep: g.asleep ?? {} };
+    const keys = ((await db.get(`sessions/${code}/answers/wk_${h.g.id}`)) ?? {}) as Record<string, { key?: string }>;
+    for (const [u, x] of Object.entries(keys)) if (x?.key) h.keys[u] = String(x.key);
+    for (const [u, sealed] of Object.entries(h.g.sealed)) {
+      if (!h.keys[u]) continue;
+      const text = await unseal(h.keys[u], String(sealed));
+      if (text === "sheep") h.roles[u] = "sheep";
+      else if (text.startsWith("wolf")) h.roles[u] = "wolf";
+    }
+    const acts = ((await db.get(`sessions/${code}/answers/wa_${h.g.id}`)) ?? {}) as Record<string, WolfActs>;
+    for (const u of Object.keys(h.roles)) {
+      const a = acts[u];
+      h.seen[u] = {
+        tag: a?.tag?.seq ?? 0, report: a?.report?.seq ?? 0, alarm: a?.alarm?.seq ?? 0, tasks: new Set(Object.keys(a?.tasks ?? {})),
+        help: a?.help ?? 0, dark: a?.blackout?.seq ?? 0, haunt: a?.haunt?.seq ?? 0,
+      };
+      if (a?.alarm?.seq) h.alarmsUsed.set(u, Number(a.alarm.seq) | 0);
+      if (a?.score) h.scores[u] = { r: Number(a.score.r) | 0, n: Number(a.score.n) | 0 };
+      if (h.g.state === "vote" && h.g.meeting && a?.vote?.meeting === h.g.meeting.id) h.votes[u] = String(a.vote.to);
+    }
+    h.say("(The teacher's page was reopened: the game picked back up.)");
+    return h;
   }
   private base = () => `sessions/${this.code}`;
   private write = () => this.db.set(`${this.base()}/events/wolves`, { k: "wolves", t: this.db.now(), dur: 3 * 3600000, ...this.g }).catch((e) => console.error("wolves", e));
