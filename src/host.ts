@@ -115,7 +115,7 @@ function show(c: string, expires: number) {
   stops = [
     onValue(ref(db, `sessions/${c}/who`), function whoCb(s) {
       whoRefresh = () => whoCb(s);
-      const who = (s.val() ?? {}) as Record<string, { n?: string; p?: string; b?: number; dx?: number; lv?: number }>;
+      const who = (s.val() ?? {}) as Record<string, { n?: string; p?: string; b?: number; dx?: number; lv?: number; g?: number }>;
       whoNow = who;
       const list = Object.entries(who).sort((a, b) => String(a[1].n).localeCompare(String(b[1].n)));
       $("count").textContent = String(list.length);
@@ -126,6 +126,7 @@ function show(c: string, expires: number) {
         const li = document.createElement("li");
         const n = document.createElement("strong");
         n.textContent = w.n || "Player";
+        if (w.g) { const gb = document.createElement("span"); gb.className = "g-badge"; gb.textContent = "G"; gb.title = "Signed in with Google"; n.append(" ", gb); }
         // the real name (Real names box below): pick one for this student
         const sel = document.createElement("select");
         sel.className = "real-name";

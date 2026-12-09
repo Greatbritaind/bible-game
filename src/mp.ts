@@ -520,7 +520,7 @@ export class ClassPlay {
       const path = `${base}/maps/${map}/${db.uid}`;
       db.removeOnDisconnect(path);
       void db.set(path, { ...me, t: db.stamp() }).catch((e) => console.warn("class: could not share position", e));
-      void db.update(`${base}/who/${db.uid}`, { n: this.realName || (n ?? ""), p: place ?? "", t: db.stamp(), ...(this.profile ?? {}) }).catch(() => {});
+      void db.update(`${base}/who/${db.uid}`, { n: this.realName || (n ?? ""), g: db.google ? 1 : 0, p: place ?? "", t: db.stamp(), ...(this.profile ?? {}) }).catch(() => {});
       this.stopMap?.();
       this.stopMap = db.onValue(`${base}/maps/${map}`, (v) => {
         const all = (v ?? {}) as Record<string, Omit<Other, "id">>;
