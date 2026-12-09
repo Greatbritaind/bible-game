@@ -322,6 +322,8 @@ export class ClassPlay {
     this.stops.push(db.onValue(`sessions/${code}/maps`, (v) => { maps = (v ?? {}) as typeof maps; work(); }));
   }
 
+  /** the real name the teacher picked for this student ("" if none) */
+  realName = "";
   get joined() { return !!this.code; }
   get classCode() { return this.code; }
   get here() { return this.count; }
@@ -440,7 +442,7 @@ export class ClassPlay {
     if (!this.code || !db) return;
     const [m, x, y, d, s, n, place] = state.split("|");
     const map = Number(m);
-    const me = { n: this.disguised() || this.gameName || (n ?? ""), x: Number(x), y: Number(y), d: Number(d), s: s ?? "" };
+    const me = { n: this.disguised() || this.gameName || this.realName || (n ?? ""), x: Number(x), y: Number(y), d: Number(d), s: s ?? "" };
     const base = `sessions/${this.code}`;
     if (map !== this.map) {
       if (this.map >= 0) { db.keepOnDisconnect(`${base}/maps/${this.map}/${db.uid}`); void db.remove(`${base}/maps/${this.map}/${db.uid}`).catch(() => {}); }
@@ -448,7 +450,7 @@ export class ClassPlay {
       const path = `${base}/maps/${map}/${db.uid}`;
       db.removeOnDisconnect(path);
       void db.set(path, { ...me, t: db.stamp() }).catch((e) => console.warn("class: could not share position", e));
-      void db.update(`${base}/who/${db.uid}`, { n: n ?? "", p: place ?? "", t: db.stamp(), ...(this.profile ?? {}) }).catch(() => {});
+      void db.update(`${base}/who/${db.uid}`, { n: this.realName || (n ?? ""), p: place ?? "", t: db.stamp(), ...(this.profile ?? {}) }).catch(() => {});
       this.stopMap?.();
       this.stopMap = db.onValue(`${base}/maps/${map}`, (v) => {
         const all = (v ?? {}) as Record<string, Omit<Other, "id">>;
@@ -537,6 +539,12 @@ export class ClassPlay {
     this.cornersState(all.corners ?? null);
     this.wolvesState(all.wolves ?? null);
     this.fishState(all.fish ?? null);
+    // the teacher's real name for this student (picked on the teacher's page): used everywhere
+    const rn = String(((all.names?.list ?? {}) as Record<string, Json>)[db.uid] ?? "").slice(0, 20);
+    if (rn !== this.realName) {
+      this.realName = rn;
+      if (this.lastState) { this.map = -1; this.gameState(this.lastState); }   // (shows it right away)
+    }
     // the teacher's question sets, for practicing at the parchments
     const sl = all.sets?.list;
     const setsKey = JSON.stringify(sl ?? null);
@@ -586,7 +594,7 @@ export class ClassPlay {
       this.send({ k: "gc_go", ev: go, rem: 0 });
     }
     for (const [id, ev] of Object.entries(all)) {
-      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "sit" || id === "parch" || id === "corners" || id === "wolves" || id === "sets") continue; // class state, handled above
+      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "sit" || id === "parch" || id === "corners" || id === "wolves" || id === "sets" || id === "names") continue; // class state, handled above
       if (this.pushedEvents.has(id) || !ev) continue;
       this.pushedEvents.add(id);
       const rem = Number(ev.t) + Number(ev.dur ?? 0) - db.now();

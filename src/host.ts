@@ -46,6 +46,39 @@ async function signIn() {
   return uid;
 }
 
+// ---- Real names: the teacher's list for each class hour, and which student (by their Chromebook's
+// id) is who. Kept in this browser; sent to each class as events/names, so the game uses the real
+// name for that student (in the roster, leaderboards, name tags and the Wolves game: no name step).
+const namesHour = () => (code ? code[0] : "");
+function realNames(): Record<string, string> { try { return JSON.parse(localStorage.getItem(`realNames:${namesHour()}`) ?? "{}"); } catch { return {}; } }
+function nameList(): string[] { try { return JSON.parse(localStorage.getItem(`nameList:${namesHour()}`) ?? "[]"); } catch { return []; } }
+async function sendNames() {
+  if (!code) return;
+  await set(ref(db, `sessions/${code}/events/names`), { k: "names", t: serverTimestamp(), dur: SESSION_MS, list: realNames() }).catch((e) => console.error("names", e));
+}
+function setRealName(uid: string, name: string) {
+  const all = realNames();
+  if (name) {
+    // one student per name: whoever had it before loses it
+    for (const [u, n] of Object.entries(all)) if (n === name && u !== uid) delete all[u];
+    all[uid] = name;
+  } else delete all[uid];
+  try { localStorage.setItem(`realNames:${namesHour()}`, JSON.stringify(all)); } catch { /* ignore */ }
+  void sendNames();
+  whoRefresh();
+}
+function showNames() {
+  $<HTMLTextAreaElement>("names-list").value = nameList().join("\n");
+  $("names-msg").textContent = nameList().length ? `${nameList().length} names for this class hour.` : "";
+}
+$("names-save").onclick = () => {
+  const list = [...new Set($<HTMLTextAreaElement>("names-list").value.split(/\n/).map((x) => x.trim().slice(0, 20)).filter(Boolean))];
+  try { localStorage.setItem(`nameList:${namesHour()}`, JSON.stringify(list)); } catch { /* ignore */ }
+  $("names-msg").textContent = `Saved ${list.length} names ✔ Now pick each student's name in the list above.`;
+  whoRefresh();
+};
+let whoRefresh: () => void = () => {};
+
 function show(c: string, expires: number) {
   code = c;
   try { localStorage.setItem("hostCode", c); } catch { /* ignore */ }
@@ -55,26 +88,39 @@ function show(c: string, expires: number) {
   gcSession(c);
   void shareSets();
   $("code").textContent = c;
+  showNames();
+  void sendNames();
   const t = new Date(expires).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   $("ends").textContent = `Ends at ${t}.`;
   stops.forEach((f) => f());
   stops = [
-    onValue(ref(db, `sessions/${c}/who`), (s) => {
+    onValue(ref(db, `sessions/${c}/who`), function whoCb(s) {
+      whoRefresh = () => whoCb(s);
       const who = (s.val() ?? {}) as Record<string, { n?: string; p?: string; b?: number; dx?: number; lv?: number }>;
       whoNow = who;
-      const list = Object.values(who).sort((a, b) => String(a.n).localeCompare(String(b.n)));
+      const list = Object.entries(who).sort((a, b) => String(a[1].n).localeCompare(String(b[1].n)));
       $("count").textContent = String(list.length);
       const ul = $("roster");
-      ul.replaceChildren(...list.map((w) => {
+      if (ul.contains(document.activeElement)) return;   // (picking a name: don't rebuild under the mouse)
+      const real = realNames();
+      ul.replaceChildren(...list.map(([uid, w]) => {
         const li = document.createElement("li");
         const n = document.createElement("strong");
         n.textContent = w.n || "Player";
+        // the real name (Real names box below): pick one for this student
+        const sel = document.createElement("select");
+        sel.className = "real-name";
+        sel.title = "This student's real name";
+        sel.append(Object.assign(document.createElement("option"), { value: "", textContent: real[uid] ? "— no name —" : "🏷️ Real name…" }));
+        for (const nm of [...new Set([...nameList(), ...(real[uid] ? [real[uid]] : [])])]) sel.append(Object.assign(document.createElement("option"), { value: nm, textContent: nm }));
+        sel.value = real[uid] ?? "";
+        sel.onchange = () => { sel.blur(); setRealName(uid, sel.value); };
         const p = document.createElement("span");
         p.textContent = w.p || "";
         const st = document.createElement("span");
         st.className = "stats";
         if (w.dx != null) st.textContent = `🏅 ${w.b ?? 0} ${(w.b ?? 0) === 1 ? "seal" : "seals"} · 📖 ${w.dx} caught · ⭐ Lv ${w.lv ?? 0}`;
-        li.append(n, p, st);
+        li.append(n, sel, p, st);
         return li;
       }));
       if (!list.length) {

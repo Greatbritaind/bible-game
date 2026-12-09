@@ -77,6 +77,13 @@
           <div class="card roster-card">
             <div class="roster-head"><h2>In the class</h2><span id="count" class="count">0</span></div>
             <ul id="roster" class="roster"></ul>
+            <details class="names-box">
+              <summary>🏷️ Real names</summary>
+              <p class="note small">Type this class hour's names, one per line. Then pick each student's real name in the list above. The game uses that name for them from then on, every class, on that Chromebook.</p>
+              <textarea id="names-list" rows="6" placeholder="One name per line"></textarea>
+              <button id="names-save" type="button">Save names</button>
+              <p id="names-msg" class="note small"></p>
+            </details>
             <button id="end" class="end">End session</button>
             <p class="note small">Ending the session saves everyone's game and locks it.</p>
           </div>

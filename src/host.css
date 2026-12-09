@@ -218,3 +218,7 @@ dialog.extra-dlg::backdrop { background: rgba(43,36,24,.55); }
 .wolf-map-tabs button { padding: 4px 10px; font-size: 14px; }
 .wolf-map-tabs button.on { background: #f2b33d; color: #1b2347; }
 .wolf-map { display: block; width: 100%; max-width: 720px; height: auto; image-rendering: pixelated; border-radius: 10px; background: #111; }
+.roster .real-name { margin-left: 8px; font: inherit; font-size: 14px; padding: 2px 4px; border-radius: 6px; max-width: 150px; }
+.names-box { margin: 10px 0; }
+.names-box summary { cursor: pointer; font-weight: 700; }
+.names-box textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; margin: 6px 0; }

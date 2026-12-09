@@ -131,7 +131,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   /** the game they pressed "Done" on the lobby screen for */
   let lobbyDone = (() => { try { return sessionStorage.getItem("wolfLobbyDone") ?? ""; } catch { return ""; } })();
   /** the name picked earlier in this class session (kept for every game) */
-  const keptName = () => { try { const v = JSON.parse(sessionStorage.getItem("wolfName2") ?? "null"); return v && v.code === play.classCode ? String(v.n ?? "") : ""; } catch { return ""; } };
+  const keptName = () => { if (play.realName) return play.realName.slice(0, 12); try { const v = JSON.parse(sessionStorage.getItem("wolfName2") ?? "null"); return v && v.code === play.classCode ? String(v.n ?? "") : ""; } catch { return ""; } };
   let nameView = "";
   const nameIn = Object.assign(document.createElement("input"), { type: "text", maxLength: 12, placeholder: "Your name", className: "wolf-name-in", autocomplete: "off", spellcheck: false });
   const nameGo = Object.assign(document.createElement("button"), { type: "button", className: "wolf-vote", textContent: "OK" });
