@@ -1,0 +1,102 @@
+import json, random
+random.seed(28)
+# each question: text, right answer, then 3 wrong ones
+SETS = [
+ ("lesson-2.8a", "2.8a Jacob and Esau", "Old Testament", [
+  ("Who did Isaac marry?", "Rebekah", "Rachel", "Leah", "Sarah"),
+  ("Who were Isaac's parents?", "Abraham and Sarah", "Jacob and Leah", "Adam and Eve", "Laban and Rebekah"),
+  ("Jacob and Esau were...", "Twins", "Cousins", "Friends", "Uncle and nephew"),
+  ("Which brother was born first (the older one)?", "Esau", "Jacob", "Laban", "Isaac"),
+  ("Which son was Rebekah's favorite?", "Jacob", "Esau", "Laban", "Abraham"),
+  ("Which son was Isaac's favorite?", "Esau", "Jacob", "Laban", "Joseph"),
+  ("What did Esau love to do?", "Hunt outdoors", "Stay home", "Fish on the lake", "Build houses"),
+  ("What was Jacob like?", "A homebody who stayed near the tents", "A rough hunter", "A soldier", "A sailor"),
+  ("Having the birthright meant one day you would...", "Lead the family and run its money", "Get a new name", "Leave home forever", "Become a priest"),
+  ("Why couldn't Isaac tell his sons apart?", "He was old and almost blind", "It was too dark", "He was asleep", "He was far away"),
+  ("What did Isaac ask Esau to do before the blessing?", "Hunt and make him a meal", "Build an altar", "Find a wife", "Feed the sheep"),
+  ("Who came up with the plan to trick Isaac?", "Rebekah", "Jacob", "Laban", "Esau"),
+  ("What did Jacob put on his arms and neck?", "Hairy animal skins", "Mud", "Bandages", "Gold bracelets"),
+  ("What did Jacob tell his father?", "\"Father, it's me... Esau\"", "\"Father, it's me, Jacob\"", "\"I am your servant\"", "\"I found a lost sheep\""),
+  ("How did Esau feel when he found out?", "Very angry", "Happy", "Sleepy", "Proud"),
+  ("Where did Jacob run to?", "His uncle Laban's house", "Egypt", "Jerusalem", "Esau's tent"),
+  ("Laban was Rebekah's...", "Brother", "Father", "Son", "Servant"),
+  ("Who did Jacob want to marry?", "Rachel", "Leah", "Rebekah", "Sarah"),
+  ("How many years did Jacob first agree to work for Laban?", "7", "1", "3", "40"),
+  ("Who did Laban trick Jacob into marrying first?", "Leah, Rachel's sister", "Rebekah", "Sarah", "Esau's wife"),
+  ("How many more years did Jacob work so he could marry Rachel?", "7 more", "1 more", "2 more", "20 more"),
+  ("Jacob tricked his father. Who tricked Jacob later?", "Laban", "Esau", "Isaac", "Rachel"),
+  ("Which wife was Jacob's favorite?", "Rachel", "Leah", "Rebekah", "Sarah"),
+ ]),
+ ("lesson-2.7", "2.7 Herod's Atrocities", "New Testament", [
+  ("Matthew wrote his Gospel mostly for...", "Jewish readers", "Romans", "Greeks", "Egyptians"),
+  ("In Matthew's Gospel, the angel comes to Joseph...", "In dreams", "At the temple", "In the desert", "On a mountain"),
+  ("Who came from the east looking for the child?", "The magi (wise men)", "Shepherds", "Roman soldiers", "Fishermen"),
+  ("What did the magi see that led them?", "A star", "A cloud", "A rainbow", "A fire"),
+  ("Who did the magi say they were looking for?", "The child born king of the Jews", "A lost lamb", "A new high priest", "Caesar's son"),
+  ("How did King Herod feel when he heard about the new king?", "Frightened", "Happy", "Bored", "Thankful"),
+  ("Where was the Messiah supposed to be born?", "Bethlehem", "Nazareth", "Rome", "Capernaum"),
+  ("What did Herod tell the magi to do?", "Find the child and tell him where", "Bring the child to Rome", "Go home right away", "Stay in Jerusalem"),
+  ("What gifts did the magi give?", "Gold, frankincense, and myrrh", "Bread, fish, and wine", "Sheep and goats", "Silver coins"),
+  ("Why didn't the magi go back to Herod?", "They were warned in a dream", "They got lost", "Herod was asleep", "The star told them"),
+  ("Where did Joseph take Mary and Jesus to be safe?", "Egypt", "Rome", "Babylon", "Jericho"),
+  ("When did Joseph leave with Mary and Jesus?", "At night", "At noon", "On the Sabbath", "After a year"),
+  ("What did Herod order when the magi tricked him?", "All children in Bethlehem two and under to be killed", "A big feast", "The magi to be found", "A new temple"),
+  ("By religion Herod was Jewish. Politically, he worked for...", "Rome", "Egypt", "Greece", "Persia"),
+  ("Which words describe Herod at the end of his life?", "Paranoid and brutal", "Kind and calm", "Humble and gentle", "Brave and fair"),
+  ("Which ruler in Exodus also tried to kill baby boys?", "Pharaoh", "King David", "Caesar", "Moses"),
+  ("Matthew shows Jesus as a new...", "Moses", "Pharaoh", "Herod", "Abraham"),
+  ("Israel spent 40 years in the desert. Jesus spent 40...", "Days", "Years", "Weeks", "Months"),
+  ("Israel went to Egypt to escape a famine. Jesus' family went to escape...", "Herod", "A flood", "A famine", "Wild animals"),
+  ("How does Matthew begin and end his book?", "With innocent people suffering (Herod and the cross)", "With a wedding", "With a battle", "With a big party"),
+  ("Why would Matthew tell such a sad story?", "Evil will try to stop Jesus, but the good news grows anyway", "To scare kids", "To make Herod look good", "It's not in Matthew"),
+  ("At Christmas, God became...", "A baby who needed help", "A powerful king", "A Roman soldier", "A wise man"),
+ ]),
+ ("lesson-2.4b", "2.4 Can God Suffer? Part 2", "Theology", [
+  ("Finish the prayer: \"Lord, make me an instrument of your...\"", "Peace", "Power", "Kingdom", "Glory"),
+  ("\"Where there is hatred, let me sow...\"", "Love", "Peace", "Hope", "Joy"),
+  ("\"Where there is darkness, let me sow...\"", "Light", "Joy", "Faith", "Pardon"),
+  ("The classic view that God can't suffer came partly from...", "Greek thinking", "Egyptian stories", "Roman law", "Modern science"),
+  ("View 2 speaks of God as a fellow sufferer who...", "Understands", "Punishes", "Forgets", "Stays far away"),
+  ("Why were many people doubtful of View 2 at first?", "Most Christians in history didn't think this way", "It was in the Bible", "It came from Rome", "It was too old"),
+  ("Abraham Heschel showed that the Old Testament shows God...", "Sharing in Israel's hurt", "Never caring about Israel", "Being unable to feel", "Leaving Israel alone"),
+  ("View 2 asks: Can someone really love without sharing in...", "Suffering and feelings", "Money", "Power", "Food"),
+  ("Who wrote The Crucified God?", "Jürgen Moltmann", "Abraham Heschel", "Saint Francis", "Saint Paul"),
+  ("The Crucified God came out in...", "1972", "1572", "1072", "2002"),
+  ("Moltmann said a God who cannot suffer is...", "Poorer than any human", "Stronger than any human", "Perfect", "Easy to understand"),
+  ("Moltmann said God can't be forced to change, but God...", "Chose to suffer", "Never suffers", "Changes every day", "Forgets us"),
+  ("Moltmann: \"The one who cannot suffer cannot... either.\"", "Love", "Speak", "Rule", "Win"),
+  ("Philippians 2: Christ emptied himself, taking the form of a...", "Slave (servant)", "King", "Angel", "Lion"),
+  ("Philippians 2: He was obedient to the point of...", "Death on a cross", "Becoming king", "Leaving Israel", "Running away"),
+  ("View 2 says God can be moved by you because...", "God wants to be", "God has to be", "God is weak", "God is confused"),
+  ("In View 2, God identifies with...", "All who suffer and die", "Only kings", "Only priests", "No one"),
+ ]),
+ ("lesson-3.3", "3.3 God's Limits?", "Theology", [
+  ("What is a limit?", "A point you can't go past", "A kind of prayer", "A Bible book", "A type of angel"),
+  ("This lesson asks a big question. What is it?", "Does God have any limits?", "Who wrote Genesis?", "Where was Jesus born?", "How old is the earth?"),
+  ("When did people start to study the idea that God limits himself?", "The 1800s", "The 1100s", "The 1500s", "The 2000s"),
+  ("What led people to think God might limit himself?", "Jesus (Christ)", "The weather", "The stars", "The Roman Empire"),
+  ("In Jesus, God set aside his super powers (like knowing everything). What did he keep?", "His love and goodness", "His crown", "His throne", "Nothing at all"),
+  ("Which of these is one of God's powers that Jesus set aside?", "Being everywhere at once", "Being loving", "Being holy", "Being good"),
+  ("Which of these did Jesus keep?", "Being holy", "Knowing everything", "Being everywhere", "Having all power"),
+  ("Gottfried Thomasius said that in Christ, God set aside...", "His divine powers", "His love", "His holiness", "His kindness"),
+  ("Charles Gore said that as a human, Jesus...", "Did not know everything", "Knew everything", "Was never hungry", "Could not feel pain"),
+  ("Why talk about Jesus in a lesson about God's limits?", "Who Jesus is shows us who God is", "Jesus was a king", "Jesus wrote the Bible", "It's a mistake"),
+  ("Who was Dietrich Bonhoeffer?", "A pastor who stood up to the Nazis", "A Roman soldier", "A king of Israel", "A Greek writer"),
+  ("What happened to Bonhoeffer?", "He was put in prison and killed in 1945", "He became a king", "He sailed to America", "He wrote the book of Acts"),
+  ("Bonhoeffer was accused of a plan against whom?", "Hitler", "Caesar", "Pharaoh", "Herod"),
+  ("Bonhoeffer wrote: \"Only the ___ God can help.\"", "Suffering", "Angry", "Faraway", "Sleeping"),
+  ("Bonhoeffer said God is with us by being...", "Weak and powerless on the cross", "Rich and famous", "Far away in the sky", "Angry and loud"),
+  ("What kind of God is this lesson about?", "A God who stands with people who are weak", "A bully who rules by force", "A God who doesn't care", "A God who is far away"),
+  ("What kind of God is this NOT?", "A tyrant (a cruel ruler)", "Loving", "Close to us", "Kind"),
+ ]),
+]
+out = []
+for sid, title, cls, qs in SETS:
+    items = []
+    for q, right, *wrong in qs:
+        c = [right] + wrong
+        random.shuffle(c)
+        items.append({"q": q, "c": c, "a": c.index(right)})
+    out.append({"id": sid, "title": title, "cls": cls, "qs": items})
+json.dump({"note": "Ready-made question sets from Britain's lesson slides. The teacher's page adds each one once (to its class); deleting one there keeps it deleted.", "sets": out}, open("/home/claude/bible-player/public/lesson_sets.json", "w"), indent=1, ensure_ascii=False)
+for s in out: print(s["title"], len(s["qs"]), max(len(x) for q in s["qs"] for x in q["c"]), max(len(q["q"]) for q in s["qs"]))
