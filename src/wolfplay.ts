@@ -58,6 +58,11 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let summaryFor = "";
   let news = "";
   let newsTimer = 0;
+  let newsQuiet = false;
+  /** "Who am I?": the secret part of the box shows until this time (then hides again) */
+  let peekUntil = 0;
+  let peekTimer = 0;
+  const PEEK_MS = 5000;
   let spoken = "";
   const paid = new Set<string>();
 
@@ -67,11 +72,13 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   const awake = (g: WolfGame, uid: string) => !!g.sealed[uid] && !g.asleep[uid];
   const myTasks = () => Object.keys(acts.tasks).length;
   const save = () => { if (gid) void play.wolfActs(gid, acts); };
-  const tell = (t: string) => {
+  /** quiet: a wolf's secret (shown inside "Who am I?", never read out loud) */
+  const tell = (t: string, quiet = false) => {
     news = t;
+    newsQuiet = quiet;
     clearTimeout(newsTimer);
     newsTimer = window.setTimeout(() => { news = ""; render(); }, 6000);
-    voice.say(t.replace(/[^\p{L}\p{N}\s!.,'?]/gu, ""));
+    if (!quiet) voice.say(t.replace(/[^\p{L}\p{N}\s!.,'?]/gu, ""));
     render();
   };
   const say = (k: string, t: string) => { if (spoken !== k) { spoken = k; voice.say(t); } };
@@ -98,11 +105,11 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (summaryFor && summaryFor !== g.id) { card.hidden = true; summaryFor = ""; }
     for (const k of Object.keys(workDone)) delete workDone[k];
     stopWork("");
-    // a new name every game (so nobody can tell who's who from last game)
-    asked = "";
+    // the same name all class long (picked once; kept for every game in this class session)
+    const kept = keptName();
+    asked = kept;
     nameIn.value = "";
-    nameMsg.textContent = "";
-    lastName = (() => { try { return sessionStorage.getItem("wolfName") ?? ""; } catch { return ""; } })();
+    nameMsg.textContent = kept ? "Checking..." : "";
     locker.refresh();
     // came back after a reload: what they already did this game still counts (jobs done, score...)
     const old = await play.wolfActsGet(g.id);
@@ -110,7 +117,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       acts = { ...emptyActs(play.myName), ...old, tasks: { ...(old.tasks ?? {}) } };
       // (the long job parts and the helping spots aren't kept: those start over)
     }
-    await play.wolfKey(g.id, key, "");
+    await play.wolfKey(g.id, key, kept);
   }
 
   // ---- picking a name for this game (no two alike; the teacher's page checks)
@@ -121,8 +128,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let cardClose: (() => void) | null = null;
   /** the game they pressed "Done" on the lobby screen for */
   let lobbyDone = (() => { try { return sessionStorage.getItem("wolfLobbyDone") ?? ""; } catch { return ""; } })();
-  /** the name used last game: they pick a different one */
-  let lastName = "";
+  /** the name picked earlier in this class session (kept for every game) */
+  const keptName = () => { try { const v = JSON.parse(sessionStorage.getItem("wolfName2") ?? "null"); return v && v.code === play.classCode ? String(v.n ?? "") : ""; } catch { return ""; } };
   let nameView = "";
   const nameIn = Object.assign(document.createElement("input"), { type: "text", maxLength: 12, placeholder: "Your name", className: "wolf-name-in", autocomplete: "off", spellcheck: false });
   const nameGo = Object.assign(document.createElement("button"), { type: "button", className: "wolf-vote", textContent: "OK" });
@@ -135,9 +142,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const n = cleanName(nameIn.value);
     if (!n) return;
     if (!nameOk(n)) { nameMsg.textContent = "Use 2 to 12 letters or numbers."; return; }
-    if (lastName && n.toLowerCase() === lastName.toLowerCase()) { nameMsg.textContent = "Pick a new name. You used that one last game!"; nameIn.value = ""; return; }
     asked = n;
-    try { sessionStorage.setItem("wolfName", n); } catch { /* ignore */ }
+    try { sessionStorage.setItem("wolfName2", JSON.stringify({ code: play.classCode, n })); } catch { /* ignore */ }
     nameMsg.textContent = "Checking...";
     void play.wolfKey(gid, key, n);
     $<HTMLCanvasElement>("screen")?.focus();
@@ -236,8 +242,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (text === "sheep") role = "sheep";
     else if (text.startsWith("wolf")) { role = "wolf"; mates = text.split("|")[1]?.split(",").filter(Boolean) ?? []; }
     else role = "late";   // (couldn't open it: a new key after a reload)
-    if (role === "sheep") say(`role${g.id}`, "You are a sheep. Do your tasks, and watch out for wolves!");
-    if (role === "wolf") say(`role${g.id}`, "You are a wolf. Keep it secret!");
+    // (the role is never read out loud: classmates sit close. "Who am I?" shows it.)
+    say(`role${g.id}`, "Your secret role is ready. Click Who am I to see it.");
     render();
   }
 
@@ -276,7 +282,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const quest = p("wolf-card-q", q.q);
     const list = document.createElement("div");
     list.className = "wolf-card-answers";
-    const msg = p("wolf-card-msg", inline ? `Each right answer moves the job forward. ${LONG_STEPS} to finish!` : role === "wolf" ? "Look busy! A right answer charges you up." : "Answer right to finish this task.");
+    const msg = p("wolf-card-msg", inline ? `Each right answer moves the job forward. ${LONG_STEPS} to finish!` : "Answer right to finish this task.");
     let right = false;
     let answered = false;
     const close = () => { cardOpen = false; card.hidden = true; if (inline) inline(right, answered); else play.gcClosed(false); $<HTMLCanvasElement>("screen")?.focus(); render(); };
@@ -297,7 +303,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
           if (inline) msg.textContent = `✔ Right! ${Math.min(LONG_STEPS, (workDone[station] ?? 0) + 1)}/${LONG_STEPS} +1 ⭐`;
           else if (role === "wolf") {
             charge = Math.min(CHARGE_NEEDED, charge + 1);
-            msg.textContent = (charge >= CHARGE_NEEDED ? "✔ Right! ⚡ Fully charged. Find a sheep..." : `✔ Right! ⚡ ${charge}/${CHARGE_NEEDED}`) + " +1 ⭐";
+            msg.textContent = "✔ Right! +1 ⭐";   // (the charge shows in "Who am I?")
           } else if (helping) {
             acts.help = (acts.help ?? 0) + 1;
             helpedAt.add(station);
@@ -429,18 +435,18 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       return;
     }
     if (role !== "wolf") { tell(`👋 Hi, ${name(target)}!`); return; }
-    if (mates.includes(target)) { tell(`🐺 ${name(target)} is a wolf too!`); return; }
+    if (mates.includes(target)) { tell(`🐺 ${name(target)} is a wolf too!`, true); return; }
     if (!awake(g, target)) return;
     const now = play.now();
-    if (now < g.calm || now < coolUntil) { tell(`⏳ Wait ${Math.ceil((Math.max(g.calm, coolUntil) - now) / 1000)} seconds before you scatter again.`); return; }
-    if (charge < CHARGE_NEEDED) { tell(`⚡ Not charged yet (${charge}/${CHARGE_NEEDED}). Answer questions at the work spots!`); return; }
+    if (now < g.calm || now < coolUntil) { tell(`⏳ Wait ${Math.ceil((Math.max(g.calm, coolUntil) - now) / 1000)} seconds before you scatter again.`, true); return; }
+    if (charge < CHARGE_NEEDED) { tell(`⚡ Not charged yet (${charge}/${CHARGE_NEEDED}). Answer questions at the work spots!`, true); return; }
     charge = 0;
     coolUntil = now + (owned.has("paws") ? QUICK_COOLDOWN_MS : SCATTER_COOLDOWN_MS);
     acts.tag = { seq: acts.tag.seq + 1, to: target };
     scatters++;
     play.wolfPounce();
     save();
-    tell(`🐺 You scattered ${name(target)}!`);
+    tell(`🐺 You scattered ${name(target)}!`, true);
   };
   play.onWolfAlarm = () => {
     const g = w();
@@ -488,11 +494,11 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
         const gg = w();
         const others = gg ? Object.keys(gg.sealed).filter((u) => u !== me() && awake(gg, u) && !mates.includes(u)) : [];
         const who = others[Math.floor(Math.random() * others.length)];
-        if (who) { play.disguiseAs(name(who), 20000); tell(`🧥 For 20 seconds you look like ${name(who)}!`); }
+        if (who) { play.disguiseAs(name(who), 20000); tell(`🧥 For 20 seconds you look like ${name(who)}!`, true); }
       } else if (id === "blackout") {
         acts.blackout = { seq: (acts.blackout?.seq ?? 0) + 1 };
         save();
-        tell("🌑 Lights out! The sheep can't see for 15 seconds. You still can.");
+        tell("🌑 Lights out! The sheep can't see for 15 seconds. You still can.", true);
       } else {
         if (id === "bell") { alarmsLeft++; acts.bells++; save(); }
         if (id === "paws") { acts.quick = true; save(); }
@@ -611,8 +617,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (mk !== marksSent) { marksSent = mk; play.wolfMarks(marks); }
     if (!on) return;
     const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
-    const L: HTMLElement[] = [p("wolf-jobs-title", role === "wolf" ? "🐺 Pretend jobs" : "📋 Your jobs")];
-    if (role === "wolf") L.push(p("wolf-jobs-note", "You don't have to do these. Use them to look busy (right answers charge you up)."));
+    const L: HTMLElement[] = [p("wolf-jobs-title", "📋 Your jobs")];
     const ul = document.createElement("ul");
     for (const j of myJobs) {
       const st = STATIONS.find((s) => s.name === j)!;
@@ -625,7 +630,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     }
     L.push(ul);
     if (helping) L.push(p("wolf-jobs-note", `✔ All done! Now help at any ❗ spot to fill the class bar (helped ${acts.help ?? 0}).`));
-    else if (role === "sheep") L.push(p("wolf-jobs-note", "Go to a ❗ and press the action button. ⏳ = long job (4 questions)."));
+    else L.push(p("wolf-jobs-note", "Go to a ❗ and press the action button. ⏳ = long job (4 questions)."));
     jobsBox.replaceChildren(...L);
   }
 
@@ -781,24 +786,43 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       const r = g.result;
       L.push(p("corners-q", r?.skipped ? "🤷 Nobody was sent out." : `${r?.name ?? ""} was voted out.`));
       revealVote(`${g.id}:${g.meeting?.id ?? ""}`, r);
-    } else if (role === "sheep") {
-      L.push(p("corners-q", ghost ? "👻 You're asleep (a ghost)" : "🐑 You're a SHEEP"));
-      L.push(p("corners-note", ghost ? "Keep doing tasks to help the sheep win!" : "Do the jobs on your list (bottom left): look for the yellow ! marks. Find someone asleep? Face them and press the action button. Spend ⭐ at the market tent."));
-      L.push(p("corners-time", `Your tasks: ${myTasks()}/${TASKS_EACH}${myTasks() >= TASKS_EACH ? ` · helping ${acts.help ?? 0}` : ""} · ⭐ ${stars} · 📢 ${Math.min(alarmCharge, ALARM_CHARGE)}/${ALARM_CHARGE}`), bar());
-      if (myTasks() >= TASKS_EACH && !ghost) L.push(p("corners-note", "Your jobs are done! Keep working at any spot to help fill the class bar."));
-    } else if (role === "wolf") {
-      L.push(p("corners-q", ghost ? "🐺 You were sent out." : "🐺 You're a WOLF (secret!)"));
-      if (!ghost) {
-        const wait = Math.max(g.calm, coolUntil) - now;
-        L.push(p("corners-note", "Answer questions at the work spots to charge up. Then face a sheep and press the action button. Don't get caught!"));
-        L.push(p("corners-time", `⚡ ${charge}/${CHARGE_NEEDED} · ⭐ ${stars}${wait > 0 ? ` · ⏳ ${Math.ceil(wait / 1000)}s` : charge >= CHARGE_NEEDED ? " · Ready!" : ""}`));
-        if (mates.length) L.push(p("corners-note", `Other wolves: ${mates.map(name).join(", ")}`));
+    } else if (role === "sheep" || role === "wolf") {
+      // The role stays hidden (classmates sit right next to each other): "Who am I?" shows it for a few seconds.
+      const peek = now < peekUntil;
+      const who = Object.assign(document.createElement("button"), { type: "button", className: `wolf-whoami${peek ? " on" : ""}`, textContent: peek ? "🙈 Hide" : "❓ Who am I?" });
+      who.onclick = () => {
+        peekUntil = peek ? 0 : play.now() + PEEK_MS;
+        clearTimeout(peekTimer);
+        if (!peek) peekTimer = window.setTimeout(() => { peekUntil = 0; render(); }, PEEK_MS + 50);
+        render();
+        $<HTMLCanvasElement>("screen")?.focus();
+      };
+      L.push(who);
+      if (peek) {
+        const sec = document.createElement("div");
+        sec.className = "wolf-secret";
+        const q = (cls: string, t: string) => sec.append(p(cls, t));
+        if (role === "sheep") {
+          q("corners-q", ghost ? "👻 You're asleep (a ghost sheep)" : "🐑 You're a SHEEP");
+          q("corners-note", ghost ? "Keep doing tasks to help the sheep win!" : "Do the jobs on your list. Find someone asleep? Face them and press the action button.");
+          q("corners-time", `Your tasks: ${myTasks()}/${TASKS_EACH}${myTasks() >= TASKS_EACH ? ` · helping ${acts.help ?? 0}` : ""}`);
+        } else {
+          q("corners-q", ghost ? "🐺 You were a wolf (sent out)" : "🐺 You're a WOLF (secret!)");
+          if (!ghost) {
+            const wait = Math.max(g.calm, coolUntil) - now;
+            q("corners-note", "Your jobs are pretend: answer questions at them to charge up. Then face a sheep and press the action button.");
+            q("corners-time", `⚡ ${charge}/${CHARGE_NEEDED}${wait > 0 ? ` · ⏳ ${Math.ceil(wait / 1000)}s` : charge >= CHARGE_NEEDED ? " · Ready!" : ""}`);
+            if (mates.length) q("corners-note", `Other wolves: ${mates.map(name).join(", ")}`);
+          }
+        }
+        if (news && newsQuiet) q("corners-news", news);
+        L.push(sec);
       }
-      L.push(bar());
+      L.push(p("corners-time", `⭐ ${stars} · 📢 ${Math.min(alarmCharge, ALARM_CHARGE)}/${ALARM_CHARGE}`), bar());
     } else {
       L.push(p("corners-q", "Opening your secret role..."));
     }
-    if (news) L.push(p("corners-news", news));
+    if (news && !newsQuiet) L.push(p("corners-news", news));
     box.replaceChildren(...L);
     look();
     drawJobs(g);
@@ -834,17 +858,14 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
         if (ghost) { text = "Ghosts can't call meetings"; off = true; } else text = "Report: call a meeting";
       } else if (near.startsWith("task:")) {
         const st = near.slice(5);
-        if (role === "wolf") text = ghost ? "" : `Look busy: ${st}`;
+        if (role === "wolf") text = ghost ? "" : `Do your job: ${st}`;
         else if (helping) { if (acts.tasks[st] || helpedAt.has(st)) { text = "You already helped here"; off = true; } else text = `Help out: ${st}`; }
         else if (!myJobs.includes(st)) { text = "Not one of your jobs"; off = true; }
         else if (acts.tasks[st]) { text = `Done: ${st} ✔`; off = true; }
         else text = `Do your job: ${st}`;
       } else if (near === "well") text = "The well: draw water or ring the alarm";
       else if (near === "shop") text = "Market tent: spend your ⭐";
-      else if (near === "player" && role === "wolf" && !ghost) {
-        const wait = Math.max(g.calm, coolUntil) - play.now();
-        if (charge >= CHARGE_NEEDED && wait <= 0) text = "Scatter this sheep";
-      }
+      else if (near === "player" && !ghost) text = "Say hi 👋";   // (the same for everyone: a wolf's press scatters when ready)
     }
     const k = `${text}|${off}`;
     promptEl.hidden = !text;

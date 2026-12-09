@@ -118,6 +118,14 @@ export class WolfHost {
         const all = ready.length >= Math.max(3, this.o.expected());
         if (ready.length >= 3 && (now >= g.ends || (all && now >= g.ends - JOIN_MS + 5000))) await this.deal(ready);
         else if (now >= g.ends + 60000 && ready.length < 3) { this.say("Not enough students joined (it needs 3 or more)."); await this.finish(""); }
+      }
+      // anyone who was here but not ready when the roles were handed out (no name yet, still
+      // walking in...) or whose key came in later: a sheep, with jobs like everyone else
+      if (g.state !== "join" && g.state !== "done") {
+        for (const u of Object.keys(this.keys)) if (!this.roles[u]) await this.lateSheep(u, this.g.names[u] ?? "");
+      }
+      if (g.state === "join") {
+        // (handled above)
       } else if (g.state === "meeting" && g.meeting && now >= g.meeting.talkEnds) {
         g.state = "vote";
         await this.write();

@@ -1106,3 +1106,6 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .corners.wolves.lobby .wolf-skin { zoom: 1.5; }
 .corners.wolves.lobby .wolf-name-in { font-size: 24px; }
 .lobby-done { display: block; margin: 12px auto 0; font-size: 22px; padding: 10px 40px; }
+.wolf-whoami { pointer-events: auto; display: block; width: 100%; margin: 6px 0; padding: 10px 12px; font: inherit; font-size: 20px; font-weight: 800; color: #1b2347; background: #f2b33d; border: 3px solid #1b2347; border-radius: 10px; box-shadow: 3px 3px 0 rgba(0,0,0,.3); cursor: pointer; }
+.wolf-whoami.on { background: #ddd6c4; }
+.wolf-secret { margin: 4px 0 8px; padding: 8px 10px; background: rgba(27,35,71,.08); border: 2px dashed #1b2347; border-radius: 10px; }
