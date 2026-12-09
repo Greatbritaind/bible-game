@@ -98,6 +98,10 @@ export type ShopItem = "lantern" | "bell" | "shoes" | "cloak" | "paws" | "blacko
 /** Blackout (wolves): the sheep's lights flicker, then go out; the wolves still see */
 export const BLACKOUT_FLICKER_MS = 3000;
 export const BLACKOUT_MS = 15000;
+/** a wolf who was voted out keeps answering: every this many right answers... */
+export const HAUNT_EVERY = 3;
+/** ...the sheep's lights flicker, then go out this long (short: a ghost's trick, not a Blackout) */
+export const HAUNT_DARK_MS = 3000;
 export const SHOP: { id: ShopItem; name: string; price: number; who: "sheep" | "wolf" | "all"; what: string }[] = [
   { id: "shoes", name: "👟 Running shoes", price: 2, who: "all", what: "Walk faster for the rest of the game." },
   { id: "lantern", name: "🏮 Lantern", price: 3, who: "sheep", what: "A bigger light: see farther in the dark." },
@@ -156,12 +160,14 @@ export interface WolfActs {
   quick: boolean;
   /** Blackouts bought (each one turns the sheep's lights off once) */
   blackout: { seq: number };
+  /** a ghost wolf's flicker (every HAUNT_EVERY right answers) */
+  haunt?: { seq: number };
   /** questions answered right / answered (shown at the end) */
   score: { r: number; n: number };
   /** helping jobs done after their own 4 (each adds one to the class bar) */
   help: number;
 }
-export const emptyActs = (n: string): WolfActs => ({ ok: true, n, tasks: {}, tag: { seq: 0, to: "" }, report: { seq: 0, body: "" }, alarm: { seq: 0 }, vote: { meeting: "", to: "" }, bells: 0, quick: false, blackout: { seq: 0 }, score: { r: 0, n: 0 }, help: 0 });
+export const emptyActs = (n: string): WolfActs => ({ ok: true, n, tasks: {}, tag: { seq: 0, to: "" }, report: { seq: 0, body: "" }, alarm: { seq: 0 }, vote: { meeting: "", to: "" }, bells: 0, quick: false, blackout: { seq: 0 }, haunt: { seq: 0 }, score: { r: 0, n: 0 }, help: 0 });
 
 // ---------------------------------------------------------------- sealing roles
 // A simple lock: the text XOR a stream made from SHA-256(key + counter). Good enough to keep a

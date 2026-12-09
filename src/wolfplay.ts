@@ -5,7 +5,7 @@ import type { ClassPlay } from "./mp";
 import { escapeCloses, makeMinimizable } from "./boxes";
 import { WOLF_SKINS } from "./wolfskins";
 import { Locker, PACK_PRICE, lookName, lookPic, showPack } from "./locker";
-import { ALARM_CHARGE, BLACKOUT_FLICKER_MS, CHARGE_NEEDED, HELP_MAX, LONG_STEPS, QUICK_COOLDOWN_MS, STATIONS, isLong, jobsFor, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
+import { ALARM_CHARGE, BLACKOUT_FLICKER_MS, CHARGE_NEEDED, HAUNT_EVERY, HELP_MAX, LONG_STEPS, QUICK_COOLDOWN_MS, STATIONS, isLong, jobsFor, cleanName, nameOk, SCATTER_COOLDOWN_MS, SHOP, TASKS_EACH, emptyActs, newKey, unseal, type ShopItem, type WolfActs, type WolfGame } from "./wolves";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const RIGHT_COINS = 3;
@@ -53,6 +53,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let owned = new Set<ShopItem>();
   let lookSent = "";
   let scatters = 0;
+  let haunt = 0;     // a ghost wolf's right answers toward the next flicker
   let myJobs: string[] = [];
   let marksSent = "";
   let summaryFor = "";
@@ -96,6 +97,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     alarmsLeft = 1;
     stars = 0;
     scatters = 0;
+    haunt = 0;
     alarmCharge = 0;
     myJobs = jobsFor(g.id, me());
     missed = [];
@@ -271,7 +273,6 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       tell(`That's not one of your jobs. Look at your list (the ❗ marks show where to go).`); play.gcClosed(false); return;
     }
     if (!inline && role === "sheep" && isLong(station) && (!acts.tasks[station] || helping)) { play.gcClosed(false); startWork(station); return; }
-    if (role === "wolf" && g.asleep[me()]) { tell("You were sent out. Watch the rest of the game!"); play.gcClosed(false); return; }
     if (!inline && !helping && role === "sheep" && acts.tasks[station]) { tell("✔ You already did this one. Find another work spot!"); play.gcClosed(false); return; }
     if (!g.qs.length) { play.gcClosed(false); return; }
     cardOpen = true;
@@ -301,7 +302,17 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
           stars++;
           alarmCharge++;
           if (inline) msg.textContent = `✔ Right! ${Math.min(LONG_STEPS, (workDone[station] ?? 0) + 1)}/${LONG_STEPS} +1 ⭐`;
-          else if (role === "wolf") {
+          else if (role === "wolf" && g.asleep[me()]) {
+            // a wolf who was voted out: every few right answers, the sheep's lights flicker
+            haunt++;
+            if (haunt >= HAUNT_EVERY) {
+              haunt = 0;
+              acts.haunt = { seq: (acts.haunt?.seq ?? 0) + 1 };
+              save();
+              tell("👻 You made the sheep's lights flicker!", true);
+            }
+            msg.textContent = "✔ Right! +1 ⭐";
+          } else if (role === "wolf") {
             charge = Math.min(CHARGE_NEEDED, charge + 1);
             msg.textContent = "✔ Right! +1 ⭐";   // (the charge shows in "Who am I?")
           } else if (helping) {
@@ -807,7 +818,11 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
           q("corners-note", ghost ? "Keep doing tasks to help the sheep win!" : "Do the jobs on your list. Find someone asleep? Face them and press the action button.");
           q("corners-time", `Your tasks: ${myTasks()}/${TASKS_EACH}${myTasks() >= TASKS_EACH ? ` · helping ${acts.help ?? 0}` : ""}`);
         } else {
-          q("corners-q", ghost ? "🐺 You were a wolf (sent out)" : "🐺 You're a WOLF (secret!)");
+          q("corners-q", ghost ? "👻🐺 You're a ghost wolf" : "🐺 You're a WOLF (secret!)");
+          if (ghost) {
+            q("corners-note", `You were voted out, but you can still help the wolves! Answer questions at the work spots: every ${HAUNT_EVERY} right answers make the sheep's lights flicker.`);
+            q("corners-time", `👻 ${haunt}/${HAUNT_EVERY}`);
+          }
           if (!ghost) {
             const wait = Math.max(g.calm, coolUntil) - now;
             q("corners-note", "Your jobs are pretend: answer questions at them to charge up. Then face a sheep and press the action button.");
@@ -858,7 +873,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
         if (ghost) { text = "Ghosts can't call meetings"; off = true; } else text = "Report: call a meeting";
       } else if (near.startsWith("task:")) {
         const st = near.slice(5);
-        if (role === "wolf") text = ghost ? "" : `Do your job: ${st}`;
+        if (role === "wolf") text = `Do your job: ${st}`;
         else if (helping) { if (acts.tasks[st] || helpedAt.has(st)) { text = "You already helped here"; off = true; } else text = `Help out: ${st}`; }
         else if (!myJobs.includes(st)) { text = "Not one of your jobs"; off = true; }
         else if (acts.tasks[st]) { text = `Done: ${st} ✔`; off = true; }

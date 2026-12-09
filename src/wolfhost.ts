@@ -3,7 +3,7 @@
 // decides who wins. The database calls come in through HostDB so this can be tested on its own.
 import { every } from "./ticker";
 import type { GCQuestion as GCQ } from "./mp";
-import { hideMazeJobs, MEET_GAP_MS, BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
+import { hideMazeJobs, MEET_GAP_MS, BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, HAUNT_DARK_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
 
 export interface HostDB {
   set(path: string, v: unknown): Promise<void>;
@@ -35,7 +35,7 @@ export class WolfHost {
   /** questions each student answered right / answered */
   scores: Record<string, { r: number; n: number }> = {};
   private keys: Record<string, string> = {};
-  private seen: Record<string, { tag: number; report: number; alarm: number; tasks: Set<string>; help: number; dark: number }> = {};
+  private seen: Record<string, { tag: number; report: number; alarm: number; tasks: Set<string>; help: number; dark: number; haunt?: number }> = {};
   private votes: Record<string, string> = {};
   private alarmsUsed = new Map<string, number>();
   private lastScatter: Record<string, number> = {};
@@ -223,6 +223,16 @@ export class WolfHost {
           if (this.roles[u] === "wolf" && this.awake(u) && !(g.dark && now < g.dark.until)) {
             g.dark = { id: now.toString(36), at: now, until: now + BLACKOUT_FLICKER_MS + BLACKOUT_MS };
             this.say(`🌑 ${this.nm(u)} turned out the lights.`);
+            changed = true;
+          }
+        }
+        // a wolf who was voted out: their right answers make the sheep's lights flicker
+        if ((a.haunt?.seq ?? 0) > (s.haunt ?? 0)) {
+          s.haunt = a.haunt!.seq;
+          const now = this.db.now();
+          if (this.roles[u] === "wolf" && !this.awake(u) && !(g.dark && now < g.dark.until)) {
+            g.dark = { id: now.toString(36), at: now, until: now + BLACKOUT_FLICKER_MS + HAUNT_DARK_MS };
+            this.say(`👻 ${this.nm(u)} (a ghost wolf) made the lights flicker.`);
             changed = true;
           }
         }
