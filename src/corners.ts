@@ -14,9 +14,9 @@ const RIGHT_COINS = 5;
 const WIN_COINS = 25;
 const FX_SECS = 5;
 const POWERS = [
-  { k: "slow", icon: "🐢", name: "Slow", cost: 1, hit: "slowed", note: "walks at half speed" },
-  { k: "freeze", icon: "❄️", name: "Freeze", cost: 2, hit: "froze", note: "can't move" },
-  { k: "shield", icon: "🛡️", name: "Shield", cost: 1, hit: "", note: "blocks the next one" },
+  { k: "slow", icon: "🐢", name: "Slow", cost: 3, hit: "slowed", note: "walks at half speed" },
+  { k: "freeze", icon: "❄️", name: "Freeze", cost: 5, hit: "froze", note: "can't move" },
+  { k: "shield", icon: "🛡️", name: "Shield", cost: 2, hit: "", note: "blocks the next one" },
 ] as const;
 
 export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void }, label: (t: string) => string) {
