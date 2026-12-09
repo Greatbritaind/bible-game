@@ -710,11 +710,41 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     }
   }
 
+  // ---- the teacher watching: what's going on (no role, no jobs, the lights stay on)
+  function watchView(g: WolfGame) {
+    const p = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
+    const now = play.now();
+    const secs = (t: number) => Math.max(0, Math.ceil((t - now) / 1000));
+    inGame(g.state !== "done");
+    jobsBox.hidden = true;
+    if (marksSent !== "[]") { marksSent = "[]"; play.wolfMarks([]); }
+    if (lookSent !== "0|false") { lookSent = "0|false"; play.wolfLook(0, false); }
+    box.hidden = false;
+    box.classList.remove("lobby");
+    box.classList.toggle("side", g.state !== "result");
+    const pct = g.tasksGoal ? Math.min(100, Math.round((g.tasksDone / g.tasksGoal) * 100)) : 0;
+    const bar = document.createElement("div");
+    bar.className = "wolf-bar";
+    const fill = document.createElement("span");
+    fill.style.width = `${pct}%`;
+    bar.append(fill, Object.assign(document.createElement("b"), { textContent: `Sheep's tasks ${pct}%` }));
+    const L: HTMLElement[] = [p("corners-title", "🐺🐑 Wolves Among the Sheep"), p("corners-q", "👀 Teacher view")];
+    if (g.state === "join") L.push(p("corners-note", "Students are picking names and characters."));
+    else if (g.state === "meeting") L.push(p("corners-q", `📢 Meeting! ${g.meeting?.why ?? ""}`), p("corners-time", `Voting in ${secs(g.meeting?.talkEnds ?? 0)}s`));
+    else if (g.state === "vote") L.push(p("corners-time", `🗳️ Voting · ${secs(g.meeting?.voteEnds ?? 0)}s left`));
+    else if (g.state === "result") { L.push(p("corners-q", g.result?.skipped ? "🤷 Nobody was sent out." : `${g.result?.name ?? ""} was voted out.`)); revealVote(`${g.id}:${g.meeting?.id ?? ""}`, g.result); }
+    else if (g.state === "done") L.push(p("corners-q", g.winner ? `Game over: the ${g.winner} win!` : "Game over."));
+    else L.push(p("corners-note", "The game is on."));
+    L.push(bar);
+    box.replaceChildren(...L);
+  }
+
   // ---- the box
   function render() {
     const g = w();
     revealCheck(g && play.joined ? g : null);
     if (!g || !play.joined || !g.map) { inGame(false); box.hidden = true; card.hidden = true; count.hidden = true; jobsBox.hidden = true; if (marksSent !== "[]") { marksSent = "[]"; play.wolfMarks([]); } play.setGameName(""); if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
+    if (play.watching) { watchView(g); return; }
     if (g.id !== gid) { void startGame(g); }
     if (g.state !== "join" && (!role || (role === "late" && g.sealed[me()]))) void learnRole(g);
     play.setGameName(g.state !== "done" && g.names[me()] ? g.names[me()] : "");

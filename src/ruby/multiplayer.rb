@@ -124,6 +124,7 @@ module RTJMP
       @ghosts.each_value(&:update)
       update_sprites
     end
+    watch_update if watching?
     update_emotes
     update_zones
     update_bodies
@@ -179,6 +180,7 @@ module RTJMP
     end
     run_queue if !@queue.empty? && (safe? || (urgent? && !@busy && RTJAutoSave.safe?(true)))   # (urgent moves don't wait for the player to stop walking)
     # the action button on a classmate (in Wolves: scatter, or find someone asleep), even mid-step
+    return if watching?
     if @active && Input.trigger?(Input::USE) && @fish_on && fish_here? && !@fish_near.to_s.empty? && safe? && !@rod_out
       fish_use(@fish_near)
     elsif @active && Input.trigger?(Input::USE) && (safe? || (@wolf_on && wolf_here? && !@busy && RTJAutoSave.safe?(true)))
@@ -434,6 +436,8 @@ module RTJMP
 
   def self.handle(m)
     case m["k"]
+    when "watch"
+      @watch = m["uid"].to_s.empty? ? nil : { uid: m["uid"].to_s, map: m["map"].to_i, x: m["x"].to_i, y: m["y"].to_i }
     when "emote" then show_emote(:me, m["e"].to_i)
     when "gift", "question" then @queue << m unless done?(m["ev"])
     when "bonus"
@@ -1634,7 +1638,54 @@ module RTJMP
   # the Four Corners room, the wolves village), only while in a class
   CLASS_MAPS = [124, 136] + (137..144).to_a + (148..152).to_a
   # Four Corners: no menu at all (no changing characters mid-game)
-  def self.no_menu? = @active == true && !$game_map.nil? && $game_map.map_id == FC_MAP
+  def self.no_menu? = watching? || (@active == true && !$game_map.nil? && $game_map.map_id == FC_MAP)
+
+  # ---- The teacher's "Watch as a student" (?watch=CODE): an invisible player that never moves
+  # itself or touches anything. The camera follows the student picked on the page (going to
+  # their map when they change maps), or the arrow keys pan around.
+  def self.watching? = $__watch == true
+  WatchStart = Class.new do
+    def main
+      Graphics.transition(0)
+      RTJMP.install_late unless RTJMP.instance_variable_get(:@late_done)
+      $__class_hold = true
+      Game.start_new
+      $player.name = "Teacher" rescue nil
+    end
+  end
+  def self.watch_update
+    p = $game_player
+    p.transparent = true
+    p.through = true
+    w = @watch
+    if w
+      if $game_map.map_id != w[:map]
+        return if $game_temp.player_transferring || @busy || (@watch_tp_at && now - @watch_tp_at < 1.5)
+        @watch_tp_at = now
+        @busy = true
+        begin
+          teleport(w[:map], w[:x], w[:y], 2)
+        ensure
+          @busy = false
+        end
+        return
+      end
+      g = @ghosts[w[:uid]]
+      rx, ry = g ? [g.real_x, g.real_y] : [w[:x] * Game_Map::REAL_RES_X, w[:y] * Game_Map::REAL_RES_Y]
+      $game_map.display_x = rx - Game_Player::SCREEN_CENTER_X
+      $game_map.display_y = ry - Game_Player::SCREEN_CENTER_Y
+    else
+      step = 24
+      case Input.dir4
+      when 2 then $game_map.display_y += step
+      when 8 then $game_map.display_y -= step
+      when 4 then $game_map.display_x -= step
+      when 6 then $game_map.display_x += step
+      end
+    end
+  rescue StandardError => e
+    puts "[mp] watch: #{e.message}" if $__debug
+  end
   def self.class_lobby? = @active == true && !$game_map.nil? && CLASS_MAPS.include?($game_map.map_id)
   # on a class-game map at all (session or not): no Surf, no Pokémon following
   def self.class_room? = !$game_map.nil? && CLASS_MAPS.include?($game_map.map_id)
@@ -2162,6 +2213,11 @@ module RTJMP
   def self.install
     return unless defined?(Scene_Map) && defined?(Game_Character)
     define_ghost
+    # watching: no title screen, straight into the game (Main defines pbCallTitle after this runs,
+    # so the intro scene itself is the one changed)
+    if watching? && defined?(Scene_Intro)
+      Scene_Intro.prepend(Module.new { def main = RTJMP::WatchStart.new.main })
+    end
     if defined?(EventHandlers)
       EventHandlers.add(:on_wild_species_chosen, :rtj_class_swarm, proc { |encounter| RTJMP.swarm_species(encounter) })
       # Escape Rope: walking from outside into a cave remembers the way out (any cave, no event needed)
@@ -2362,6 +2418,10 @@ module RTJMPNoFollow
 end
 
 module RTJMPFxPlayer
+  def update
+    return super unless RTJMP.watching?
+    # (the teacher watching: no walking, no events; the camera is set by RTJMP.watch_update)
+  end
   # no running shoes from the real game in the class game rooms (only the wolves market's shoes count)
   def can_run?
     return false if RTJMP.class_lobby?

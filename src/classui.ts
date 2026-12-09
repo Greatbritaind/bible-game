@@ -8,6 +8,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 export interface ClassEntry {
   /** The class the student came in with from the start-screen lobby (joined right away). */
   code: string;
+  /** the teacher watching (invisible, never counted) */
+  watch?: boolean;
   /** The class session ended: the page saves and locks the game. */
   onEnded: () => void;
   /** Pause everyone from the teacher's page. */
@@ -16,6 +18,7 @@ export interface ClassEntry {
 
 export function setupClass(shared: SharedBuffers, toast: (m: string, ms?: number) => void, voice: { say: (t: string) => void; read: (t: string) => void }, test: boolean, entry: ClassEntry | null = null) {
   const play = new ClassPlay(shared, test);
+  play.watching = !!entry?.watch;
   const pop = $("class-pop");
   const form = $<HTMLFormElement>("class-form");
   const input = $<HTMLInputElement>("class-code");

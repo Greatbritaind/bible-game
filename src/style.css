@@ -1113,3 +1113,12 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .corners.side .corners-power-row { flex-wrap: nowrap; gap: 4px; }
 .corners.side .corners-power { flex: 1; min-width: 0; padding: 4px 2px; font-size: 13px; flex-direction: column; }
 .corners.side .corners-stars { font-size: 14px; }
+.watch-box { position: fixed; z-index: 60; left: 8px; top: 8px; width: min(280px, calc(100% - 16px)); padding: 8px 10px; background: rgba(27, 35, 71, .94); color: #fff8e6; border: 3px solid #f2b33d; border-radius: 10px; box-shadow: 4px 4px 0 rgba(0,0,0,.35); font-weight: 700; }
+.watch-box p { margin: 0 0 6px; }
+.watch-title { font-size: 15px; color: #f2b33d; }
+.watch-row { display: flex; gap: 6px; }
+.watch-row select { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 4px; border-radius: 6px; }
+.watch-row button { font: inherit; font-size: 15px; padding: 4px 10px; border: 0; border-radius: 6px; background: #f2b33d; color: #1b2347; cursor: pointer; }
+.watch-note { font-size: 13px; font-weight: 400; margin: 6px 0 0 !important; }
+/* the teacher watching: no prompts, job lists or power-ups (nothing to do) */
+body.watching .fish-prompt, body.watching .wolf-jobs, body.watching .corners-powers { display: none !important; }

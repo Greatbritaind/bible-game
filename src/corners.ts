@@ -142,7 +142,9 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
     } else if (c.state === "result") {
       const right = c.right.includes(me);
       const answer = label(c.c[c.a] ?? "");
-      if (right) {
+      if (play.watching) {
+        lines.push(p("corners-q", `The answer was ${answer}.`), p("corners-note", `${c.right.length} got it right.`));
+      } else if (right) {
         lines.push(p("corners-q ok", `✔ Right! +${RIGHT_COINS} 🪙 +1 ⭐`), p("corners-note", `The answer was ${answer}. ${pts}!`));
         if (!paid.has(`${c.id}:${c.qn}`)) stars++;
         pay(`${c.id}:${c.qn}`, RIGHT_COINS);

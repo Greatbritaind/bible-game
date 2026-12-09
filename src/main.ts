@@ -1,5 +1,6 @@
 // The page: start screen, downloads, and everything the game thread can't do itself
 // (showing frames, keyboard and touch, sound, decoding images, keeping save files).
+import { setupWatch } from "./watchui";
 import { setupController } from "./controller";
 import { setupKeymap } from "./keymap";
 import "@fontsource/atkinson-hyperlegible/400.css";
@@ -318,6 +319,9 @@ async function loadAccess(): Promise<{ salt?: string; hash?: string }> {
 /** The password fingerprint this page last checked against (it follows a password change once typed). */
 let knownHash: string | undefined;
 
+/** The teacher's "Watch as a student" from the teacher's page: ?watch=CODE */
+const WATCH = (() => { const v = new URLSearchParams(location.search).get("watch") ?? ""; return /^\d{4}$/.test(v) ? v : ""; })();
+
 const mpTest = () => /[?&]debug/.test(location.search) && /[?&]mptest/.test(location.search);
 
 /**
@@ -362,6 +366,23 @@ async function entryGate(): Promise<Entry> {
 
   return new Promise<Entry>((resolve) => {
     let busy = false;
+    if (WATCH) {
+      // watching a class: the teacher's password, then straight in (invisible)
+      msg.textContent = `👀 Watching class ${WATCH}. Type the teacher password.`;
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        busy = true;
+        const ok = await check(input.value);
+        busy = false;
+        if (!ok) { msg.textContent = "That's not the teacher password."; input.select(); return; }
+        input.value = "";
+        form.hidden = true;
+        setStatus(`👀 Watching class ${WATCH}. The game opens as soon as it's ready.`);
+        resolve({ kind: "class", code: WATCH, check });
+      };
+      return;
+    }
     const tryCode = async (typed: string, auto = false) => {
       const v = typed.trim();
       if (!v || busy) return;
@@ -1306,7 +1327,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
   hudClick("hud-pad", () => controller.toggle());
   // The "What to do" button is gone: quests now live in the game's own Quests menu.
   const classPlay = setupClass(shared, toast, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, mpTest(),
-    entry.kind === "class" ? { code: entry.code, onEnded: () => { teacherPause(false); relock?.classOver(); }, onPause: teacherPause } : null);
+    entry.kind === "class" ? { code: entry.code, watch: !!WATCH, onEnded: () => { teacherPause(false); relock?.classOver(); }, onPause: teacherPause } : null);
   hudClick("hud-class", () => classPlay.toggle());
   hudClick("hud-emote", () => classPlay.toggleEmotes());
   // class games: if one of them can't start on this computer, the game itself still runs
@@ -1316,6 +1337,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
   tryPart("Wolves", () => setupWolves(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
   tryPart("Fishers", () => setupFish(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
   tryPart("Card keys", () => setupCardKeys());
+  if (WATCH) tryPart("Watch", () => setupWatch(classPlay.play, WATCH));
   tryPart("Room prompts", () => setupRoomPrompt(classPlay.play));
   hudClick("hud-save", () => { if (!document.body.classList.contains("in-class-game")) void downloadSave(title); });
   hudClick("hud-full", () => {
@@ -1388,7 +1410,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
         log(m.text);
         break;
       case "save":
-        void saves.store(SAVE_KEY, m.path, m.data);
+        if (!WATCH) void saves.store(SAVE_KEY, m.path, m.data);   // (watching: nothing is kept)
         if (m.data) {
           leaveGuard.saved();
           if (/[?&]debug/.test(location.search)) log(`saved ${m.path}`);
@@ -1452,6 +1474,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
     debugCommand: /[?&]debug/.test(location.search) ? (new URLSearchParams(location.search).get("cmd") ?? undefined) : undefined,
     // the Map Editor's "Play here": map,x,y
     classHold: entry.kind === "class" && classHold,
+    watch: !!WATCH,
     warp: /^\d{1,4},\d{1,4},\d{1,4}$/.test(new URLSearchParams(location.search).get("editwarp") ?? "") ? new URLSearchParams(location.search).get("editwarp")! : undefined,
   };
   worker.postMessage(msg);
@@ -1488,7 +1511,7 @@ async function main() {
     await new Promise<void>((resolve) => play.addEventListener("click", () => resolve(), { once: true }));
   }
   $("start").hidden = true;
-  runGame(p, await saves.load(SAVE_KEY), entry);
+  runGame(p, WATCH ? [] : await saves.load(SAVE_KEY), entry);
 }
 
 main().catch((e) => {

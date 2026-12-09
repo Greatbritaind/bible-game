@@ -96,6 +96,8 @@ export interface StartMessage {
   warp?: string;
   /** came in with a class code while the class still waits in the Game Corner (a new game starts there) */
   classHold?: boolean;
+  /** the teacher watching a class (invisible; no save) */
+  watch?: boolean;
   /** Address of the trade mailbox (see public/config.json / TRADE_SERVER). */
   tradeServer: string;
 }

@@ -118,6 +118,8 @@ let paused = false;
 /** who's in the class right now (uid -> name, place, ...) */
 let whoNow: Record<string, { n?: string }> = {};
 $("proj-open").onclick = () => openProjector();
+// the game, opened as an invisible student that follows whoever you pick (main.ts ?watch=)
+$("watch-open").onclick = () => { if (code) window.open(`./?watch=${code}`, "rtj-watch"); };
 /** The projector window: its own page, so it can be dragged to the TV (projector.html). */
 function openProjector() {
   const w = window.open("projector.html", "rtj-projector", "popup,width=1280,height=760");

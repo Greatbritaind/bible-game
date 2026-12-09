@@ -282,6 +282,46 @@ export class ClassPlay {
     this.ibuf = new Uint16Array(shared.mpi);
   }
 
+  /** the teacher's "Watch as a student" (?watch=CODE): invisible, never counted */
+  watching = false;
+  /** watching: who to follow ("" = look around freely), and where everyone is */
+  watchUid = "";
+  watchAll: Record<string, { m: number; x: number; y: number; n: string }> = {};
+  onWatch: () => void = () => {};
+  private watchSent = "";
+  /** start following a student (or "" to look around) */
+  follow(uid: string) { this.watchUid = uid; this.watchSent = ""; this.sendWatch(); this.onWatch(); }
+  private sendWatch() {
+    const t = this.watchUid ? this.watchAll[this.watchUid] : null;
+    const key = t ? `${this.watchUid}|${t.m}|${t.x}|${t.y}` : "free";
+    if (key === this.watchSent) return;
+    this.watchSent = key;
+    this.send(t ? { k: "watch", uid: this.watchUid, map: t.m, x: t.x, y: t.y } : { k: "watch", uid: "" });
+  }
+  private watchStart(db: DB, code: string) {
+    // everyone's spot on every map, and their names
+    let names: Record<string, string> = {};
+    let maps: Record<string, Record<string, { x?: number; y?: number; t?: number }>> = {};
+    const work = () => {
+      const all: typeof this.watchAll = {};
+      for (const [m, list] of Object.entries(maps)) for (const [u, p] of Object.entries(list ?? {})) {
+        if (!p || typeof p.x !== "number" || !names[u]) continue;
+        all[u] = { m: Number(m), x: Number(p.x), y: Number(p.y), n: names[u] };
+      }
+      this.watchAll = all;
+      // (someone changing maps is missing for a moment: keep following them)
+      if (this.watchUid && !all[this.watchUid] && !names[this.watchUid]) this.watchUid = "";
+      this.sendWatch();
+      this.onWatch();
+    };
+    this.stops.push(db.onValue(`sessions/${code}/who`, (v) => {
+      names = {};
+      for (const [u, w] of Object.entries((v ?? {}) as Record<string, { n?: string }>)) names[u] = String(w?.n ?? "?");
+      work();
+    }));
+    this.stops.push(db.onValue(`sessions/${code}/maps`, (v) => { maps = (v ?? {}) as typeof maps; work(); }));
+  }
+
   get joined() { return !!this.code; }
   get classCode() { return this.code; }
   get here() { return this.count; }
@@ -294,7 +334,13 @@ export class ClassPlay {
     const key = this.test ? "test" : String(code)[0] ?? "";
     if (key !== this.dbKey) { this.db?.setOnline(false); this.db = null; this.connecting = null; this.dbKey = key; }
     if (this.db) return Promise.resolve(this.db);
-    this.connecting ??= connectDB(this.test, code).then((d) => {
+    this.connecting ??= connectDB(this.test, code).then((real) => {
+      // the teacher watching: reads everything, writes nothing (no one sees them, nothing counts)
+      const d: DB = !this.watching ? real : {
+        ...real,
+        set: async () => {}, update: async () => {}, remove: async () => {}, swapIf: async () => false,
+        removeOnDisconnect: () => {}, keepOnDisconnect: () => {},
+      };
       this.db = d;
       // back from the background: put this player back on the map (the server took them off)
       d.onReconnect(() => { if (this.code && this.lastState) { this.map = -1; this.gameState(this.lastState); } });
@@ -330,6 +376,7 @@ export class ClassPlay {
     this.joinedAt = db.now();
     const s = `sessions/${code}`;
     db.removeOnDisconnect(`${s}/who/${db.uid}`);
+    if (this.watching) this.watchStart(db, code);
     this.stops.push(
       db.onValue(`${s}/expires`, (v) => {
         if (this.test && !v) return; // test sessions have no end time unless a test sets one
