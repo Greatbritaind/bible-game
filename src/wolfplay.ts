@@ -54,7 +54,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let lookSent = "";
   let scatters = 0;
   let haunt = 0;
-  let playDead = 0;  // 🎭 bought and not used yet     // a ghost wolf's right answers toward the next flicker
+  let playDead = 0;  // 🎭 bought and not used yet
+  let snaresHave = 0; // 🪤 bought and not set yet
+  let stuckSeen = new Set<string>();     // a ghost wolf's right answers toward the next flicker
   let myJobs: string[] = [];
   let marksSent = "";
   let summaryFor = "";
@@ -100,6 +102,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     scatters = 0;
     haunt = 0;
     playDead = 0;
+    snaresHave = 0;
+    stuckSeen = new Set();
     alarmCharge = 0;
     myJobs = jobsFor(g.id, me());
     missed = [];
@@ -277,6 +281,14 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (!inline && role === "sheep" && isLong(station) && (!acts.tasks[station] || helping)) { play.gcClosed(false); startWork(station); return; }
     if (!inline && !helping && role === "sheep" && acts.tasks[station]) { tell("✔ You already did this one. Find another work spot!"); play.gcClosed(false); return; }
     if (!g.qs.length) { play.gcClosed(false); return; }
+    // 🪤 a snare at this spot (set by a wolf): this sheep is stuck for a bit, but still answers
+    const sn = g.snares?.[station];
+    if (sn && role === "sheep" && !g.asleep[me()] && sn.by !== me() && play.now() < sn.until) {
+      acts.trip = { seq: (acts.trip?.seq ?? 0) + 1, spot: station };
+      save();
+      play.emote(1);
+      tell("🪤 You stepped in a snare! You can't move for 10 seconds.");
+    }
     cardOpen = true;
     const qi = pickQ(g.qs.length);
     const q = mixAnswers(g.qs[qi]);
@@ -359,7 +371,20 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     });
     const x = Object.assign(document.createElement("button"), { type: "button", className: "wolf-card-x", textContent: "✕" });
     x.onclick = close;
-    card.replaceChildren(x, head, quest, list, msg, p("wolf-card-keys", "⌨ Press 1–4 to answer"));
+    // a wolf with a 🪤: set it here instead of answering
+    const extra: HTMLElement[] = [];
+    if (role === "wolf" && snaresHave > 0 && !g.asleep[me()] && !inline) {
+      const set = Object.assign(document.createElement("button"), { type: "button", className: "wolf-snare", textContent: "🪤 Set a snare" });
+      set.onclick = () => {
+        snaresHave--;
+        acts.snare = { seq: (acts.snare?.seq ?? 0) + 1, spot: station };
+        save();
+        close();
+        tell(`🪤 Snare set at ${station}. The next sheep here gets stuck!`, true);
+      };
+      extra.push(set);
+    }
+    card.replaceChildren(x, head, quest, list, msg, ...extra, p("wolf-card-keys", "⌨ Press 1–4 to answer"));
     card.hidden = false;
     voice.say(`${q.q} ... ${q.c.map((c) => label(c)).join(". ")}`);
   }
@@ -496,7 +521,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       const list = document.createElement("div");
       list.className = "wolf-shop";
       for (const it of SHOP.filter((x) => x.who === "all" || x.who === role)) {
-        const again = it.id === "cloak" || it.id === "blackout" || it.id === "playdead" || (it.id === "bell" && !owned.has("bell"));
+        const again = it.id === "cloak" || it.id === "blackout" || it.id === "playdead" || it.id === "snare" || (it.id === "bell" && !owned.has("bell"));
         const have = owned.has(it.id) && !again;
         const b = Object.assign(document.createElement("button"), { type: "button", className: "wolf-item" });
         b.append(Object.assign(document.createElement("b"), { textContent: it.name }), Object.assign(document.createElement("span"), { textContent: it.what }),
@@ -518,6 +543,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
         const others = gg ? Object.keys(gg.sealed).filter((u) => u !== me() && awake(gg, u) && !mates.includes(u)) : [];
         const who = others[Math.floor(Math.random() * others.length)];
         if (who) { play.disguiseAs(name(who), 20000); tell(`🧥 For 20 seconds you look like ${name(who)}!`, true); }
+      } else if (id === "snare") {
+        snaresHave++;
+        tell("🪤 Bought! At a work spot, press 🪤 Set a snare.", true);
       } else if (id === "playdead") {
         playDead++;
         tell("🎭 Bought! Press the action button on an empty spot to play dead.", true);
@@ -759,6 +787,12 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const g = w();
     revealCheck(g && play.joined ? g : null);
     if (!g || !play.joined || !g.map) { inGame(false); box.hidden = true; card.hidden = true; count.hidden = true; jobsBox.hidden = true; if (marksSent !== "[]") { marksSent = "[]"; play.wolfMarks([]); } play.setGameName(""); if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
+    // 🪤 someone got stuck in a snare: everyone hears about it
+    for (const u of Object.keys(g.stuck ?? {})) {
+      if (stuckSeen.has(u)) continue;
+      stuckSeen.add(u);
+      if (u !== me() && g.state === "play") setTimeout(() => tell(`🪤 ${name(u)} is stuck in a snare!`), 0);
+    }
     if (play.watching) { watchView(g); return; }
     if (g.id !== gid) { void startGame(g); }
     if (g.state !== "join" && (!role || (role === "late" && g.sealed[me()]))) void learnRole(g);
@@ -894,6 +928,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
             if (mates.length) q("corners-note", `Other wolves: ${mates.map(name).join(", ")}`);
             if (g.fakes?.[me()]) q("corners-note", `🎭 Playing dead: ${Math.max(0, Math.ceil((g.fakes[me()].until - now) / 1000))}s`);
             else if (playDead) q("corners-note", `🎭 Play dead ready (${playDead}): press the action button on an empty spot.`);
+            if (snaresHave) q("corners-note", `🪤 Snares to set: ${snaresHave}. At a work spot, press 🪤 Set a snare.`);
           }
         }
         if (news && newsQuiet) q("corners-news", news);

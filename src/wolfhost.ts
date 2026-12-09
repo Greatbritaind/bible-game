@@ -3,7 +3,7 @@
 // decides who wins. The database calls come in through HostDB so this can be tested on its own.
 import { every } from "./ticker";
 import type { GCQuestion as GCQ } from "./mp";
-import { hideMazeJobs, MEET_GAP_MS, BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, HAUNT_DARK_MS, PLAYDEAD_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, unseal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
+import { hideMazeJobs, MEET_GAP_MS, BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, HAUNT_DARK_MS, PLAYDEAD_MS, SNARE_LIFE_MS, SNARE_STUCK_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, unseal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
 
 export interface HostDB {
   set(path: string, v: unknown): Promise<void>;
@@ -35,7 +35,7 @@ export class WolfHost {
   /** questions each student answered right / answered */
   scores: Record<string, { r: number; n: number }> = {};
   private keys: Record<string, string> = {};
-  private seen: Record<string, { tag: number; report: number; alarm: number; tasks: Set<string>; help: number; dark: number; haunt?: number; fake?: number }> = {};
+  private seen: Record<string, { tag: number; report: number; alarm: number; tasks: Set<string>; help: number; dark: number; haunt?: number; fake?: number; snare?: number; trip?: number }> = {};
   private votes: Record<string, string> = {};
   private alarmsUsed = new Map<string, number>();
   private lastScatter: Record<string, number> = {};
@@ -76,7 +76,7 @@ export class WolfHost {
       const a = acts[u];
       h.seen[u] = {
         tag: a?.tag?.seq ?? 0, report: a?.report?.seq ?? 0, alarm: a?.alarm?.seq ?? 0, tasks: new Set(Object.keys(a?.tasks ?? {})),
-        help: a?.help ?? 0, dark: a?.blackout?.seq ?? 0, haunt: a?.haunt?.seq ?? 0, fake: a?.fake?.seq ?? 0,
+        help: a?.help ?? 0, dark: a?.blackout?.seq ?? 0, haunt: a?.haunt?.seq ?? 0, fake: a?.fake?.seq ?? 0, snare: a?.snare?.seq ?? 0, trip: a?.trip?.seq ?? 0,
       };
       if (a?.alarm?.seq) h.alarmsUsed.set(u, Number(a.alarm.seq) | 0);
       if (a?.score) h.scores[u] = { r: Number(a.score.r) | 0, n: Number(a.score.n) | 0 };
@@ -142,6 +142,9 @@ export class WolfHost {
     const g = this.g;
     this.busy = true;
     try {
+      // old snares go away, and the stuck get free
+      for (const [k, v] of Object.entries(g.snares ?? {})) if (now >= v.until || g.state === "done") { delete g.snares![k]; await this.write(); }
+      for (const [k, t] of Object.entries(g.stuck ?? {})) if (now >= t || g.state === "done") { delete g.stuck![k]; await this.write(); }
       // playing dead ends after a while, when the wolf gets up and moves, or outside of play
       for (const [u, f] of Object.entries(g.fakes ?? {})) {
         const p = this.spots[u];
@@ -280,6 +283,31 @@ export class WolfHost {
           if (this.roles[u] === "wolf" && this.awake(u) && p && !g.fakes?.[u]) {
             g.fakes = { ...(g.fakes ?? {}), [u]: { n: this.nm(u), m: Number(p.m) | 0, x: Number(p.x) | 0, y: Number(p.y) | 0, s: String(p.s ?? SPRITE), body: true, until: this.db.now() + PLAYDEAD_MS } };
             this.say(`🎭 ${this.nm(u)} is playing dead.`);
+            changed = true;
+          }
+        }
+        // 🪤 a wolf sets a snare at a work spot (one each: a new one replaces their old one)
+        if ((a.snare?.seq ?? 0) > (s.snare ?? 0)) {
+          s.snare = a.snare!.seq;
+          const spot = String(a.snare!.spot ?? "").slice(0, 60);
+          if (this.roles[u] === "wolf" && this.awake(u) && spot) {
+            const sn = { ...(g.snares ?? {}) };
+            for (const [k, v] of Object.entries(sn)) if (v.by === u) delete sn[k];
+            sn[spot] = { by: u, until: this.db.now() + SNARE_LIFE_MS };
+            g.snares = sn;
+            this.say(`🪤 ${this.nm(u)} set a snare at ${spot}.`);
+            changed = true;
+          }
+        }
+        // ...and a sheep walks into it: stuck for a bit (everyone sees)
+        if ((a.trip?.seq ?? 0) > (s.trip ?? 0)) {
+          s.trip = a.trip!.seq;
+          const spot = String(a.trip!.spot ?? "");
+          const sn = g.snares?.[spot];
+          if (sn && this.roles[u] === "sheep" && this.awake(u) && this.db.now() < sn.until) {
+            delete g.snares![spot];
+            g.stuck = { ...(g.stuck ?? {}), [u]: this.db.now() + SNARE_STUCK_MS };
+            this.say(`🪤 ${this.nm(u)} stepped in ${this.nm(sn.by)}'s snare at ${spot}.`);
             changed = true;
           }
         }

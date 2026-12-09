@@ -1126,3 +1126,4 @@ body.watching .fish-prompt, body.watching .wolf-jobs, body.watching .corners-pow
 .google-ask[hidden] { display: none; }
 .google-ask p { margin: 0 0 10px; }
 .google-ask .skip { margin-left: 8px; opacity: .85; }
+.wolf-snare { pointer-events: auto; display: block; margin: 8px auto 0; padding: 6px 16px; font: inherit; font-size: 15px; font-weight: 700; color: #fff8e6; background: #5a3a1c; border: 0; border-radius: 8px; cursor: pointer; }

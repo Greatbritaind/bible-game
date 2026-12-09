@@ -94,12 +94,15 @@ export const SCATTER_COOLDOWN_MS = 60000;
 export const QUICK_COOLDOWN_MS = 40000;
 
 /** The market tent: things to buy with ⭐ stars (one star for every right answer in this game). */
-export type ShopItem = "lantern" | "bell" | "shoes" | "cloak" | "paws" | "blackout" | "playdead";
+export type ShopItem = "lantern" | "bell" | "shoes" | "cloak" | "paws" | "blackout" | "playdead" | "snare";
 /** Blackout (wolves): the sheep's lights flicker, then go out; the wolves still see */
 export const BLACKOUT_FLICKER_MS = 3000;
 export const BLACKOUT_MS = 15000;
 /** a wolf playing dead stays down this long (or until a sheep comes to report them) */
 export const PLAYDEAD_MS = 30000;
+/** a 🪤 snare: the sheep who steps in it can't walk this long; an unsprung one goes away after SNARE_LIFE_MS */
+export const SNARE_STUCK_MS = 10000;
+export const SNARE_LIFE_MS = 120000;
 /** a wolf who was voted out keeps answering: every this many right answers... */
 export const HAUNT_EVERY = 3;
 /** ...the sheep's lights flicker, then go out this long (short: a ghost's trick, not a Blackout) */
@@ -111,6 +114,7 @@ export const SHOP: { id: ShopItem; name: string; price: number; who: "sheep" | "
   { id: "paws", name: "🐾 Quick paws", price: 3, who: "wolf", what: "Wait only 40 seconds between scatters (instead of 1 minute)." },
   { id: "cloak", name: "🧥 Sheep's clothing", price: 4, who: "wolf", what: "For 20 seconds your name shows as someone else's." },
   { id: "blackout", name: "🌑 Blackout", price: 5, who: "wolf", what: "The sheep's lights flicker and go out for 15 seconds. You can still see!" },
+  { id: "snare", name: "🪤 Snare", price: 3, who: "wolf", what: "Set a trap at a work spot. The next sheep who uses it is stuck for 10 seconds (everyone can see)." },
   { id: "playdead", name: "🎭 Play dead", price: 4, who: "wolf", what: "Later, press the action button on an empty spot to lie down like you're asleep (30 seconds). A sheep who reports you gets scattered!" },
 ];
 
@@ -151,6 +155,9 @@ export interface WolfGame {
   ending?: boolean;
   /** wolves playing dead: they look asleep; whoever reports one gets scattered */
   fakes?: Record<string, Sleeper & { until: number }>;
+  /** 🪤 snares at work spots (spot -> who set it, until when); sheep stuck in one (uid -> until) */
+  snares?: Record<string, { by: string; until: number }>;
+  stuck?: Record<string, number>;
 }
 export interface WolfActs {
   ok: true;
@@ -167,6 +174,10 @@ export interface WolfActs {
   blackout: { seq: number };
   /** a wolf lying down to play dead (the market's 🎭) */
   fake?: { seq: number };
+  /** a wolf set a 🪤 snare at this work spot */
+  snare?: { seq: number; spot: string };
+  /** a sheep walked into a snare at this work spot */
+  trip?: { seq: number; spot: string };
   /** a ghost wolf's flicker (every HAUNT_EVERY right answers) */
   haunt?: { seq: number };
   /** questions answered right / answered (shown at the end) */

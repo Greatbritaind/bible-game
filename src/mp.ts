@@ -835,6 +835,7 @@ export class ClassPlay {
       void db.update(`sessions/${this.code}/maps/${this.map}/${db.uid}`, { n: this.gameName || (this.lastState.split("|")[5] ?? this.myName) }).catch(() => {});
     }
   }
+  private wolfStuckTimer = 0;
   wolves: WolfGame | null = null;
   onWolves: () => void = () => {};
   /** the game asks for a task question at a station (the card closes with gcClosed) */
@@ -885,6 +886,8 @@ export class ClassPlay {
       taken: (v.taken && typeof v.taken === "object" ? v.taken : {}) as Record<string, string>,
       asleep: (v.asleep && typeof v.asleep === "object" ? v.asleep : {}) as WolfGame["asleep"],
       fakes: (v.fakes && typeof v.fakes === "object" ? v.fakes : {}) as NonNullable<WolfGame["fakes"]>,
+      snares: (v.snares && typeof v.snares === "object" ? v.snares : {}) as NonNullable<WolfGame["snares"]>,
+      stuck: (v.stuck && typeof v.stuck === "object" ? v.stuck : {}) as NonNullable<WolfGame["stuck"]>,
       tasksDone: Number(v.tasksDone) | 0,
       tasksGoal: Number(v.tasksGoal) | 0,
       ends: Number(v.ends) || 0,
@@ -912,7 +915,10 @@ export class ClassPlay {
         .map(([id, z]) => ({ uid: id, n: z.n, m: Number(z.m) || w.map, x: z.x, y: z.y, s: z.s }));
       // the join step is a lobby (walk around); then everyone is spread out and waits for the countdown
       const counting = w.state === "play" && this.now() < w.starts;
-      const frozen = counting || w.state === "meeting" || w.state === "vote" || w.state === "result" || this.wolfLobby || !!w.fakes?.[this.uid];
+      const frozen = counting || w.state === "meeting" || w.state === "vote" || w.state === "result" || this.wolfLobby || !!w.fakes?.[this.uid] || (w.stuck?.[this.uid] ?? 0) > this.now();
+      // stuck in a snare: free again when it runs out (even if nothing else changes by then)
+      const stuckFor = (w.stuck?.[this.uid] ?? 0) - this.now();
+      if (stuckFor > 0) { clearTimeout(this.wolfStuckTimer); this.wolfStuckTimer = window.setTimeout(() => this.wolvesState(this.wolfRaw), stuckFor + 50); }
       if (counting) {
         clearTimeout(this.wolfStartTimer);
         this.wolfStartTimer = window.setTimeout(() => this.wolvesState(this.wolfRaw), w.starts - this.now() + 50);
