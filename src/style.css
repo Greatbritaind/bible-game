@@ -1127,3 +1127,5 @@ body.watching .fish-prompt, body.watching .wolf-jobs, body.watching .corners-pow
 .google-ask p { margin: 0 0 10px; }
 .google-ask .skip { margin-left: 8px; opacity: .85; }
 .wolf-snare { pointer-events: auto; display: block; margin: 8px auto 0; padding: 6px 16px; font: inherit; font-size: 15px; font-weight: 700; color: #fff8e6; background: #5a3a1c; border: 0; border-radius: 8px; cursor: pointer; }
+@keyframes whoPulse { 0%, 100% { box-shadow: 3px 3px 0 rgba(0,0,0,.3); } 50% { box-shadow: 0 0 0 6px rgba(242,179,61,.6); } }
+.wolf-whoami.pulse { animation: whoPulse .8s ease-in-out 4; }

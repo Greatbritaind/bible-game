@@ -63,6 +63,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let news = "";
   let newsTimer = 0;
   let newsQuiet = false;
+  let secret = "";
+  let secretTimer = 0;
+  let pulseUntil = 0;
   /** "Who am I?": the secret part of the box shows until this time (then hides again) */
   let peekUntil = 0;
   let peekTimer = 0;
@@ -78,8 +81,19 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   const save = () => { if (gid) void play.wolfActs(gid, acts); };
   /** quiet: a wolf's secret (shown inside "Who am I?", never read out loud) */
   const tell = (t: string, quiet = false) => {
+    // a secret goes in its own place (inside Who am I?, which glows for a moment), so the box on
+    // screen keeps showing ordinary news
+    if (quiet) {
+      secret = t;
+      pulseUntil = Date.now() + 4000;
+      clearTimeout(secretTimer);
+      secretTimer = window.setTimeout(() => { secret = ""; render(); }, 8000);
+      window.setTimeout(render, 4100);
+      render();
+      return;
+    }
     news = t;
-    newsQuiet = quiet;
+    newsQuiet = false;
     clearTimeout(newsTimer);
     newsTimer = window.setTimeout(() => { news = ""; render(); }, 6000);
     if (!quiet) voice.say(t.replace(/[^\p{L}\p{N}\s!.,'?]/gu, ""));
@@ -486,6 +500,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     if (mates.includes(target)) { tell(`🐺 ${name(target)} is a wolf too!`, true); return; }
     if (!awake(g, target)) return;
     const now = play.now();
+    if (now < g.calm || now < coolUntil || charge < CHARGE_NEEDED) tell(`👋 Hi, ${name(target)}!`);
     if (now < g.calm || now < coolUntil) { tell(`⏳ Wait ${Math.ceil((Math.max(g.calm, coolUntil) - now) / 1000)} seconds before you scatter again.`, true); return; }
     if (charge < CHARGE_NEEDED) { tell(`⚡ Not charged yet (${charge}/${CHARGE_NEEDED}). Answer questions at the work spots!`, true); return; }
     charge = 0;
@@ -898,7 +913,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     } else if (role === "sheep" || role === "wolf") {
       // The role stays hidden (classmates sit right next to each other): "Who am I?" shows it for a few seconds.
       const peek = now < peekUntil;
-      const who = Object.assign(document.createElement("button"), { type: "button", className: `wolf-whoami${peek ? " on" : ""}`, textContent: peek ? "🙈 Hide" : "❓ Who am I?" });
+      const who = Object.assign(document.createElement("button"), { type: "button", className: `wolf-whoami${peek ? " on" : ""}${!peek && Date.now() < pulseUntil ? " pulse" : ""}`, textContent: peek ? "🙈 Hide" : "❓ Who am I?" });
       who.onclick = () => {
         peekUntil = peek ? 0 : play.now() + PEEK_MS;
         clearTimeout(peekTimer);
@@ -923,7 +938,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
           }
           if (!ghost) {
             const wait = Math.max(g.calm, coolUntil) - now;
-            q("corners-note", "Your jobs are pretend: answer questions at them to charge up. Then face a sheep and press the action button.");
+            q("corners-note", `Your jobs are pretend: answer ${CHARGE_NEEDED} questions right at them to charge ⚡. Then walk up to a sheep and press Enter (the box says "Say hi": that's your scatter).`);
             q("corners-time", `⚡ ${charge}/${CHARGE_NEEDED}${wait > 0 ? ` · ⏳ ${Math.ceil(wait / 1000)}s` : charge >= CHARGE_NEEDED ? " · Ready!" : ""}`);
             if (mates.length) q("corners-note", `Other wolves: ${mates.map(name).join(", ")}`);
             if (g.fakes?.[me()]) q("corners-note", `🎭 Playing dead: ${Math.max(0, Math.ceil((g.fakes[me()].until - now) / 1000))}s`);
@@ -931,7 +946,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
             if (snaresHave) q("corners-note", `🪤 Snares to set: ${snaresHave}. At a work spot, press 🪤 Set a snare.`);
           }
         }
-        if (news && newsQuiet) q("corners-news", news);
+        if (secret) q("corners-news", secret);
         L.push(sec);
       }
       L.push(p("corners-time", `⭐ ${stars} · 📢 ${Math.min(alarmCharge, ALARM_CHARGE)}/${ALARM_CHARGE}`), bar());
