@@ -13,7 +13,7 @@ require_relative 'stubs'
 require_relative 'lib'
 module GameData; class MapMetadata; end; end
 
-PARENT = 79
+PARENT = 153   # (Game Maps)
 TEMPLATE = load_map(137)
 CAP = load_map(42)
 GRASS = 387

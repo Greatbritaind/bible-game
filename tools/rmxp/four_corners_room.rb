@@ -7,7 +7,7 @@
 require_relative 'stubs'
 require_relative 'lib'
 module GameData; class MapMetadata; end; end
-NEW, SRC, PARENT = 136, 124, 86
+NEW, SRC, PARENT = 136, 124, 153   # (Game Maps)
 BLACK = 542
 m = load_map(SRC)
 iv(m, :events).clear

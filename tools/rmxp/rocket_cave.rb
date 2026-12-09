@@ -115,7 +115,7 @@ end
 
 infos = Marshal.load(File.binread("game/Data/MapInfos.rxdata"))
 info = infos[ID] || deep(infos[120]).tap { |x| setv(x, order: infos.values.map { |i| iv(i, :order) }.max + 1) }
-setv(info, name: NAME, parent_id: 79, expanded: false)
+setv(info, name: NAME, parent_id: 84, expanded: false)   # (under Arbel Forest)
 infos[ID] = info
 File.binwrite("game/Data/MapInfos.rxdata", Marshal.dump(infos))
 md = Marshal.load(File.binread("game/Data/map_metadata.dat"))
