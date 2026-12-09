@@ -70,5 +70,21 @@ def run(src, dst):
                     px[x, y] = cache[p[:3]] + (p[3],)
             os.makedirs(os.path.dirname(os.path.join(dst, rel)), exist_ok=True)
             im.save(os.path.join(dst, rel))
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[1:2] != ["--object"]:
     run(sys.argv[1], sys.argv[2])
+
+# The item balls lying on the maps (Characters/Object ball.png) wear the Poké Ball's colors too.
+# From the untouched copy in tools/sprites/orig: python3 tools/sprites/ancient_balls.py --object
+def object_ball():
+    im = Image.open("tools/sprites/orig/Object ball.png").convert("RGBA")
+    px = im.load()
+    cache = {}
+    for y in range(im.height):
+        for x in range(im.width):
+            p = px[x, y]
+            if p[3] == 0: continue
+            if p[:3] not in cache: cache[p[:3]] = recolor(p[:3], "POKEBALL")
+            px[x, y] = cache[p[:3]] + (p[3],)
+    im.save("game/Graphics/Characters/Object ball.png")
+if len(sys.argv) > 1 and sys.argv[1] == "--object":
+    object_ball()
