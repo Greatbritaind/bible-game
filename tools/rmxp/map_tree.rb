@@ -1,5 +1,5 @@
 # Tidies the map list (Dec 9): the Hideout Cave floors go under Arbel Forest, and a blank
-# "Game Maps" folder map (153) holds every map the class sessions use: the Bet Midrash, Four
+# "Game Maps" folder map (153, the first map under INTRO/Road to Jerusalem) holds every map the class sessions use: the Bet Midrash, Four
 # Corners, Wolves (village and houses) and Fishers (shore and islands). Re-runnable.
 require_relative 'stubs'
 require_relative 'lib'
@@ -16,13 +16,13 @@ unless infos[GAME]
   File.binwrite(format('game/Data/Map%03d.rxdata', GAME), Marshal.dump(m))
   infos[GAME] = deep(infos[136])
 end
-setv(infos[GAME], name: "Game Maps", parent_id: 0, expanded: true)
+setv(infos[GAME], name: "Game Maps", parent_id: 79, expanded: true)   # (under the game's own maps, first: above Chorazin)
 [145, 146, 147].each { |id| setv(infos[id], parent_id: ARBEL) }
 [124, 136, 137, 148].each { |id| setv(infos[id], parent_id: GAME) }
 # number the list again so every map sits right under its parent, in the old order
 kids = Hash.new { |hh, k| hh[k] = [] }
 infos.sort_by { |id, v| [iv(v, :order), id] }.each { |id, v| kids[iv(v, :parent_id)] << id }
-kids[0].delete(GAME); kids[0] << GAME   # (the folder last)
+kids[79].delete(GAME); kids[79].unshift(GAME)   # (the folder first)
 n = 0
 walk = ->(p) { kids[p].each { |id| setv(infos[id], order: n += 1); walk.(id) } }
 walk.(0)
