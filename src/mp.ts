@@ -18,6 +18,8 @@ import { DEFAULT_OPTS, FISH_MAPS, type FishActs, type FishGame } from "./fish";
 /** The little database API both servers provide. */
 export interface DB {
   uid: string;
+  /** signed in with a school Google account: their name from Google ("" if not) */
+  google?: string;
   get(path: string): Promise<unknown>;
   set(path: string, v: unknown): Promise<void>;
   update(path: string, v: Json): Promise<void>;
@@ -39,7 +41,7 @@ export interface DB {
 }
 
 async function firebaseDB(code: string): Promise<DB> {
-  const [{ initializeApp }, auth, db, cfg] = await Promise.all([
+  const [{ initializeApp, getApps }, auth, db, cfg] = await Promise.all([
     import("firebase/app"),
     import("firebase/auth"),
     import("firebase/database"),
@@ -50,8 +52,13 @@ async function firebaseDB(code: string): Promise<DB> {
   try { localStorage.removeItem("firebase:previous_websocket_failure"); } catch { /* ignore */ }
   db.forceWebSockets();
   const conf = cfg.configFor(code);
-  const app = initializeApp(conf, conf.projectId);
-  const cred = await auth.signInAnonymously(auth.getAuth(app));
+  const app = getApps().find((x) => x.name === conf.projectId) ?? initializeApp(conf, conf.projectId);
+  // a student who signed in with their school Google account (signin.html) stays signed in: use that;
+  // everyone else gets an anonymous id for this Chromebook
+  const a = auth.getAuth(app);
+  await a.authStateReady();
+  const cred = a.currentUser && !a.currentUser.isAnonymous ? { user: a.currentUser } : await auth.signInAnonymously(a);
+  const google = cred.user.isAnonymous ? "" : String(cred.user.displayName ?? cred.user.email?.split("@")[0] ?? "").trim().slice(0, 20);
   const d = db.getDatabase(app);
   let skew = 0;
   db.onValue(db.ref(d, ".info/serverTimeOffset"), (s) => (skew = Number(s.val()) || 0));
@@ -80,6 +87,7 @@ async function firebaseDB(code: string): Promise<DB> {
   });
   return {
     uid: cred.user.uid,
+    google,
     // (db.get gives up with "Client is offline" when the connection is slow to come up; a one-time
     // listener waits for it instead)
     get: (p) => new Promise((res, rej) => {
@@ -357,6 +365,19 @@ export class ClassPlay {
       this.backupSlot = slot;
     } catch (e) { console.warn("class: save backup", e); }
   }
+  /** signed in with Google: a newer copy of their game in the class's Firebase (from another
+   * Chromebook) than the one on this computer? (when this computer last saved: localStorage saveAt) */
+  onCloudNewer: (at: number, take: () => void) => void = () => {};
+  private async cloudCheck(db: DB) {
+    if (!db.google || this.watching) return;
+    try {
+      const info = (await db.get(`saves/${db.uid}/info`)) as { at?: number; slot?: string } | null;
+      const here = Number((() => { try { return localStorage.getItem("saveAt") ?? "0"; } catch { return "0"; } })());
+      if (!info?.at || info.at <= here + 120000) return;
+      const slot = info.slot === "b" ? "b" : "a";
+      this.onCloudNewer(info.at, () => void this.restoreCheck({ id: `own${info.at}`, to: db.uid, from: db.uid, slot }));
+    } catch (e) { console.warn("class: cloud check", e); }
+  }
   private async restoreCheck(r: Json | null) {
     const db = this.db;
     if (!db || !r || r.to !== db.uid || !r.id || String(r.id) === this.restoredId) return;
@@ -427,6 +448,7 @@ export class ClassPlay {
     const s = `sessions/${code}`;
     db.removeOnDisconnect(`${s}/who/${db.uid}`);
     if (this.watching) this.watchStart(db, code);
+    void this.cloudCheck(db);
     this.stops.push(
       db.onValue(`${s}/expires`, (v) => {
         if (this.test && !v) return; // test sessions have no end time unless a test sets one
@@ -589,7 +611,7 @@ export class ClassPlay {
     this.fishState(all.fish ?? null);
     void this.restoreCheck((all.restore ?? null) as Json | null);
     // the teacher's real name for this student (picked on the teacher's page): used everywhere
-    const rn = String(((all.names?.list ?? {}) as Record<string, Json>)[db.uid] ?? "").slice(0, 20);
+    const rn = String(((all.names?.list ?? {}) as Record<string, Json>)[db.uid] ?? db.google ?? "").slice(0, 20);
     if (rn !== this.realName) {
       this.realName = rn;
       if (this.lastState) { this.map = -1; this.gameState(this.lastState); }   // (shows it right away)

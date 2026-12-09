@@ -1,6 +1,7 @@
 // The page: start screen, downloads, and everything the game thread can't do itself
 // (showing frames, keyboard and touch, sound, decoding images, keeping save files).
 import { setupWatch } from "./watchui";
+import { googleSignedIn, signInUrl } from "./gsignin";
 import { setupController } from "./controller";
 import { setupKeymap } from "./keymap";
 import "@fontsource/atkinson-hyperlegible/400.css";
@@ -305,7 +306,7 @@ type Entry =
   | { kind: "class"; code: string; check: PasswordCheck }
   | { kind: "teacher"; check: PasswordCheck };
 
-async function loadAccess(): Promise<{ salt?: string; hash?: string }> {
+async function loadAccess(): Promise<{ salt?: string; hash?: string; google?: boolean }> {
   try {
     const res = await fetch(`access.json?t=${Date.now()}`, { cache: "no-store" });
     if (res.ok) return await res.json();
@@ -400,6 +401,20 @@ async function entryGate(): Promise<Entry> {
         if (c.r === "error") {
           msg.textContent = `Couldn't reach the class. Try again, or reload the page. (${c.why})`;
           return;
+        }
+        // Google sign-in (turned on in access.json): not signed in for this class hour yet? offer it
+        if (access.google && !mpTest() && !(await googleSignedIn(v))) {
+          form.hidden = true;
+          const ask = $("google-ask");
+          ask.hidden = false;
+          const want = await new Promise<boolean>((res) => { $("google-go").onclick = () => res(true); $("google-skip").onclick = () => res(false); });
+          ask.hidden = true;
+          if (want) {
+            try { localStorage.setItem("classCode", JSON.stringify({ code: v, at: Date.now() })); } catch { /* ignore */ }
+            location.href = signInUrl(v);
+            return;
+          }
+          form.hidden = false;
         }
         // too slow to answer: let them in now and treat the class as waiting in the Game Corner; the
         // game joins the class (and follows the teacher's buttons) as soon as the connection comes
@@ -1339,6 +1354,11 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
     leaveGuard.saved();
     setTimeout(() => location.reload(), 3500);
   };
+  // signed in with Google on a different Chromebook than last time: their newest game is in class
+  classPlay.play.onCloudNewer = (at, take) => {
+    const when = new Date(at).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    if (confirm(`Your game from ${when} is saved in class. Use it on this Chromebook?\n\n(OK: load it. Cancel: keep the game on this Chromebook.)`)) take();
+  };
   hudClick("hud-emote", () => classPlay.toggleEmotes());
   // class games: if one of them can't start on this computer, the game itself still runs
   const tryPart = (name: string, f: () => void) => { try { f(); } catch (e) { console.error(e); toast(`⚠️ ${name} couldn't start: ${(e as Error)?.message ?? e}`, 15000); } };
@@ -1422,6 +1442,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
       case "save":
         if (restoring) break;   // (a save the teacher brought back is waiting for the reload: keep it)
         if (!WATCH) void saves.store(SAVE_KEY, m.path, m.data);   // (watching: nothing is kept)
+        if (!WATCH && m.data) { try { localStorage.setItem("saveAt", String(Date.now())); } catch { /* ignore */ } }
         // in class: a copy goes to the class's Firebase (the teacher can bring it back on another Chromebook)
         if (m.data && m.path.toLowerCase() === SAVE_FILE.toLowerCase()) classPlay.play.backup(m.data);
         if (m.data) {

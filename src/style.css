@@ -1122,3 +1122,7 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .watch-note { font-size: 13px; font-weight: 400; margin: 6px 0 0 !important; }
 /* the teacher watching: no prompts, job lists or power-ups (nothing to do) */
 body.watching .fish-prompt, body.watching .wolf-jobs, body.watching .corners-powers { display: none !important; }
+.google-ask { max-width: 360px; margin: 10px auto; text-align: center; }
+.google-ask[hidden] { display: none; }
+.google-ask p { margin: 0 0 10px; }
+.google-ask .skip { margin-left: 8px; opacity: .85; }
