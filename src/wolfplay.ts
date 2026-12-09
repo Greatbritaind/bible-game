@@ -659,11 +659,18 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   reveal.className = "wolf-reveal";
   let revealFor = "";
   let revealTimers: number[] = [];
+  let revealGame = "";
+  let revealAt = 0;
+  let revealGone = 0;
+  let revealLater = 0;
   function revealVote(id: string, r: WolfGame["result"]) {
     if (revealFor === id || !r) return;
     revealFor = id;
+    revealGame = id.split(":")[0];
+    revealAt = Date.now();
     revealTimers.forEach(clearTimeout);
     revealTimers = [];
+    clearTimeout(revealGone);
     const line = (cls: string, t: string) => Object.assign(document.createElement("p"), { className: cls, textContent: t });
     reveal.className = "wolf-reveal";
     if (r.skipped) {
@@ -689,12 +696,24 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     revealTimers.forEach(clearTimeout);
     revealTimers = [];
     reveal.classList.add("out");
-    window.setTimeout(() => { reveal.remove(); reveal.className = "wolf-reveal"; }, 500);
+    clearTimeout(revealGone);
+    revealGone = window.setTimeout(() => { reveal.remove(); reveal.className = "wolf-reveal"; }, 500);
+  }
+  /** the vote reveal never sticks around: it goes when the game moves on, ends (after it's had
+   * time to show), a new game starts, or the student is sent back */
+  function revealCheck(g: WolfGame | null) {
+    if (!reveal.isConnected) return;
+    if (!g || g.id !== revealGame || (g.state !== "result" && g.state !== "done")) return revealDone();
+    if (g.state === "done") {
+      const left = revealAt + 7000 - Date.now();
+      if (left <= 0) revealDone(); else { clearTimeout(revealLater); revealLater = window.setTimeout(() => revealCheck(w()), left + 50); }
+    }
   }
 
   // ---- the box
   function render() {
     const g = w();
+    revealCheck(g && play.joined ? g : null);
     if (!g || !play.joined || !g.map) { inGame(false); box.hidden = true; card.hidden = true; count.hidden = true; jobsBox.hidden = true; if (marksSent !== "[]") { marksSent = "[]"; play.wolfMarks([]); } play.setGameName(""); if (lookSent && lookSent !== "0|false") { lookSent = ""; play.wolfLook(0, false); lookSent = "0|false"; } return; }
     if (g.id !== gid) { void startGame(g); }
     if (g.state !== "join" && (!role || (role === "late" && g.sealed[me()]))) void learnRole(g);
