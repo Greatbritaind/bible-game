@@ -503,13 +503,20 @@ const saveSets = () => { try { localStorage.setItem("gcSets", JSON.stringify(set
 
 // Ready-made sets from the lesson slides (public/lesson_sets.json): each is added once, to its class
 // (the class is added if this browser doesn't have it); one the teacher deletes stays deleted.
-void fetch(`lesson_sets.json?t=${Date.now()}`).then((r) => r.json()).then((j: { sets?: (GCSet & { cls: string })[] }) => {
+void fetch(`lesson_sets.json?t=${Date.now()}`).then((r) => r.json()).then((j: { sets?: (GCSet & { cls: string; v?: number })[] }) => {
   let seen: string[] = [];
   try { seen = JSON.parse(localStorage.getItem("gcSeeded") ?? "[]"); } catch { /* ignore */ }
+  // a newer version of a set added before: swapped in, unless the teacher edited it (an edited set has no v)
+  let updated = 0;
+  for (const st of j.sets ?? []) {
+    const i = sets.findIndex((x) => x.id === st.id);
+    const mine = i >= 0 ? (sets[i] as GCSet & { v?: number; edited?: boolean }) : null;
+    if (mine && !mine.edited && (st.v ?? 1) > (mine.v ?? 1)) { sets[i] = { id: st.id, title: st.title, qs: st.qs, cls: mine.cls ?? st.cls, v: st.v } as GCSet; updated++; }
+  }
   const added = (j.sets ?? []).filter((st) => st?.id && Array.isArray(st.qs) && !seen.includes(st.id) && !sets.some((x) => x.id === st.id));
-  if (!added.length) return;
+  if (!added.length) { if (updated) { saveSets(); renderSets(); } return; }
   for (const st of added) {
-    sets.push({ id: st.id, title: st.title, qs: st.qs, cls: st.cls });
+    sets.push({ id: st.id, title: st.title, qs: st.qs, cls: st.cls, v: st.v ?? 1 } as GCSet);
     if (!classes.includes(st.cls)) classes.push(st.cls);
     seen.push(st.id);
   }
@@ -679,6 +686,7 @@ $<HTMLFormElement>("gc-editor").onsubmit = (e) => {
   if (!qs.length) { $("gc-check").textContent = "Add at least one question."; return; }
   const id = editing ?? "s" + Date.now().toString(36);
   const st = { id, title: title || "Questions", qs, cls: $<HTMLSelectElement>("gc-cls").value || curClass };
+  if (editing) (st as GCSet & { edited?: boolean }).edited = true;   // (a newer ready-made version won't replace it)
   sets = editing ? sets.map((x) => (x.id === id ? st : x)) : [...sets, st];
   saveSets();
   $("gc-editor").hidden = true;

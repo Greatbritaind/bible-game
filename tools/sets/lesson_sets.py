@@ -88,8 +88,18 @@ SETS = [
   ("Bonhoeffer said God is with us by being...", "Weak and powerless on the cross", "Rich and famous", "Far away in the sky", "Angry and loud"),
   ("What kind of God is this lesson about?", "A God who stands with people who are weak", "A bully who rules by force", "A God who doesn't care", "A God who is far away"),
   ("What kind of God is this NOT?", "A tyrant (a cruel ruler)", "Loving", "Close to us", "Kind"),
+  ("What does \"omni\" mean?", "All", "None", "Some", "Small"),
+  ("What does omnipotent mean?", "All-powerful", "All-knowing", "Everywhere at once", "All-loving"),
+  ("What does omniscient mean?", "All-knowing", "All-powerful", "Everywhere at once", "Never sleeping"),
+  ("What does omnipresent mean?", "Everywhere at once", "All-knowing", "All-powerful", "Always happy"),
+  ("God knows everything. That means God is...", "Omniscient", "Omnipotent", "Omnipresent", "Holy"),
+  ("God can do anything. That means God is...", "Omnipotent", "Omniscient", "Omnipresent", "Righteous"),
+  ("God is in every place at the same time. That means God is...", "Omnipresent", "Omnipotent", "Omniscient", "Loving"),
+  ("Which word is one of God's \"omnis\" (super powers)?", "Omniscient", "Holy", "Loving", "Righteous"),
  ]),
 ]
+# bump a set's number when it changes: the teacher's page then swaps in the new one (unless she edited it)
+VERSIONS = {"lesson-3.3": 2}
 out = []
 for sid, title, cls, qs in SETS:
     items = []
@@ -97,6 +107,6 @@ for sid, title, cls, qs in SETS:
         c = [right] + wrong
         random.shuffle(c)
         items.append({"q": q, "c": c, "a": c.index(right)})
-    out.append({"id": sid, "title": title, "cls": cls, "qs": items})
-json.dump({"note": "Ready-made question sets from Britain's lesson slides. The teacher's page adds each one once (to its class); deleting one there keeps it deleted.", "sets": out}, open("/home/claude/bible-player/public/lesson_sets.json", "w"), indent=1, ensure_ascii=False)
+    out.append({"id": sid, "title": title, "cls": cls, "v": VERSIONS.get(sid, 1), "qs": items})
+json.dump({"note": "Ready-made question sets from Britain's lesson slides. The teacher's page adds each one once (to its class); deleting one there keeps it deleted.", "sets": out}, open("public/lesson_sets.json", "w"), indent=1, ensure_ascii=False)
 for s in out: print(s["title"], len(s["qs"]), max(len(x) for q in s["qs"] for x in q["c"]), max(len(q["q"]) for q in s["qs"]))

@@ -5,6 +5,7 @@
    "id": "lesson-2.8a",
    "title": "2.8a Jacob and Esau",
    "cls": "Old Testament",
+   "v": 1,
    "qs": [
     {
      "q": "Who did Isaac marry?",
@@ -242,6 +243,7 @@
    "id": "lesson-2.7",
    "title": "2.7 Herod's Atrocities",
    "cls": "New Testament",
+   "v": 1,
    "qs": [
     {
      "q": "Matthew wrote his Gospel mostly for...",
@@ -469,6 +471,7 @@
    "id": "lesson-2.4b",
    "title": "2.4 Can God Suffer? Part 2",
    "cls": "Theology",
+   "v": 1,
    "qs": [
     {
      "q": "Finish the prayer: \"Lord, make me an instrument of your...\"",
@@ -646,6 +649,7 @@
    "id": "lesson-3.3",
    "title": "3.3 God's Limits?",
    "cls": "Theology",
+   "v": 2,
    "qs": [
     {
      "q": "What is a limit?",
@@ -816,6 +820,86 @@
       "Loving"
      ],
      "a": 2
+    },
+    {
+     "q": "What does \"omni\" mean?",
+     "c": [
+      "Small",
+      "All",
+      "None",
+      "Some"
+     ],
+     "a": 1
+    },
+    {
+     "q": "What does omnipotent mean?",
+     "c": [
+      "All-knowing",
+      "All-powerful",
+      "Everywhere at once",
+      "All-loving"
+     ],
+     "a": 1
+    },
+    {
+     "q": "What does omniscient mean?",
+     "c": [
+      "All-knowing",
+      "Everywhere at once",
+      "All-powerful",
+      "Never sleeping"
+     ],
+     "a": 0
+    },
+    {
+     "q": "What does omnipresent mean?",
+     "c": [
+      "Always happy",
+      "All-knowing",
+      "All-powerful",
+      "Everywhere at once"
+     ],
+     "a": 3
+    },
+    {
+     "q": "God knows everything. That means God is...",
+     "c": [
+      "Omniscient",
+      "Omnipresent",
+      "Omnipotent",
+      "Holy"
+     ],
+     "a": 0
+    },
+    {
+     "q": "God can do anything. That means God is...",
+     "c": [
+      "Righteous",
+      "Omnipresent",
+      "Omnipotent",
+      "Omniscient"
+     ],
+     "a": 2
+    },
+    {
+     "q": "God is in every place at the same time. That means God is...",
+     "c": [
+      "Omniscient",
+      "Omnipresent",
+      "Omnipotent",
+      "Loving"
+     ],
+     "a": 1
+    },
+    {
+     "q": "Which word is one of God's \"omnis\" (super powers)?",
+     "c": [
+      "Righteous",
+      "Omniscient",
+      "Loving",
+      "Holy"
+     ],
+     "a": 1
     }
    ]
   }
