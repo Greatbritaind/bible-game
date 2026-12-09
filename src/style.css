@@ -1036,12 +1036,12 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .wolf-card .pack-ok { display: block; margin: 12px auto 2px; }
 .wolf-card-x:disabled { opacity: 0.25; cursor: default; }
 /* during play the wolves box moves into the black space at the side of the 4:3 game */
-.corners.wolves.side { top: 70px; left: auto; right: 8px; transform: none; width: clamp(200px, calc((100vw - 100vh * 4 / 3) / 2 - 16px), 300px); padding: 8px 12px; border-width: 3px; }
-.corners.wolves.side .corners-title { font-size: 13px; }
-.corners.wolves.side .corners-q { font-size: 17px; }
-.corners.wolves.side .corners-note, .corners.wolves.side .corners-news { font-size: 14px; }
-.corners.wolves.side .corners-list { grid-template-columns: 1fr; }
-.corners.wolves.side .corners-title { padding-right: 30px; }
+.corners.side { top: 70px; left: auto; right: 8px; transform: none; width: clamp(200px, calc((100vw - 100vh * 4 / 3) / 2 - 16px), 300px); padding: 8px 12px; border-width: 3px; }
+.corners.side .corners-title { font-size: 13px; }
+.corners.side .corners-q { font-size: 17px; }
+.corners.side .corners-note, .corners.side .corners-news { font-size: 14px; }
+.corners.side .corners-list { grid-template-columns: 1fr; }
+.corners.side .corners-title { padding-right: 30px; }
 .wolf-vote:disabled { cursor: default; opacity: .55; } .wolf-vote.on:disabled { opacity: 1; }
 /* Wolves: the vote result, big (voted out... was a... WOLF!/SHEEP) */
 .wolf-reveal { position: fixed; inset: 0; z-index: 58; display: grid; place-content: center; justify-items: center; gap: 2vh; text-align: center; pointer-events: none; background: rgba(6, 8, 20, .86); opacity: 0; transition: opacity .45s; padding: 16px; }
@@ -1109,3 +1109,7 @@ body.in-class-game #hud-save, body.in-class-game #download-save-start { display:
 .wolf-whoami { pointer-events: auto; display: block; width: 100%; margin: 6px 0; padding: 10px 12px; font: inherit; font-size: 20px; font-weight: 800; color: #1b2347; background: #f2b33d; border: 3px solid #1b2347; border-radius: 10px; box-shadow: 3px 3px 0 rgba(0,0,0,.3); cursor: pointer; }
 .wolf-whoami.on { background: #ddd6c4; }
 .wolf-secret { margin: 4px 0 8px; padding: 8px 10px; background: rgba(27,35,71,.08); border: 2px dashed #1b2347; border-radius: 10px; }
+.corners.side .corners-list li { font-size: 16px; padding: 5px 8px; }
+.corners.side .corners-power-row { flex-wrap: nowrap; gap: 4px; }
+.corners.side .corners-power { flex: 1; min-width: 0; padding: 4px 2px; font-size: 13px; flex-direction: column; }
+.corners.side .corners-stars { font-size: 14px; }

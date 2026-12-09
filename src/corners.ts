@@ -107,7 +107,9 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
     if (!c || !play.joined || (c.state === "done" && closed === c.id)) { pick.hide(); box.hidden = true; if (!document.querySelector(".corners.wolves:not([hidden])")) document.body.classList.remove("in-class-game"); return; }
     if (c.id !== gameId) { gameId = c.id; stars = 0; shield = false; usedOn = ""; lastTarget = ""; }
     box.hidden = false;
-    document.body.classList.toggle("in-class-game", c.state !== "done");   // (no save downloads while it's on)
+    document.body.classList.toggle("in-class-game", c.state !== "done");
+    // the questions sit off to the side (in the black space beside the game), out of the way of the floor
+    box.classList.toggle("side", c.state !== "done");   // (no save downloads while it's on)
     const me = play.uid;
     const mine = Number(c.scores?.[me] ?? 0);
     const pts = `${mine} right so far`;
@@ -115,8 +117,7 @@ export function setupCorners(play: ClassPlay, voice: { say: (t: string) => void 
     const p = (cls: string, text: string) => Object.assign(document.createElement("p"), { className: cls, textContent: text });
     const nextIn = c.next ? Math.max(0, Math.ceil((c.next - play.now()) / 1000)) : 0;
     lines.push(p("corners-title", "🟥🟦 Four Corners"));
-    if (c.state === "lobby" && play.map === 136) pick.show(`fc:${c.id}`, "🟥🟦 Four Corners");
-    else if (c.state !== "lobby") pick.hide();
+    pick.hide();   // (no changing characters in Four Corners)
     if (c.state === "lobby") {
       lines.push(p("corners-q", "Get ready!"), p("corners-note", "Each color on the floor is an answer. Stand on your answer before time runs out!"));
       if (c.next) lines.push(p("corners-time", `First question in ${nextIn}s`));

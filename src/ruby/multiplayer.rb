@@ -1633,6 +1633,8 @@ module RTJMP
   # the character picked from the locker (src/locker.ts): only in the class games (the Game Corner,
   # the Four Corners room, the wolves village), only while in a class
   CLASS_MAPS = [124, 136] + (137..144).to_a + (148..152).to_a
+  # Four Corners: no menu at all (no changing characters mid-game)
+  def self.no_menu? = @active == true && !$game_map.nil? && $game_map.map_id == FC_MAP
   def self.class_lobby? = @active == true && !$game_map.nil? && CLASS_MAPS.include?($game_map.map_id)
   # on a class-game map at all (session or not): no Surf, no Pokémon following
   def self.class_room? = !$game_map.nil? && CLASS_MAPS.include?($game_map.map_id)
@@ -2417,7 +2419,7 @@ end
 # ...and the pause menu can't open again while that's going on
 module RTJMPRushMap
   def call_menu
-    if RTJMP.urgent?
+    if RTJMP.urgent? || RTJMP.no_menu?
       $game_temp.menu_calling = false
       return
     end
