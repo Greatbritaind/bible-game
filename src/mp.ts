@@ -322,6 +322,54 @@ export class ClassPlay {
     this.stops.push(db.onValue(`sessions/${code}/maps`, (v) => { maps = (v ?? {}) as typeof maps; work(); }));
   }
 
+  // ---- Save backups (saves/<uid>/a and b, taking turns, plus info): every save in class goes up,
+  // at most once a minute. The teacher's page can send one back to a new Chromebook (events/restore).
+  private backupSlot: "a" | "b" | "" = "";
+  private backupAt = 0;
+  private backupLater = 0;
+  private backupData: Uint8Array | null = null;
+  onRestore: (data: Uint8Array) => void = () => {};
+  private restoredId = (() => { try { return localStorage.getItem("restoredId") ?? ""; } catch { return ""; } })();
+  backup(data: Uint8Array) {
+    if (this.watching || !this.code || !this.db) return;
+    this.backupData = data;
+    const wait = this.backupAt + 60000 - Date.now();
+    if (wait > 0) { if (!this.backupLater) this.backupLater = window.setTimeout(() => { this.backupLater = 0; if (this.backupData) this.backup(this.backupData); }, wait); return; }
+    void this.sendBackup();
+  }
+  private async sendBackup() {
+    const db = this.db, data = this.backupData;
+    if (!db || !data) return;
+    this.backupData = null;
+    this.backupAt = Date.now();
+    try {
+      if (!this.backupSlot) {
+        const info = (await db.get(`saves/${db.uid}/info`)) as { slot?: string } | null;
+        this.backupSlot = info?.slot === "a" ? "a" : "b";
+      }
+      const slot = this.backupSlot === "a" ? "b" : "a";   // (the other one: the last good copy stays)
+      let bin = "";
+      for (let i = 0; i < data.length; i += 0x8000) bin += String.fromCharCode(...data.subarray(i, i + 0x8000));
+      const n = (this.realName || this.last?.n || "Player").slice(0, 20);
+      const at = Date.now();
+      await db.set(`saves/${db.uid}/${slot}`, { n, at, d: btoa(bin) });
+      await db.set(`saves/${db.uid}/info`, { n, at, slot });
+      this.backupSlot = slot;
+    } catch (e) { console.warn("class: save backup", e); }
+  }
+  private async restoreCheck(r: Json | null) {
+    const db = this.db;
+    if (!db || !r || r.to !== db.uid || !r.id || String(r.id) === this.restoredId) return;
+    this.restoredId = String(r.id);
+    try { localStorage.setItem("restoredId", this.restoredId); } catch { /* ignore */ }
+    try {
+      const v = (await db.get(`saves/${String(r.from)}/${r.slot === "b" ? "b" : "a"}`)) as { d?: string } | null;
+      if (!v?.d) return;
+      const bin = atob(v.d);
+      this.onRestore(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+    } catch (e) { console.warn("class: restore", e); }
+  }
+
   /** the real name the teacher picked for this student ("" if none) */
   realName = "";
   get joined() { return !!this.code; }
@@ -539,6 +587,7 @@ export class ClassPlay {
     this.cornersState(all.corners ?? null);
     this.wolvesState(all.wolves ?? null);
     this.fishState(all.fish ?? null);
+    void this.restoreCheck((all.restore ?? null) as Json | null);
     // the teacher's real name for this student (picked on the teacher's page): used everywhere
     const rn = String(((all.names?.list ?? {}) as Record<string, Json>)[db.uid] ?? "").slice(0, 20);
     if (rn !== this.realName) {
@@ -594,7 +643,7 @@ export class ClassPlay {
       this.send({ k: "gc_go", ev: go, rem: 0 });
     }
     for (const [id, ev] of Object.entries(all)) {
-      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "sit" || id === "parch" || id === "corners" || id === "wolves" || id === "sets" || id === "names") continue; // class state, handled above
+      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "sit" || id === "parch" || id === "corners" || id === "wolves" || id === "sets" || id === "names" || id === "restore") continue; // class state, handled above
       if (this.pushedEvents.has(id) || !ev) continue;
       this.pushedEvents.add(id);
       const rem = Number(ev.t) + Number(ev.dur ?? 0) - db.now();

@@ -1329,6 +1329,16 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
   const classPlay = setupClass(shared, toast, { say: (t) => readAloud.say(t), read: (t) => readAloud.read(t) }, mpTest(),
     entry.kind === "class" ? { code: entry.code, watch: !!WATCH, onEnded: () => { teacherPause(false); relock?.classOver(); }, onPause: teacherPause } : null);
   hudClick("hud-class", () => classPlay.toggle());
+  if (/[?&]debug/.test(location.search)) (window as unknown as { __cp: unknown }).__cp = classPlay.play;
+  // the teacher brought back this student's save (from their old Chromebook): keep it and reload
+  let restoring = false;
+  classPlay.play.onRestore = async (data) => {
+    restoring = true;
+    await saves.store(SAVE_KEY, SAVE_FILE, data);
+    toast("✔ Your teacher brought back your save! The game restarts in a moment. Choose Continue.", 8000);
+    leaveGuard.saved();
+    setTimeout(() => location.reload(), 3500);
+  };
   hudClick("hud-emote", () => classPlay.toggleEmotes());
   // class games: if one of them can't start on this computer, the game itself still runs
   const tryPart = (name: string, f: () => void) => { try { f(); } catch (e) { console.error(e); toast(`⚠️ ${name} couldn't start: ${(e as Error)?.message ?? e}`, 15000); } };
@@ -1410,7 +1420,10 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
         log(m.text);
         break;
       case "save":
+        if (restoring) break;   // (a save the teacher brought back is waiting for the reload: keep it)
         if (!WATCH) void saves.store(SAVE_KEY, m.path, m.data);   // (watching: nothing is kept)
+        // in class: a copy goes to the class's Firebase (the teacher can bring it back on another Chromebook)
+        if (m.data && m.path.toLowerCase() === SAVE_FILE.toLowerCase()) classPlay.play.backup(m.data);
         if (m.data) {
           leaveGuard.saved();
           if (/[?&]debug/.test(location.search)) log(`saved ${m.path}`);

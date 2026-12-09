@@ -222,3 +222,4 @@ dialog.extra-dlg::backdrop { background: rgba(43,36,24,.55); }
 .names-box { margin: 10px 0; }
 .names-box summary { cursor: pointer; font-weight: 700; }
 .names-box textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; margin: 6px 0; }
+.roster .restore-btn { margin-left: 6px; font-size: 13px; padding: 2px 8px; }

@@ -56,9 +56,14 @@ async function sendNames() {
   if (!code) return;
   await set(ref(db, `sessions/${code}/events/names`), { k: "names", t: serverTimestamp(), dur: SESSION_MS, list: realNames() }).catch((e) => console.error("names", e));
 }
+/** every Chromebook (id) that has had each name: where an old save backup can come from */
+function nameHistory(): Record<string, string[]> { try { return JSON.parse(localStorage.getItem(`nameHist:${namesHour()}`) ?? "{}"); } catch { return {}; } }
 function setRealName(uid: string, name: string) {
   const all = realNames();
   if (name) {
+    const h = nameHistory();
+    h[name] = [...new Set([...(h[name] ?? []), uid])];
+    try { localStorage.setItem(`nameHist:${namesHour()}`, JSON.stringify(h)); } catch { /* ignore */ }
     // one student per name: whoever had it before loses it
     for (const [u, n] of Object.entries(all)) if (n === name && u !== uid) delete all[u];
     all[uid] = name;
@@ -66,6 +71,20 @@ function setRealName(uid: string, name: string) {
   try { localStorage.setItem(`realNames:${namesHour()}`, JSON.stringify(all)); } catch { /* ignore */ }
   void sendNames();
   whoRefresh();
+}
+async function restoreSave(to: string, name: string, from: string[]) {
+  if (!code) return;
+  // the newest backup among this name's other Chromebooks
+  let best: { uid: string; at: number; slot: string } | null = null;
+  for (const u of from) {
+    const i = (await get(ref(db, `saves/${u}/info`)).catch(() => null))?.val() as { at?: number; slot?: string } | null;
+    if (i?.at && (!best || i.at > best.at)) best = { uid: u, at: i.at, slot: i.slot === "b" ? "b" : "a" };
+  }
+  if (!best) { alert(`No saved copy of ${name}'s game was found from another Chromebook.`); return; }
+  const when = new Date(best.at).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  if (!confirm(`Bring back ${name}'s game from ${when}?\n\nTheir game on this Chromebook will be replaced by it and restart.`)) return;
+  await set(ref(db, `sessions/${code}/events/restore`), { k: "restore", t: serverTimestamp(), dur: 600000, id: Date.now().toString(36), to, from: best.uid, slot: best.slot })
+    .catch((e) => { console.error(e); alert("Couldn't send it. Check the internet and try again."); });
 }
 function showNames() {
   $<HTMLTextAreaElement>("names-list").value = nameList().join("\n");
@@ -120,7 +139,15 @@ function show(c: string, expires: number) {
         const st = document.createElement("span");
         st.className = "stats";
         if (w.dx != null) st.textContent = `🏅 ${w.b ?? 0} ${(w.b ?? 0) === 1 ? "seal" : "seals"} · 📖 ${w.dx} caught · ⭐ Lv ${w.lv ?? 0}`;
-        li.append(n, sel, p, st);
+        // a named student on a new Chromebook: their last backup from an old one can come back
+        const old = real[uid] ? (nameHistory()[real[uid]] ?? []).filter((u) => u !== uid) : [];
+        const rb = document.createElement("button");
+        rb.type = "button";
+        rb.className = "restore-btn";
+        rb.textContent = "♻️ Restore save";
+        rb.hidden = !old.length;
+        rb.onclick = () => void restoreSave(uid, real[uid], old);
+        li.append(n, sel, rb, p, st);
         return li;
       }));
       if (!list.length) {

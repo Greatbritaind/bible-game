@@ -102,6 +102,24 @@
           ".write": "auth != null && ((auth.uid === $uid && !newData.exists()) || (newData.exists() && root.child('trades').child($tid).child('meta/a').val() === auth.uid && root.child('trades').child($tid).child('meta/b').val() === $uid))"
         }
       }
+    },
+    "saves": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        "a": {
+          ".validate": "newData.hasChildren(['n', 'at', 'd']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('at').isNumber() && newData.child('d').isString() && newData.child('d').val().length <= 600000"
+        },
+        "b": {
+          ".validate": "newData.hasChildren(['n', 'at', 'd']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('at').isNumber() && newData.child('d').isString() && newData.child('d').val().length <= 600000"
+        },
+        "info": {
+          ".validate": "newData.hasChildren(['n', 'at', 'slot']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('at').isNumber() && (newData.child('slot').val() === 'a' || newData.child('slot').val() === 'b')"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
