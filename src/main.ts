@@ -403,7 +403,7 @@ async function entryGate(): Promise<Entry> {
           return;
         }
         // Google sign-in (turned on in access.json): not signed in for this class hour yet? offer it
-        if (access.google && !mpTest() && !(await googleSignedIn(v))) {
+        if ((access.google || /[?&]google/.test(location.search)) && !mpTest() && !(await googleSignedIn(v))) {
           form.hidden = true;
           const ask = $("google-ask");
           ask.hidden = false;
