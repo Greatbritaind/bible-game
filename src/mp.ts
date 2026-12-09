@@ -551,7 +551,7 @@ export class ClassPlay {
     this.rawOthers = others;
     // Wolves Among the Sheep: sleeping students are ghosts, only other ghosts see them walk
     const w = this.wolves;
-    if (w && w.state !== "done" && !w.asleep[this.uid]) others = others.filter((o) => !w.asleep[o.id]);
+    if (w && w.state !== "done" && !w.asleep[this.uid]) others = others.filter((o) => !w.asleep[o.id] && !w.fakes?.[o.id]);
     this.others = others;
     const clean = (v: unknown) => String(v ?? "").replace(/[|\n\r]/g, " ");
     const text = others.slice(0, 40)
@@ -884,6 +884,7 @@ export class ClassPlay {
       names: (v.names && typeof v.names === "object" ? v.names : {}) as Record<string, string>,
       taken: (v.taken && typeof v.taken === "object" ? v.taken : {}) as Record<string, string>,
       asleep: (v.asleep && typeof v.asleep === "object" ? v.asleep : {}) as WolfGame["asleep"],
+      fakes: (v.fakes && typeof v.fakes === "object" ? v.fakes : {}) as NonNullable<WolfGame["fakes"]>,
       tasksDone: Number(v.tasksDone) | 0,
       tasksGoal: Number(v.tasksGoal) | 0,
       ends: Number(v.ends) || 0,
@@ -898,19 +899,20 @@ export class ClassPlay {
       maze: v.maze && typeof v.maze === "object" ? Object.fromEntries(Object.entries(v.maze as Json).map(([k, x]) => [k, String(x)])) : {},
       dark: v.dark && typeof v.dark === "object" ? { id: String((v.dark as Json).id ?? ""), at: Number((v.dark as Json).at) || 0, until: Number((v.dark as Json).until) || 0 } : null,
     } : null;
-    const hideWas = JSON.stringify(Object.keys(this.wolves?.asleep ?? {}));
+    const hideWas = JSON.stringify([Object.keys(this.wolves?.asleep ?? {}), Object.keys(this.wolves?.fakes ?? {})]);
     this.wolves = w;
-    if (JSON.stringify(Object.keys(w?.asleep ?? {})) !== hideWas) this.write(this.rawOthers);   // hide (or show) the sleeping ones
+    if (JSON.stringify([Object.keys(w?.asleep ?? {}), Object.keys(w?.fakes ?? {})]) !== hideWas) this.write(this.rawOthers);   // hide (or show) the sleeping ones
     // the game: go to the map, sleep, gather for meetings, back to the Game Corner after
     if (w && w.state !== "done" && w.map > 0) {
       clearTimeout(this.wolfBackTimer);
       this.wolfBackTimer = 0;
       if (this.wolfIn !== w.id) { this.wolfIn = w.id; this.wolfSent = ""; this.send({ k: "wolf_go", map: w.map, maps: WOLF_MAPS.includes(w.map) ? WOLF_MAPS : [w.map], meet: WOLF_MAPS.includes(w.map) ? MEET_MAP : w.map }); }
       const me = w.asleep[this.uid];
-      const bodies = Object.entries(w.asleep).filter(([id, z]) => z.body && id !== this.uid).map(([id, z]) => ({ uid: id, n: z.n, m: Number(z.m) || w.map, x: z.x, y: z.y, s: z.s }));
+      const bodies = [...Object.entries(w.asleep).filter(([id, z]) => z.body && id !== this.uid), ...Object.entries(w.fakes ?? {}).filter(([id]) => id !== this.uid)]
+        .map(([id, z]) => ({ uid: id, n: z.n, m: Number(z.m) || w.map, x: z.x, y: z.y, s: z.s }));
       // the join step is a lobby (walk around); then everyone is spread out and waits for the countdown
       const counting = w.state === "play" && this.now() < w.starts;
-      const frozen = counting || w.state === "meeting" || w.state === "vote" || w.state === "result" || this.wolfLobby;
+      const frozen = counting || w.state === "meeting" || w.state === "vote" || w.state === "result" || this.wolfLobby || !!w.fakes?.[this.uid];
       if (counting) {
         clearTimeout(this.wolfStartTimer);
         this.wolfStartTimer = window.setTimeout(() => this.wolvesState(this.wolfRaw), w.starts - this.now() + 50);

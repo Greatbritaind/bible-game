@@ -94,10 +94,12 @@ export const SCATTER_COOLDOWN_MS = 60000;
 export const QUICK_COOLDOWN_MS = 40000;
 
 /** The market tent: things to buy with ⭐ stars (one star for every right answer in this game). */
-export type ShopItem = "lantern" | "bell" | "shoes" | "cloak" | "paws" | "blackout";
+export type ShopItem = "lantern" | "bell" | "shoes" | "cloak" | "paws" | "blackout" | "playdead";
 /** Blackout (wolves): the sheep's lights flicker, then go out; the wolves still see */
 export const BLACKOUT_FLICKER_MS = 3000;
 export const BLACKOUT_MS = 15000;
+/** a wolf playing dead stays down this long (or until a sheep comes to report them) */
+export const PLAYDEAD_MS = 30000;
 /** a wolf who was voted out keeps answering: every this many right answers... */
 export const HAUNT_EVERY = 3;
 /** ...the sheep's lights flicker, then go out this long (short: a ghost's trick, not a Blackout) */
@@ -109,6 +111,7 @@ export const SHOP: { id: ShopItem; name: string; price: number; who: "sheep" | "
   { id: "paws", name: "🐾 Quick paws", price: 3, who: "wolf", what: "Wait only 40 seconds between scatters (instead of 1 minute)." },
   { id: "cloak", name: "🧥 Sheep's clothing", price: 4, who: "wolf", what: "For 20 seconds your name shows as someone else's." },
   { id: "blackout", name: "🌑 Blackout", price: 5, who: "wolf", what: "The sheep's lights flicker and go out for 15 seconds. You can still see!" },
+  { id: "playdead", name: "🎭 Play dead", price: 4, who: "wolf", what: "Later, press the action button on an empty spot to lie down like you're asleep (30 seconds). A sheep who reports you gets scattered!" },
 ];
 
 export type WolfPhase = "join" | "play" | "meeting" | "vote" | "result" | "done";
@@ -146,6 +149,8 @@ export interface WolfGame {
   dark?: { id: string; at: number; until: number } | null;
   /** the last scatter just won it for the wolves (game over in a moment) */
   ending?: boolean;
+  /** wolves playing dead: they look asleep; whoever reports one gets scattered */
+  fakes?: Record<string, Sleeper & { until: number }>;
 }
 export interface WolfActs {
   ok: true;
@@ -160,6 +165,8 @@ export interface WolfActs {
   quick: boolean;
   /** Blackouts bought (each one turns the sheep's lights off once) */
   blackout: { seq: number };
+  /** a wolf lying down to play dead (the market's 🎭) */
+  fake?: { seq: number };
   /** a ghost wolf's flicker (every HAUNT_EVERY right answers) */
   haunt?: { seq: number };
   /** questions answered right / answered (shown at the end) */

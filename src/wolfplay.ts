@@ -53,7 +53,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
   let owned = new Set<ShopItem>();
   let lookSent = "";
   let scatters = 0;
-  let haunt = 0;     // a ghost wolf's right answers toward the next flicker
+  let haunt = 0;
+  let playDead = 0;  // 🎭 bought and not used yet     // a ghost wolf's right answers toward the next flicker
   let myJobs: string[] = [];
   let marksSent = "";
   let summaryFor = "";
@@ -98,6 +99,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     stars = 0;
     scatters = 0;
     haunt = 0;
+    playDead = 0;
     alarmCharge = 0;
     myJobs = jobsFor(g.id, me());
     missed = [];
@@ -437,8 +439,18 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
     const g = w();
     if (!g || g.state !== "play" || !role || role === "late") return;
     if (g.asleep[me()]) { if (body) tell("👻 Ghosts can't call meetings."); return; }
+    // a wolf with 🎭 Play dead, nothing in front: lie down right here
+    if (!target) {
+      if (role === "wolf" && playDead > 0 && !g.fakes?.[me()] && play.now() >= g.starts && !play.wolfNear) {
+        playDead--;
+        acts.fake = { seq: (acts.fake?.seq ?? 0) + 1 };
+        save();
+        tell("🎭 You're playing dead. Hold still! A sheep who reports you gets scattered.", true);
+      }
+      return;
+    }
     if (body) {
-      if (!g.asleep[target]?.body) return;
+      if (!g.asleep[target]?.body && !g.fakes?.[target]) return;
       // (finding someone asleep always calls a meeting: the 2-minute wait is only for the alarm)
       acts.report = { seq: acts.report.seq + 1, body: target };
       save();
@@ -484,7 +496,7 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
       const list = document.createElement("div");
       list.className = "wolf-shop";
       for (const it of SHOP.filter((x) => x.who === "all" || x.who === role)) {
-        const again = it.id === "cloak" || it.id === "blackout" || (it.id === "bell" && !owned.has("bell"));
+        const again = it.id === "cloak" || it.id === "blackout" || it.id === "playdead" || (it.id === "bell" && !owned.has("bell"));
         const have = owned.has(it.id) && !again;
         const b = Object.assign(document.createElement("button"), { type: "button", className: "wolf-item" });
         b.append(Object.assign(document.createElement("b"), { textContent: it.name }), Object.assign(document.createElement("span"), { textContent: it.what }),
@@ -506,6 +518,9 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
         const others = gg ? Object.keys(gg.sealed).filter((u) => u !== me() && awake(gg, u) && !mates.includes(u)) : [];
         const who = others[Math.floor(Math.random() * others.length)];
         if (who) { play.disguiseAs(name(who), 20000); tell(`🧥 For 20 seconds you look like ${name(who)}!`, true); }
+      } else if (id === "playdead") {
+        playDead++;
+        tell("🎭 Bought! Press the action button on an empty spot to play dead.", true);
       } else if (id === "blackout") {
         acts.blackout = { seq: (acts.blackout?.seq ?? 0) + 1 };
         save();
@@ -877,6 +892,8 @@ export function setupWolves(play: ClassPlay, voice: { say: (t: string) => void }
             q("corners-note", "Your jobs are pretend: answer questions at them to charge up. Then face a sheep and press the action button.");
             q("corners-time", `⚡ ${charge}/${CHARGE_NEEDED}${wait > 0 ? ` · ⏳ ${Math.ceil(wait / 1000)}s` : charge >= CHARGE_NEEDED ? " · Ready!" : ""}`);
             if (mates.length) q("corners-note", `Other wolves: ${mates.map(name).join(", ")}`);
+            if (g.fakes?.[me()]) q("corners-note", `🎭 Playing dead: ${Math.max(0, Math.ceil((g.fakes[me()].until - now) / 1000))}s`);
+            else if (playDead) q("corners-note", `🎭 Play dead ready (${playDead}): press the action button on an empty spot.`);
           }
         }
         if (news && newsQuiet) q("corners-news", news);

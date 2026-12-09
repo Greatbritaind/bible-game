@@ -1780,7 +1780,8 @@ module RTJMP
     px, py = $game_player.x, $game_player.y
     g = @ghosts.values.find { |gh| gh.x == fx && gh.y == fy } ||
         @ghosts.values.select { |gh| (gh.x - px).abs <= 1 && (gh.y - py).abs <= 1 }.min_by { |gh| (gh.x - px).abs + (gh.y - py).abs }
-    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "wolf_act", "target" => g.uid.to_s, "body" => false })) if g
+    # (nobody there: the page decides if that means something, like a wolf's 🎭 Play dead)
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "wolf_act", "target" => g ? g.uid.to_s : "", "body" => false }))
   end
 
   # the sleeping ones, lying down where they fell (with Zzz)

@@ -3,7 +3,7 @@
 // decides who wins. The database calls come in through HostDB so this can be tested on its own.
 import { every } from "./ticker";
 import type { GCQuestion as GCQ } from "./mp";
-import { hideMazeJobs, MEET_GAP_MS, BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, HAUNT_DARK_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, unseal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
+import { hideMazeJobs, MEET_GAP_MS, BAR_EACH, BLACKOUT_FLICKER_MS, BLACKOUT_MS, HAUNT_DARK_MS, PLAYDEAD_MS, COUNTDOWN_MS, HELP_MAX, QUICK_COOLDOWN_MS, SCATTER_COOLDOWN_MS, TASKS_EACH, WOLF_MAPS, cleanName, nameOk, seal, unseal, type Sleeper, type WolfActs, type WolfGame } from "./wolves";
 
 export interface HostDB {
   set(path: string, v: unknown): Promise<void>;
@@ -35,7 +35,7 @@ export class WolfHost {
   /** questions each student answered right / answered */
   scores: Record<string, { r: number; n: number }> = {};
   private keys: Record<string, string> = {};
-  private seen: Record<string, { tag: number; report: number; alarm: number; tasks: Set<string>; help: number; dark: number; haunt?: number }> = {};
+  private seen: Record<string, { tag: number; report: number; alarm: number; tasks: Set<string>; help: number; dark: number; haunt?: number; fake?: number }> = {};
   private votes: Record<string, string> = {};
   private alarmsUsed = new Map<string, number>();
   private lastScatter: Record<string, number> = {};
@@ -76,7 +76,7 @@ export class WolfHost {
       const a = acts[u];
       h.seen[u] = {
         tag: a?.tag?.seq ?? 0, report: a?.report?.seq ?? 0, alarm: a?.alarm?.seq ?? 0, tasks: new Set(Object.keys(a?.tasks ?? {})),
-        help: a?.help ?? 0, dark: a?.blackout?.seq ?? 0, haunt: a?.haunt?.seq ?? 0,
+        help: a?.help ?? 0, dark: a?.blackout?.seq ?? 0, haunt: a?.haunt?.seq ?? 0, fake: a?.fake?.seq ?? 0,
       };
       if (a?.alarm?.seq) h.alarmsUsed.set(u, Number(a.alarm.seq) | 0);
       if (a?.score) h.scores[u] = { r: Number(a.score.r) | 0, n: Number(a.score.n) | 0 };
@@ -142,6 +142,14 @@ export class WolfHost {
     const g = this.g;
     this.busy = true;
     try {
+      // playing dead ends after a while, when the wolf gets up and moves, or outside of play
+      for (const [u, f] of Object.entries(g.fakes ?? {})) {
+        const p = this.spots[u];
+        if (g.state !== "play" || now >= f.until || !this.awake(u) || (p && (Number(p.m) !== f.m || Math.abs(Number(p.x) - f.x) + Math.abs(Number(p.y) - f.y) > 1))) {
+          delete g.fakes![u];
+          await this.write();
+        }
+      }
       if (g.state === "join") {
         const ready = Object.keys(this.keys).filter((u) => this.spots[u] && this.g.names[u]);
         const all = ready.length >= Math.max(3, this.o.expected());
@@ -265,9 +273,32 @@ export class WolfHost {
             changed = true;
           }
         }
+        // a wolf lies down to play dead (the market's 🎭): where they stand, for a while
+        if ((a.fake?.seq ?? 0) > (s.fake ?? 0)) {
+          s.fake = a.fake!.seq;
+          const p = this.spots[u];
+          if (this.roles[u] === "wolf" && this.awake(u) && p && !g.fakes?.[u]) {
+            g.fakes = { ...(g.fakes ?? {}), [u]: { n: this.nm(u), m: Number(p.m) | 0, x: Number(p.x) | 0, y: Number(p.y) | 0, s: String(p.s ?? SPRITE), body: true, until: this.db.now() + PLAYDEAD_MS } };
+            this.say(`🎭 ${this.nm(u)} is playing dead.`);
+            changed = true;
+          }
+        }
         // found someone asleep
         if ((a.report?.seq ?? 0) > s.report) {
           s.report = a.report.seq;
+          // ...a wolf playing dead: the sheep who came to report gets scattered (no meeting)
+          const f = g.fakes?.[String(a.report.body)];
+          if (f && this.awake(u) && this.roles[u] === "sheep" && this.nearSpot(u, f.m, f.x, f.y, 3)) {
+            const wolfU = String(a.report.body);
+            const p = this.spots[u] ?? {};
+            g.asleep[u] = { n: this.nm(u), m: Number(p.m) | 0, x: Number(p.x) | 0, y: Number(p.y) | 0, s: String(p.s ?? SPRITE), body: true } as Sleeper;
+            delete g.fakes![wolfU];
+            this.lastScatter[wolfU] = this.db.now();
+            this.say(`🎭 ${this.nm(wolfU)} played dead and scattered ${this.nm(u)}.`);
+            changed = true;
+            scattered = true;
+            continue;
+          }
           const b = g.asleep[String(a.report.body)];
           if (this.awake(u) && b?.body && this.nearSpot(u, b.m, b.x, b.y, 3)) { await this.meeting(`${this.nm(u)} found ${b.n} asleep!`); return; }
         }
