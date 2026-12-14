@@ -60,3 +60,4 @@
 #-------------------------------
 # Wolves village (137) - Hedge Maze (144)
 137,West,12,144,East,8
+43,East,0,154,West,2

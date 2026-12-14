@@ -660,4 +660,10 @@ Name = The Deep
 Outdoor = true
 ShowArea = true
 BattleBack = field
+#-------------------------------
+[154]   # Sea of Galilee
+Name = Sea of Galilee
+Outdoor = true
+ShowArea = true
+MapPosition = 2,17,4
 
