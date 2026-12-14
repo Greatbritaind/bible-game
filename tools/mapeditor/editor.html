@@ -1140,6 +1140,14 @@ function setCell(z, x, y, id) {
   return true;
 }
 const isAuto = (id) => id >= 48 && id < 384;
+// Autotiles that count as "more of the same" when shaping another: Sea makes no rocky shore
+// against Sea deep or Water rock (deep water still rounds off against Sea, like FireRed)
+const JOINS = { "sea.png": ["sea deep.png", "water rock.png"] };
+function joins(kind, other) {
+  if (kind === other) return true;
+  const names = TS[cur.ts].autotiles.map((a) => (a ? a.replace(/_/g, " ").toLowerCase() : ""));
+  return (JOINS[names[kind - 1]] || []).includes(names[other - 1]);
+}
 function fixAutos(z, cells, keep) {
   // reshape moving tiles (and their neighbors) so edges join up. Left alone: exact pieces just
   // painted (keep), and neighbors that were already a hand-picked piece (not the shape joining
@@ -1149,7 +1157,9 @@ function fixAutos(z, cells, keep) {
   const todo = new Set();
   for (const [x, y] of cells) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inMap(x + dx, y + dy)) todo.add((y + dy) * cur.w + (x + dx));
   const before = (k) => { const i = off + k; return op && op.cells.has(i) ? op.cells.get(i)[0] : cur.data[i]; };
-  const shapeIn = (get, x, y, kind) => kind * 48 + autoShape((dx, dy) => { const nx = x + dx, ny = y + dy; if (!inMap(nx, ny)) return true; const n = get(ny * cur.w + nx); return isAuto(n) && Math.floor(n / 48) === kind; });
+  const shapeIn = (get, x, y, kind) => kind * 48 + autoShape((dx, dy) => { const nx = x + dx, ny = y + dy; if (!inMap(nx, ny)) return true; const n = get(ny * cur.w + nx); return isAuto(n) && joins(kind, Math.floor(n / 48)); });
+  // (the shape it had before Sea joined deep water, so old edges still count as joined, not hand-picked)
+  const strictIn = (get, x, y, kind) => kind * 48 + autoShape((dx, dy) => { const nx = x + dx, ny = y + dy; if (!inMap(nx, ny)) return true; const n = get(ny * cur.w + nx); return isAuto(n) && Math.floor(n / 48) === kind; });
   const out = [];
   for (const k of todo) {
     if (keep && keep.has(k)) continue;
@@ -1157,7 +1167,7 @@ function fixAutos(z, cells, keep) {
     const id = cur.data[off + k];
     if (!isAuto(id)) continue;
     const kind = Math.floor(id / 48);
-    if (!painted.has(k) && id !== shapeIn(before, x, y, kind)) continue;   // (a hand-picked piece)
+    if (!painted.has(k) && id !== shapeIn(before, x, y, kind) && id !== strictIn(before, x, y, kind)) continue;   // (a hand-picked piece)
     if (setCell(z, x, y, shapeIn((j) => cur.data[off + j], x, y, kind))) out.push([z, x, y]);
   }
   return out;
