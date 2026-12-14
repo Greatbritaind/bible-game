@@ -448,3 +448,13 @@ Cave,5
     10,DIGLETT,23,26
     5,ONIX,24,26
     5,PARAS,23,25
+#-------------------------------
+[154] # Capernaum Harbor (Sea of Galilee)
+Water,2
+    40,MAGIKARP,20,24
+    25,PSYDUCK,21,25
+    20,POLIWAG,21,25
+    15,WINGULL,22,25
+OldRod
+    70,MAGIKARP,15,20
+    30,GOLDEEN,15,20

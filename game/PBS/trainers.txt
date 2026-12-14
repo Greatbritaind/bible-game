@@ -516,3 +516,12 @@ LoseText = No... I was supposed to stop you.
 Pokemon = PIDGEOTTO,25
 Pokemon = MANKEY,26
 Pokemon = WARTORTLE,27
+#-------------------------------
+[SWIMMER_M,Nadab]
+LoseText = I swallowed half the lake!
+Pokemon = POLIWAG,24
+Pokemon = MAGIKARP,24
+#-------------------------------
+[SWIMMER_F,Keren]
+LoseText = Splash! You win.
+Pokemon = WINGULL,25

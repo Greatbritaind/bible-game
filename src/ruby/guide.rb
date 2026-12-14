@@ -71,7 +71,7 @@ module RTJGuide
     ] },
     { title: "Onto the Water", type: :main, built: false, steps: [
       { text: "Show your Capernaum Seal to the Roman guards on Route 5.", done: -> { false } },
-      { text: "Use Surf to go out on the Sea of Galilee.", done: -> { false } },
+      { text: "Surf south from Capernaum Harbor to Magdala.", done: -> { false } },  # done: entering Magdala (not built yet)
     ] },
     # ---- Side quests (none built yet) ----
     { title: "A Letter from Father", type: :side, built: false,

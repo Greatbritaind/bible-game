@@ -665,5 +665,6 @@ BattleBack = field
 Name = Sea of Galilee
 Outdoor = true
 ShowArea = true
+Weather = Rain,25
 MapPosition = 2,17,4
 
