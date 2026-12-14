@@ -1162,6 +1162,26 @@ function fixAutos(z, cells, keep) {
   }
   return out;
 }
+// Water rock: the rock is just a rock; the dark water around it is a real Sea deep tile on
+// layer 1, so it rounds off on its own and joins other deep water with no gaps. Painting a rock
+// puts Sea deep under it (and lifts a rock painted on layer 1 up to layer 2).
+const autoKind = (name) => { const i = TS[cur.ts].autotiles.findIndex((a) => a && a.replace(/_/g, " ").toLowerCase() === name); return i < 0 ? -1 : i + 1; };
+function rockWater(z, cells) {
+  const rock = autoKind("water rock.png"), deep = autoKind("sea deep.png");
+  if (rock < 0 || deep < 0) return [];
+  const ch = [], under = [];
+  for (const [x, y] of cells) {
+    if (!inMap(x, y)) continue;
+    const id = cur.data[z * cur.w * cur.h + y * cur.w + x];
+    if (!isAuto(id) || Math.floor(id / 48) !== rock) continue;
+    if (z === 0) { if (setCell(1, x, y, rock * 48)) ch.push([1, x, y]); }
+    const d = cur.data[y * cur.w + x];
+    if (!(isAuto(d) && Math.floor(d / 48) === deep) && setCell(0, x, y, deep * 48)) ch.push([0, x, y]);
+    under.push([x, y]);
+  }
+  if (under.length) ch.push(...fixAutos(0, under));
+  return ch;
+}
 /** the cells (keys) an exact-piece brush painted, for fixAutos to leave alone */
 const exactKeep = (cells) => (brush.exact ? new Set(cells.map(([x, y]) => y * cur.w + x)) : null);
 const brushId = (id) => (brush.exact || !isAuto(id) ? id : Math.floor(id / 48) * 48);
@@ -1174,6 +1194,7 @@ function paintBrush(x, y) {
     touched.push([x + bx, y + by]);
   }
   ch.push(...fixAutos(z, touched, exactKeep(touched)));
+  ch.push(...rockWater(z, touched));
   return ch;
 }
 function placeStamp(x, y) {
@@ -1213,6 +1234,7 @@ function fillAt(x, y) {
     if (setCell(z, ax, ay, brushId(id))) ch.push([z, ax, ay]);
   }
   ch.push(...fixAutos(z, area, exactKeep(area)));
+  ch.push(...rockWater(z, area));
   return ch;
 }
 function rectFill(r, erase) {
@@ -1223,6 +1245,7 @@ function rectFill(r, erase) {
     touched.push([x, y]);
   }
   ch.push(...fixAutos(layer, touched, erase ? null : exactKeep(touched)));
+  if (!erase) ch.push(...rockWater(layer, touched));
   return ch;
 }
 function endOp() {
