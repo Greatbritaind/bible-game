@@ -68,7 +68,7 @@ File.binwrite(File.join(D, "trainers.dat"), Marshal.dump(tr))
 cana = load_map(89)
 tpl_tr = iv(cana, :events)[5]; tpl_sign = iv(cana, :events)[1]; hannah = iv(cana, :events)[7]; tpl_exit = iv(cana, :events)[3]
 m = load_map(MAP); evs = iv(m, :events)
-evs.clear      # this map's events all come from this script
+evs.delete_if { |_, e| iv(e, :name) != "SlideBlock" }   # everything but the slide blocks comes from this script
 say = ->(*boxes) { boxes.map { |b| cmd(101, 0, [b]) } }
 with = ->(o, **h) { setv(o, **h); o }
 ind = ->(list, n) { list.map { |c| with.(deep(c), indent: n) } }
