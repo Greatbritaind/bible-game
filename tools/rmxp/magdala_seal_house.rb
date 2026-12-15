@@ -93,15 +93,15 @@ add.(ex, "Exit", ENTRY[0], ENTRY[1] + 1)
 
 # trainers: [type, name, x, y, facing, sight, sprite, colour, before, after]   sight covers dry floor only
 [[:FISHSALTER, "Naamah", 28, 17, 2, 2, "aWoman 2", "r",
-  ["Fish Salter Naamah: We pack the fish in salt.", "It keeps for months!"], ["Fish Salter Naamah: Salt keeps fish from going bad.", "That's why salt was worth so much."]],
+  ["Fish Salter Naamah: We pack the fish in salt.", "It keeps for months!"], ["Fish Salter Naamah: Salt keeps fish from going bad.", "That's why salt was worth so much.", "Sorry about the floor.", "We spill brine all day long."]],
  [:BRINEWORKER, "Obed", 37, 17, 4, 2, "aJudean Trainer 1", "b",
-  ["Brine Worker Obed: Careful! The brine is slippery.", "Ha! Too late!"], ["Brine Worker Obed: Brine is just very salty water.", "We soak the fish in it for days."]],
+  ["Brine Worker Obed: Careful! The brine is slippery.", "Ha! Too late!"], ["Brine Worker Obed: Brine is just very salty water.", "We soak the fish in it for days.", "Those salt piles are too heavy to move.", "The fish crates slide, though!"]],
  [:JARMAKER, "Tikvah", 58, 14, 2, 3, "aMarket Vendor1", "r",
-  ["Jar Maker Tikvah: Every fish needs a jar!", "I make a hundred a day."], ["Jar Maker Tikvah: These jars go out on ships.", "Some cross the Great Sea!"]],
+  ["Jar Maker Tikvah: Every fish needs a jar!", "I make a hundred a day."], ["Jar Maker Tikvah: These jars go out on ships.", "Some cross the Great Sea!", "Watch out for loose fish crates.", "They skid all over this floor."]],
  [:SAUCEMAKER, "Malachi", 51, 18, 2, 2, "Man 6", "b",
-  ["Sauce Maker Malachi: Smell that? That's fish sauce.", "People pay a lot for it!"], ["Sauce Maker Malachi: We leave fish in the sun for weeks.", "Then we sell the juice. Delicious!"]],
+  ["Sauce Maker Malachi: Smell that? That's fish sauce.", "People pay a lot for it!"], ["Sauce Maker Malachi: We leave fish in the sun for weeks.", "Then we sell the juice. Delicious!", "Nobody mops in here.", "The brine would just come back."]],
  [:SALTHAULER, "Elam", 52, 12, 6, 2, "aFisherman2", "b",
-  ["Salt Hauler Elam: I carry salt up from the Dead Sea.", "It's a long, hot walk!"], ["Salt Hauler Elam: The Dead Sea is so salty,", "nothing can live in it."]],
+  ["Salt Hauler Elam: I carry salt up from the Dead Sea.", "It's a long, hot walk!"], ["Salt Hauler Elam: The Dead Sea is so salty,", "nothing can live in it.", "I dump the salt wherever there's room.", "Asa hates that."]],
 ].each do |type, name, x, y, dir, sight, sprite, c, before, after|
   first = ->(lines) { lines.each_with_index.map { |b, i| "\\#{c}#{i.zero? ? b : b}" } }
   p0 = page.(iv(tpl_tr, :pages)[0], gfx: sprite, dir: dir, trigger: 2, list: [
@@ -120,7 +120,9 @@ guide = with.(deep(tpl_sign), pages: [page.(iv(hannah, :pages)[0], gfx: "aOld Ma
   *ind.(say.("\\bGuide: You kept your feet on Asa's brine!", "\\bNot many can say that."), 1), cmd(0, 1, []),
   cmd(411, 0, []),
   *ind.(say.("\\bGuide: Welcome to the salt works!", "\\bWatch your step. The floor is all brine.",
+             "\\bPardon the mess.", "\\bSalt piles and fish crates everywhere!",
              "\\bOnce you start sliding, you can't stop", "\\buntil you hit something.",
+             "\\bBump a fish crate and it slides away.", "\\bThen you can use it to stop yourself!",
              "\\bAsa's Pokémon are Poison type.", "\\bBring Antidotes!",
              "\\bGround moves hit Poison hard.", "\\bDiglett, Sandshrew, Cubone, Wooper... any of those."), 1),
   cmd(0, 1, []), cmd(412, 0, [])])])
