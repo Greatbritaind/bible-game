@@ -134,6 +134,8 @@
     "213uaz1pkc40nsp13v6w",
     "grqbs1szmw3wgw0s1g21",
     "bnxzh3u41f71tsjev8xe",
+    "ftn8puvag2urufue00wj",
+    "y23eugmqzrm53jitrkrk",
     "nl5orumwz285hp9jvbwf",
     "mbgppbaihrhgyteik5cg",
     "ldnrgrj30l04owzbk5ch",
@@ -143,7 +145,14 @@
     "xmggoj4h925sga52yivc"
   ],
   "changes": [
-
+    {
+      "at": "2026-12-14T21:26:35Z",
+      "note": "Route 6 cove: sand moved above the water so the shore shows foam instead of brown banks",
+      "maps": [
+        155
+      ],
+      "before": "2b9de5e29b1fe2cf6cb38f501029dfdb51db8e25"
+    }
   ],
   "pcSaved": null
 }
