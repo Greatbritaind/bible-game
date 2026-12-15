@@ -438,9 +438,6 @@ MapPosition = 2,16,3
 [081]   # Synagogue Capernaum (Down)
 MapPosition = 2,16,3
 #-------------------------------
-[082]   # Synagogue Capernaum (Up)
-MapPosition = 2,16,3
-#-------------------------------
 [083]   # Chorazin Synagogue (Up)
 MapPosition = 2,16,1
 #-------------------------------
@@ -493,9 +490,6 @@ MapPosition = 2,16,3
 MapPosition = 2,16,3
 #-------------------------------
 [096]   # Synagogue Cana (Down)
-MapPosition = 2,13,5
-#-------------------------------
-[097]   # Synagogue Cana (Up)
 MapPosition = 2,13,5
 #-------------------------------
 [098]   # Cana House 1
@@ -676,7 +670,4 @@ ShowArea = true
 BattleBack = field
 #-------------------------------
 [157]   # Magdala Synagogue (Down)
-MapPosition = 2,17,5
-#-------------------------------
-[158]   # Magdala Synagogue (Up)
 MapPosition = 2,17,5
