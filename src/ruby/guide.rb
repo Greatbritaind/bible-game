@@ -88,6 +88,13 @@ module RTJGuide
       steps: [
         { text: "Find the ground that will grow a crop.", done: -> { self_switch?(155, 1) } },  # farmer gave the Miracle Seed
       ] },
+    { title: "Supplies for the Road", type: :side, built: true,
+      appears: -> { $game_variables[39] >= 1 },  # Mary's servant in Magdala asked for help (Luke 8:1-3)
+      steps: [
+        { text: "Get bread, oil and salted fish at the Magdala market.", done: -> { $game_switches[92] && $game_switches[93] && $game_switches[94] } },
+        { text: "Bring them back to Mary's servant.", done: -> { $game_variables[39] >= 2 } },
+        { text: "Take Mary's Parcel to Joanna in Tiberias.", done: -> { $game_variables[39] >= 3 } },  # Chuza takes it (Tiberias, not built yet)
+      ] },
     { title: "The Witness Case", type: :side, built: true,
       appears: -> { $game_switches[70] },  # "Witness Case started"
       steps: [

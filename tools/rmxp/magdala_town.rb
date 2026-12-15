@@ -13,6 +13,10 @@ require_relative "stubs"
 module GameData; class MapMetadata; end; end
 D = "game/Data"; P = "game/PBS"; MAG = 156; SYN = 157
 SW_ARRIVED = 91   # "Magdala arrival seen"
+# "Supplies for the Road" (Luke 8:1-3): variable 39 = 1 asked, 2 parcel packed, 3 given to Chuza in Tiberias (not built yet)
+V_SUPPLIES = 39; SW_BREAD = 92; SW_OIL = 93; SW_FISH = 94
+def setvar(v, i = 0) = cmd(122, i, [V_SUPPLIES, V_SUPPLIES, 0, 0, v])
+def banner(t, i = 0) = scr("pbQuestBanner(\"#{t}\", \"Supplies for the Road\") if defined?(pbQuestBanner)", i)
 
 def mapfile(id) = File.join(D, format("Map%03d.rxdata", id))
 def load_map(id) = Marshal.load(File.binread(mapfile(id)))
@@ -31,15 +35,17 @@ def talk(col, name, *lines)
   bx = lines.flat_map { |l| l.split(/\s*▸\s*/) }
   bx.each_with_index.map { |t, i| say(i == 0 ? "\\#{col}#{name}: #{t}" : "\\#{col}#{t}") }
 end
+def more(col, *lines) = lines.flat_map { |l| l.split(/\s*▸\s*/) }.map { |t| say("\\#{col}#{t}") }
 def narr(*lines) = lines.flat_map { |l| l.split(/\s*▸\s*/) }.map { |t| say(t) }
 
 DIRS = { down: 2, left: 4, right: 6, up: 8 }
-def page(list = [], char: "", dir: :down, trig: 0, sw: nil, ss: nil, move: 0, through: nil, fix: false)
+def page(list = [], char: "", dir: :down, trig: 0, sw: nil, ss: nil, var: nil, move: 0, through: nil, fix: false)
   pg = dup(iv($tmpl_event, :pages)[0])
   c = iv(pg, :condition)
   set(c, switch1_valid: !!sw, switch2_valid: false, variable_valid: false, self_switch_valid: !!ss)
   set(c, switch1_id: sw) if sw
   set(c, self_switch_ch: ss) if ss
+  set(c, variable_valid: true, variable_id: var[0], variable_value: var[1]) if var
   set(iv(pg, :graphic), character_name: char, character_hue: 0, direction: DIRS[dir], pattern: 0, tile_id: 0,
                         opacity: 255, blend_type: 0)
   through = false if through.nil?
@@ -159,9 +165,25 @@ edit(mary) do |_g, s|
   s.(5, 4, 2, T[228, 3]); s.(5, 5, 1, T[229, 3])                         # lamp stands
   s.(13, 6, 2, T[228, 3]); s.(13, 7, 1, T[229, 3])
 end
-npc(mary, "Servant", 11, 5, "Women 4", :up,
-    talk("r", "Servant", "My mistress Mary left this morning. ▸ She went with the teacher and his friends.",
-         "She was so sick for so long. ▸ Then he healed her. Now she won't leave his side."))
+make_event(mary, "Servant", 11, 5, [
+  page(talk("r", "Servant", "My mistress Mary left this morning. ▸ She went with the teacher and his friends.",
+            "She was so sick for so long. ▸ Then he healed her. Now she won't leave his side.",
+            "Mary left so fast, she forgot the supplies! ▸ You're a courier, aren't you?",
+            "Get bread, oil and salted fish from the market. ▸ Here's her money.") +
+       [setvar(1), banner("Quest started")], char: "Women 4", dir: :up),
+  page([cmd(111, 0, [12, "$game_switches[#{SW_BREAD}] && $game_switches[#{SW_OIL}] && $game_switches[#{SW_FISH}]"])] +
+       talk("r", "Servant", "You got it all! Thank you. ▸ Let me pack it up for the road.").map { |c| set(c, indent: 1) } +
+       [scr("pbReceiveItem(:MARYSPARCEL)", 1)] +
+       more("r", "They were heading south, to Tiberias. ▸ Joanna's husband works in Herod's palace there.",
+            "Find Joanna. She'll know where they are.").map { |c| set(c, indent: 1) } +
+       [setvar(2, 1), banner("Quest updated", 1), cmd(0, 1, []), cmd(411, 0, [])] +
+       talk("r", "Servant", "Bread, oil and salted fish. ▸ The market is just down the hill.").map { |c| set(c, indent: 1) } +
+       [cmd(0, 1, []), cmd(412, 0, [])], char: "Women 4", dir: :up, var: [V_SUPPLIES, 1]),
+  page(talk("r", "Servant", "Find Joanna in Tiberias. ▸ She'll know where Mary and the others are."),
+       char: "Women 4", dir: :up, var: [V_SUPPLIES, 2]),
+  page(talk("r", "Servant", "You got Mary's supplies to them? ▸ You're a good courier!"),
+       char: "Women 4", dir: :up, var: [V_SUPPLIES, 3]),
+])
 
 # ---------------------------------------------------------------- the salt merchant (upstairs) and his storeroom
 edit(salt) do |_g, s|
@@ -248,14 +270,23 @@ npc(mag, "Neighbor", 31, 8, "aWoman 1", :down,
          "Joanna's husband works for Herod, ▸ over in Tiberias. Imagine that!"))
 MART = "pbPokemonMart([:POKEBALL, :GREATBALL, :POTION, :SUPERPOTION, :HYPERPOTION, :REVIVE, :ANTIDOTE, :PARALYZEHEAL, :AWAKENING, :BURNHEAL, :ESCAPEROPE, :SUPERREPEL])"
 npc(mag, "Mart", 18, 21, "aWoman 2", :down, talk("r", "Seller", "Welcome! Everything a traveler needs.") + [scr(MART)])
-npc(mag, "Fish seller", 21, 21, "aMarket Vendor1", :down,
-    talk("b", "Fish seller", "Salted fish! Fresh salted fish! ▸ ...Well, salted, anyway."))
+make_event(mag, "Fish seller", 21, 21, [
+  page(talk("b", "Fish seller", "Salted fish! Fresh salted fish! ▸ ...Well, salted, anyway."), char: "aMarket Vendor1"),
+  page(talk("b", "Fish seller", "For Mary's trip? Here's my best fish. ▸ No charge. Tell her Magdala is proud of her.") + narr("You got the salted fish.") + [cmd(121, 0, [SW_FISH, SW_FISH, 0])], char: "aMarket Vendor1", var: [V_SUPPLIES, 1]),
+  page(talk("b", "Fish seller", "Salted fish! Fresh salted fish! ▸ ...Well, salted, anyway."), char: "aMarket Vendor1", sw: SW_FISH),
+])
 npc(mag, "Salt seller", 24, 21, "Market Vendor2", :down,
     talk("r", "Salt seller", "Salt from the Dead Sea. ▸ A pinch of it makes anything taste better."))
-npc(mag, "Olive seller", 18, 25, "Man 2", :down,
-    talk("b", "Olive seller", "Olives and olive oil! ▸ For lamps, for cooking, for everything."))
-npc(mag, "Bread seller", 21, 25, "Women 4", :down,
-    talk("r", "Bread seller", "Bread's twice the price today. ▸ Blame the teacher's crowds. They eat a lot!"))
+make_event(mag, "Olive seller", 18, 25, [
+  page(talk("b", "Olive seller", "Olives and olive oil! ▸ For lamps, for cooking, for everything."), char: "Man 2"),
+  page(talk("b", "Olive seller", "Oil for Mary? Take it, no charge. ▸ She'd do the same for anyone.") + narr("You got a jar of olive oil.") + [cmd(121, 0, [SW_OIL, SW_OIL, 0])], char: "Man 2", var: [V_SUPPLIES, 1]),
+  page(talk("b", "Olive seller", "Olives and olive oil! ▸ For lamps, for cooking, for everything."), char: "Man 2", sw: SW_OIL),
+])
+make_event(mag, "Bread seller", 21, 25, [
+  page(talk("r", "Bread seller", "Bread's twice the price today. ▸ Blame the teacher's crowds. They eat a lot!"), char: "Women 4"),
+  page(talk("r", "Bread seller", "For Mary? No charge. ▸ She fed half this town when times were hard.") + narr("You got the bread.") + [cmd(121, 0, [SW_BREAD, SW_BREAD, 0])], char: "Women 4", var: [V_SUPPLIES, 1]),
+  page(talk("r", "Bread seller", "Bread's twice the price today. ▸ Blame the teacher's crowds. They eat a lot!"), char: "Women 4", sw: SW_BREAD),
+])
 npc(mag, "Perfume seller", 24, 25, "aWoman 1", :down,
     talk("r", "Perfume seller", "Spices and perfume, from far away. ▸ Some women buy them to anoint the dead."))
 
@@ -317,6 +348,8 @@ File.binwrite(tsf, Marshal.dump(tss))
 # ---------------------------------------------------------------- switch name, metadata (rain, map positions)
 sy = Marshal.load(File.binread(File.join(D, "System.rxdata")))
 iv(sy, :switches)[SW_ARRIVED] = "Magdala arrival seen"
+{ SW_BREAD => "Mary's bread", SW_OIL => "Mary's oil", SW_FISH => "Mary's fish" }.each { |k, v| iv(sy, :switches)[k] = v }
+iv(sy, :variables)[V_SUPPLIES] = "Quest: Supplies for the Road"
 set(sy, magic_number: iv(sy, :magic_number) + 1)
 File.binwrite(File.join(D, "System.rxdata"), Marshal.dump(sy))
 
@@ -335,3 +368,21 @@ NEW.each { |id, name| put.(format("%03d", id), format("[%03d]   # %s\nMapPositio
 File.write(pf, (bom ? "﻿" : "") + s)
 
 puts NEW.map { |id, n| "#{id} #{n}" }
+
+# ---------------------------------------------------------------- Mary's Parcel (key item; the Parcel's picture for now)
+module GameData; class Item; end; end
+items = Marshal.load(File.binread(File.join(D, "items.dat")))
+it = dup(items[:PARCEL])
+{ id: :MARYSPARCEL, real_name: "Mary's Parcel", real_name_plural: "Mary's Parcels",
+  real_description: "Bread, oil and salted fish, packed for the teacher's group." }.each { |k, v| it.instance_variable_set(:"@#{k}", v) }
+items[:MARYSPARCEL] = it
+File.binwrite(File.join(D, "items.dat"), Marshal.dump(items))
+pf = File.join(P, "items.txt"); raw = File.binread(pf); bom = raw.start_with?("\xEF\xBB\xBF".b)
+t = raw.force_encoding("UTF-8").sub(/\A\uFEFF/, ""); nl = t.include?("\r\n") ? "\r\n" : "\n"
+body = ["[MARYSPARCEL]", "Name = Mary's Parcel", "NamePlural = Mary's Parcels", "Pocket = 8", "Price = 0", "Flags = KeyItem",
+        "Description = Bread, oil and salted fish, packed for the teacher's group.", ""].join(nl)
+re = /^\[MARYSPARCEL\][^\n]*\n(?:(?!\[|#-).*\n?)*/
+t = t =~ re ? t.sub(re) { body } : t.rstrip + "#{nl}#-------------------------------#{nl}" + body
+File.binwrite(pf, (bom ? "\xEF\xBB\xBF".b : "".b) + t.b)
+icon = "game/Graphics/Items/MARYSPARCEL.png"
+File.binwrite(icon, File.binread("game/Graphics/Items/PARCEL.png")) unless File.exist?(icon)

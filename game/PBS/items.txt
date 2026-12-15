@@ -6635,3 +6635,11 @@ Pocket = 8
 Price = 0
 Flags = KeyItem
 Description = The Capernaum fishermen's strongbox. It's heavy with coins.
+#-------------------------------
+[MARYSPARCEL]
+Name = Mary's Parcel
+NamePlural = Mary's Parcels
+Pocket = 8
+Price = 0
+Flags = KeyItem
+Description = Bread, oil and salted fish, packed for the teacher's group.
