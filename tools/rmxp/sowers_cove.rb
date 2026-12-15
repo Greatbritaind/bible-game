@@ -24,13 +24,19 @@ evs.delete_if { |_, e| iv(e, :name).to_s.start_with?("Cove:") }
 add = ->(name, x, y, pages) { e = Marshal.load(Marshal.dump(npc)); id = (evs.keys.max || 0) + 1
   setv(e, id: id, name: "Cove: #{name}", x: x, y: y, pages: pages); evs[id] = e; e }
 
-# ---- the scene: plays once, the first time the player is in the cove (by land or by water)
-inside = "!$game_switches[#{SEEN}] && $game_player.x <= 24 && $game_player.y.between?(9, 27)"
-scene = [mk.(111, 0, [12, inside]), mk.(121, 1, [SEEN, SEEN, 0])] +
-  say.("A teacher sits in a boat, ▸ speaking to the crowd on the shore.", 1) +
-  say.("His voice carries across the water.", 1) +
-  say.("\"Listen! A farmer went out ▸ to plant some seed.\"", 1) + [mk.(0, 1, []), mk.(412, 0, [])]
-add.("scene", 0, 0, [page.(scene, trig: 4), page.([], cond: { switch1_valid: true, switch1_id: SEEN })])
+# ---- the scene: plays once, the first time the player is in the cove (by land or by water).
+# A background check notices the player (switch 90 on); the scene itself then runs as an autorun
+# cutscene, so the camera can glide over to the boat (pbCameraTo/pbCameraBack, in Cutscene Fixes).
+PLAYING = 90
+inside = "!$game_switches[#{SEEN}] && !$game_switches[#{PLAYING}] && $game_player.x <= 24 && $game_player.y.between?(9, 27)"
+detect = [mk.(111, 0, [12, inside]), mk.(121, 1, [PLAYING, PLAYING, 0]), mk.(0, 1, []), mk.(412, 0, [])]
+scene = [mk.(355, 0, ["pbCameraTo(14, 15)"]), mk.(106, 0, [10])] +
+  say.("A teacher sits in a boat, ▸ speaking to the crowd on the shore.") +
+  say.("His voice carries across the water.") +
+  say.("\"Listen! A farmer went out ▸ to plant some seed.\"") +
+  [mk.(355, 0, ["pbCameraBack"]), mk.(121, 0, [SEEN, SEEN, 0]), mk.(121, 0, [PLAYING, PLAYING, 1])]
+add.("scene", 0, 0, [page.(detect, trig: 4), page.(scene, cond: { switch1_valid: true, switch1_id: PLAYING }, trig: 3),
+                     page.([], cond: { switch1_valid: true, switch1_id: SEEN })])
 
 # ---- the teacher, in the boat, his back to the player (facing up, toward the top-beach crowd)
 TEACHER = "aJudean Trainer 1"   # stand-in sprite until Britain makes his
@@ -75,6 +81,6 @@ count = Hash.new(0)
 CROWD.each { |x, y, spr, kind, dir| line = LINES[kind][count[kind] % 2]; count[kind] += 1
   add.("crowd", x, y, [page.(say.(line), sprite: spr, dir: dir)]) }
 File.binwrite(mf, Marshal.dump(m))
-sys = File.join(D, "System.rxdata"); s = Marshal.load(File.binread(sys)); iv(s, :switches)[SEEN] = "Cove scene seen"
+sys = File.join(D, "System.rxdata"); s = Marshal.load(File.binread(sys)); iv(s, :switches)[SEEN] = "Cove scene seen"; iv(s, :switches)[PLAYING] = "Cove scene playing"
 s.instance_variable_set(:@magic_number, iv(s, :magic_number) + 1); File.binwrite(sys, Marshal.dump(s))
 puts "#{evs.count { |_, e| iv(e, :name).to_s.start_with?('Cove:') }} cove events"

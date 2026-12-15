@@ -37,3 +37,35 @@ class Game_Map
     __cutscenefix__update
   end
 end
+
+#===============================================================================
+# Camera for cutscenes: glide the screen so a tile is in the middle, then glide
+# back to the player. The Sower's Cove uses it so the boat is on screen while
+# the teacher speaks, wherever the player came in from.
+#   pbCameraTo(14, 15)   ...messages...   pbCameraBack
+#===============================================================================
+def pbCameraTo(x, y, speed = 4)
+  $rtj_camera_home ||= [$game_map.display_x, $game_map.display_y]
+  pbCameraGlide(x - $game_player.x, y - $game_player.y, speed)
+end
+
+def pbCameraBack(speed = 4)
+  return if !$rtj_camera_home
+  hx, hy = $rtj_camera_home
+  $rtj_camera_home = nil
+  dx = ((hx - $game_map.display_x) / Game_Map::REAL_RES_X.to_f).round
+  dy = ((hy - $game_map.display_y) / Game_Map::REAL_RES_Y.to_f).round
+  pbCameraGlide(dx, dy, speed)
+  $game_map.display_x = hx
+  $game_map.display_y = hy
+end
+
+def pbCameraGlide(dx, dy, speed)
+  return if dx == 0 && dy == 0
+  $game_map.start_scroll_custom(dx, dy, speed)
+  while $game_map.scrolling?
+    Graphics.update
+    Input.update
+    pbUpdateSceneMap
+  end
+end
