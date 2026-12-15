@@ -296,7 +296,6 @@ BUSY = [
   # the market
   ["Shopper", 20, 23, "aWoman 2", :down, "r", "Shopper", ["Fish, salt, bread... ▸ I always forget something!"], true],
   ["Market boy", 24, 23, "trainer_YOUNGSTER", :left, "b", "Boy", ["Mom said to stay close. ▸ But the market is so big!"], true],
-  ["Market old man", 16, 23, "aOld Man 1", :right, "b", "Old man", ["I've bought fish here for fifty years. ▸ It still smells the same!"], true],
   ["Basket woman", 22, 27, "Women 4", :up, "r", "Woman", ["The crowds bought all the bread. ▸ I'll try again tomorrow."], true],
   ["Tyre merchant", 27, 22, "aMarket Vendor1", :left, "b", "Merchant", ["I came all the way from Tyre. ▸ Magdala fish sells well there!"], true],
   ["Lillipup", 19, 27, "Followers/LILLIPUP", :down, nil, "Lillipup", ["Yip! Yip!"], true],
@@ -315,9 +314,9 @@ BUSY = [
   ["Chasing boy", 41, 26, "trainer_YOUNGSTER", :right, "b", "Boy", ["You can't catch me!"], true],
   ["Chasing girl", 39, 27, "trainer_LITTLEGIRL1", :right, "r", "Girl", ["He always runs away! ▸ No fair!"], true],
   ["Tower grandma", 48, 25, "trainer_ELDER_F", :down, "r", "Old woman", ["My grandson keeps watch in the tower. ▸ He sees every boat come home."], true],
-  ["Salt hauler", 36, 23, "Trainer_TENTMAKER", :left, "b", "Hauler", ["One sack to the Seal House, ▸ two sacks to the docks...", "Wait. Or was it two to the Seal House?"], true],
-  ["Shepherd", 22, 30, "Trainer_SHEPHERD", :up, "b", "Shepherd", ["I came to sell wool. ▸ All anyone wants here is fish!"], true],
 ]
+# Taken out Dec 15 (too crowded): the market old man, the salt hauler, the shepherd.
+iv(mag, :events).delete_if { |_, e| ["Market old man", "Salt hauler", "Shepherd"].include?(iv(e, :name)) }
 BUSY.each do |name, x, y, char, dir, col, who, lines, walks|
   iv(mag, :events).delete_if { |_, e| iv(e, :name) == name }
   list = col ? talk(col, who, *lines) : narr(*lines.map { |l| "#{who}: #{l}" })
