@@ -1,10 +1,11 @@
 # Turn painted "pushable rock" tiles into slide blocks (plugin RTJ Slide Blocks).
-# Britain paints the round boulder at Gyms tileset column 7, row 148 (tile 1575) where a rock should
+# Britain paints the crate of fish at Gyms tileset column 6, row 151 (tile 1598) where something should
 # be pushable; this replaces each one with a "SlideBlock" event that looks the same.
+# (Dec 15: the crate replaced the round boulder, tile 1575, as the pushable marker.)
 # Usage: ruby tools/rmxp/slide_blocks.rb MAP_ID...      (only converts tiles still painted; re-runnable)
 require_relative "stubs"
 def set(o, h) = h.each { |k, v| o.instance_variable_set(:"@#{k}", v) }
-PUSH = 1575
+PUSH = 1598
 # the tile is solid too, so a block always blocks like a rock
 f = "game/Data/Tilesets.rxdata"; ts = Marshal.load(File.binread(f)); t = ts[14]
 tab = iv(t, :passages); d = iv(tab, :d); v = d.byteslice(20..).unpack("s<*"); v[PUSH] = 15
