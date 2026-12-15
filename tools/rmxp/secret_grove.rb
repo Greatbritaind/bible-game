@@ -7,10 +7,10 @@ def setv(o, h) = h.each { |k, v| o.instance_variable_set(:"@#{k}", v) }
 module GameData; class Trainer; end; class Encounter; end; end
 G = ARGV[0] || "game"; D = File.join(G, "Data"); P = File.join(G, "PBS"); MAP = 155
 GROVE = [8, 20, 12, 27]       # x0, x1, y0, y1: the grove (left of the beach)
-LISTS = [   # [list, which patch, [weight, species, min, max]...]  mostly seen before or evolutions; one or two new each
-  [:Secret,  :top_left,    [[35, :EXEGGCUTE, 24, 27], [25, :WEEPINBELL, 24, 27], [25, :CHERUBI, 24, 27], [10, :GLOOM, 26, 28], [5, :TROPIUS, 26, 28]]],   # fruit trees
-  [:Secret2, :right,       [[35, :PIDGEOTTO, 24, 27], [25, :FEAROW, 25, 28], [20, :SWABLU, 25, 28], [10, :STARAVIA, 25, 28], [10, :FARFETCHD, 26, 28]]],  # birds
-  [:Secret3, :bottom_left, [[35, :SKIPLOOM, 25, 28], [25, :NUZLEAF, 25, 28], [20, :SUNKERN, 25, 27], [15, :COTTONEE, 25, 28], [5, :CHIKORITA, 26, 29]]],    # seeds and leaves
+LISTS = [   # [list, which patch, [weight, species, min, max]...]  three each: two familiar, one new
+  [:Secret,  :top_left,    [[45, :EXEGGCUTE, 24, 27], [40, :WEEPINBELL, 24, 27], [15, :CHERUBI, 24, 27]]],   # fruit trees
+  [:Secret2, :right,       [[45, :PIDGEOTTO, 24, 27], [40, :FEAROW, 25, 28], [15, :SWABLU, 25, 28]]],       # birds
+  [:Secret3, :bottom_left, [[45, :SKIPLOOM, 25, 28], [40, :NUZLEAF, 25, 28], [15, :COTTONEE, 25, 28]]],     # seeds and leaves
 ]
 ld = ->(n) { Marshal.load(File.binread(File.join(D, format("Map%03d.rxdata", n)))) }
 mf = File.join(D, format("Map%03d.rxdata", MAP)); m = Marshal.load(File.binread(mf)); evs = iv(m, :events)
