@@ -69,9 +69,12 @@ module RTJGuide
       { text: "Find the strongbox deep in the hideout.", done: -> { $game_switches[81] } },
       { text: "Take the strongbox back to Nahum in Capernaum.", done: -> { $player.badges[2] } },
     ] },
-    { title: "Onto the Water", type: :main, built: false, steps: [
-      { text: "Show your Capernaum Seal to the Roman guards on Route 5.", done: -> { false } },
-      { text: "Surf south from Capernaum Harbor to Magdala.", done: -> { false } },  # done: entering Magdala (not built yet)
+    { title: "Onto the Water", type: :main, built: true, steps: [
+      { text: "Show your Capernaum Seal to the Roman guards on Route 5.", done: -> { visited?(154) } },  # past them: the Sea of Galilee
+      { text: "Surf south from Capernaum Harbor to Magdala.", done: -> { visited?(156) } },
+    ] },
+    { title: "The Magdala Seal", type: :main, built: true, steps: [
+      { text: "Earn the Magdala Seal from Asa the Salt Master.", done: -> { $player.badges[3] } },
     ] },
     # ---- Side quests (none built yet) ----
     { title: "A Letter from Father", type: :side, built: false,

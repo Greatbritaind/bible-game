@@ -531,3 +531,36 @@ LoseText = Aww! Now it's not a secret.
 Pokemon = CHERUBI,27
 Pokemon = PIDGEOTTO,27
 Pokemon = COTTONEE,28
+#-------------------------------
+[FISHSALTER,Naamah]
+LoseText = I've been salted!
+Pokemon = GRIMER,29
+Pokemon = GLOOM,29
+#-------------------------------
+[BRINEWORKER,Obed]
+LoseText = Slipped up.
+Pokemon = CROAGUNK,30
+Pokemon = GOLBAT,30
+#-------------------------------
+[JARMAKER,Tikvah]
+LoseText = Cracked like a cheap jar.
+Pokemon = EKANS,30
+Pokemon = SKORUPI,30
+#-------------------------------
+[SAUCEMAKER,Malachi]
+LoseText = That stinks. Like my sauce.
+Pokemon = GRIMER,30
+Pokemon = WEEPINBELL,31
+#-------------------------------
+[SALTHAULER,Elam]
+LoseText = All that walking for nothing.
+Pokemon = NIDORINO,31
+Pokemon = ARBOK,31
+#-------------------------------
+[LEADER_Asa,Asa]
+LoseText = You kept your footing.
+Pokemon = SKORUPI,31
+Pokemon = CROAGUNK,31
+Pokemon = ARBOK,32
+Pokemon = GOLBAT,32
+Pokemon = MUK,34

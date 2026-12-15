@@ -566,3 +566,35 @@ VictoryBGM = Battle victory leader
 Name = Zealot Captain
 Gender = Male
 BaseMoney = 80
+#-------------------------------
+[FISHSALTER]
+Name = Fish Salter
+Gender = Female
+BaseMoney = 52
+#-------------------------------
+[BRINEWORKER]
+Name = Brine Worker
+Gender = Male
+BaseMoney = 52
+#-------------------------------
+[JARMAKER]
+Name = Jar Maker
+Gender = Female
+BaseMoney = 52
+#-------------------------------
+[SAUCEMAKER]
+Name = Sauce Maker
+Gender = Male
+BaseMoney = 56
+#-------------------------------
+[SALTHAULER]
+Name = Salt Hauler
+Gender = Male
+BaseMoney = 56
+#-------------------------------
+[LEADER_Asa]
+Name = Master
+Gender = Male
+BaseMoney = 100
+BattleBGM = Battle Gym Leader
+VictoryBGM = Battle victory leader
