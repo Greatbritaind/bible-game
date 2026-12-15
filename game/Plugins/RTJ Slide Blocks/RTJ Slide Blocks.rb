@@ -65,3 +65,19 @@ def pbResetSlideBlocks
     ev.moveto(home.x, home.y) if home
   end
 end
+
+#===============================================================================
+# Sliding into a block pushes it too. A slide that ends against something is
+# not a "bump" to the game (only walking into it is), so when a slide stops
+# with a block right in front, start that block's push straight away.
+#===============================================================================
+alias __slideblock__pbSlideOnIce pbSlideOnIce unless defined?(__slideblock__pbSlideOnIce)
+def pbSlideOnIce
+  __slideblock__pbSlideOnIce
+  return if $PokemonGlobal.ice_sliding || !$game_player.pbTerrainTag.ice
+  dir = $game_player.direction
+  x = $game_player.x + ((dir == 6) ? 1 : (dir == 4) ? -1 : 0)
+  y = $game_player.y + ((dir == 2) ? 1 : (dir == 8) ? -1 : 0)
+  block = $game_map.events.values.find { |e| e.name[/SlideBlock/i] && e.at_coordinate?(x, y) }
+  block.start if block && !$game_system.map_interpreter.running?
+end
