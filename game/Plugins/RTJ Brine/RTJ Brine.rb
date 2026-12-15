@@ -10,3 +10,16 @@ GameData::TerrainTag.register({
   :ice              => true,
   :must_walk_or_run => true
 })
+
+#===============================================================================
+# Trainers only spot you where a slide ends, never while you slide past. The
+# game already skips its sight check mid-slide; this also covers a trainer who
+# happens to turn and face you while you're sliding.
+#===============================================================================
+class Game_Event
+  alias __brine__pbCheckEventTriggerAfterTurning pbCheckEventTriggerAfterTurning unless method_defined?(:__brine__pbCheckEventTriggerAfterTurning)
+  def pbCheckEventTriggerAfterTurning
+    return if $PokemonGlobal&.ice_sliding
+    __brine__pbCheckEventTriggerAfterTurning
+  end
+end
