@@ -133,7 +133,7 @@ SIGN = say.("MAGDALA SEAL HOUSE", "Master: Asa the Salt Master", "\"A little sal
 
 # Asa, on the dry strip at the top
 hp = iv(hannah, :pages)[0]
-ASA = "aOld Man 1"
+ASA = "NPC Asa"
 battle = [*say.("\\bAsa: You made it across the brine!", "\\bMost people end up in a salt pile.",
                 "\\bEverything in Magdala runs on salt.", "\\bFish, money, even my temper.",
                 "\\bLet's see if your Pokémon", "\\bcan stand a little poison!"),
