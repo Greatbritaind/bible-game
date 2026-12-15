@@ -107,7 +107,7 @@ send["maps"].each do |m|
   end
   (m["cells"] || []).each do |i, old, nv|
     next if i >= cells.size
-    if cells[i] == old || cells[i] == nv
+    if cells[i] == old || cells[i] == nv || ENV["FORCE"]   # FORCE=1: sends all from one editor, in order
       cells[i] = nv
       ok += 1
     else
