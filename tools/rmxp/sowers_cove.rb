@@ -1,6 +1,6 @@
 # The Sower's Cove on Route 6 (map 155), from the story chat's build sheet (Dec 14): Mark 4:1-32.
-# A teacher speaks from a boat in the cove; a crowd on three beaches listens. The teacher is never
-# shown (Britain's rule): his event in the boat has no picture. The scene plays once (switch 89),
+# A teacher speaks from a boat in the cove; a crowd on three beaches listens. The teacher is only seen
+# from behind, facing the crowd (Britain, Dec 14); "aJudean Trainer 1" stands in until she draws him. The scene plays once (switch 89),
 # the first time the player comes into the cove by land or water. Safe to run again.
 require_relative "stubs"
 def setv(o, h) = h.each { |k, v| o.instance_variable_set(:"@#{k}", v) }
@@ -32,8 +32,9 @@ scene = [mk.(111, 0, [12, inside]), mk.(121, 1, [SEEN, SEEN, 0])] +
   say.("\"Listen! A farmer went out ▸ to plant some seed.\"", 1) + [mk.(0, 1, []), mk.(412, 0, [])]
 add.("scene", 0, 0, [page.(scene, trig: 4), page.([], cond: { switch1_valid: true, switch1_id: SEEN })])
 
-# ---- the teacher, in the boat (no picture; solid so nobody surfs onto the boat)
-add.("teacher", 14, 15, [page.(say.("Better not interrupt the teacher. ▸ Everyone is listening."), sprite: "Blank", dir: 8)])
+# ---- the teacher, in the boat, his back to the player (facing up, toward the top-beach crowd)
+TEACHER = "aJudean Trainer 1"   # stand-in sprite until Britain makes his
+add.("teacher", 14, 15, [page.(say.("Better not interrupt the teacher. ▸ Everyone is listening."), sprite: TEACHER, dir: 8)])
 
 # ---- named listeners: [name, x, y, sprite, facing, line]   (2 down, 4 left, 6 right, 8 up)
 NAMED = [
@@ -66,7 +67,7 @@ LINES = {
 }
 CROWD = [
   [11, 12, "NPC 19", :woman, 2], [13, 12, "NPC 03", :man, 2], [16, 12, "NPC 14", :old, 2], [18, 12, "NPC 02", :boy, 2],
-  [13, 11, "NPC 13", :man, 2], [14, 11, "NPC 04", :woman, 2], [15, 11, "aJudean Trainer 1", :man, 2], [16, 11, "NPC 22", :woman, 2], [19, 11, "NPC 21", :man, 2],
+  [13, 11, "NPC 13", :man, 2], [14, 11, "NPC 04", :woman, 2], [15, 11, "NPC 03", :man, 2], [16, 11, "NPC 22", :woman, 2], [19, 11, "NPC 21", :man, 2],
   [9, 15, "aMarket Vendor1", :woman, 6], [8, 19, "NPC 17", :man, 6], [7, 19, "NPC 11", :old, 6], [8, 21, "NPC 18", :man, 6],
   [17, 13, "NPC 24", :man, 4], [18, 14, "NPC 04", :woman, 4], [21, 17, "Market Vendor2", :man, 4],
 ]
