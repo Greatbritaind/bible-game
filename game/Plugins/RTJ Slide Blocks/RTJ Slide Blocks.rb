@@ -10,18 +10,41 @@
 # pbResetSlideBlocks puts every block on the map back where it started (the
 # doors between rooms call it, so a room can always be tried again).
 #===============================================================================
+# Can a block slide onto (x, y)? Walls, people and other blocks stop it. (The game's own check
+# won't let anything but the player onto ice or brine, so blocks use this one instead.)
+def pbSlideBlockFree?(ev, x, y)
+  map = $game_map
+  return false if !map.valid?(x, y)
+  return false if $game_player.x == x && $game_player.y == y
+  map.events.each_value do |e|
+    next if e == ev || e.through || !e.at_coordinate?(x, y)
+    return false if e.character_name != "" || e.tile_id > 0
+  end
+  passages = map.instance_variable_get(:@passages)
+  priorities = map.instance_variable_get(:@priorities)
+  [2, 1, 0].each do |i|
+    tile = map.data[x, y, i]
+    next if tile.nil? || tile == 0
+    return false if passages[tile] & 0x0f == 0x0f
+    return true if priorities[tile] == 0
+  end
+  true
+end
+
 def pbSlideBlock(ev)
   return if !ev
   dir = $game_player.direction
   dx = (dir == 6) ? 1 : (dir == 4) ? -1 : 0
   dy = (dir == 2) ? 1 : (dir == 8) ? -1 : 0
   return if $game_player.x + dx != ev.x || $game_player.y + dy != ev.y   # only when bumped from beside
-  return if !ev.passable?(ev.x, ev.y, dir)
+  return if !pbSlideBlockFree?(ev, ev.x + dx, ev.y + dy)
   old_speed = ev.move_speed
+  old_through = ev.through
   ev.move_speed = 5
+  ev.through = true          # (our own check above decides where it can go)
   pbSEPlay("Strength push")
   loop do
-    break if !ev.passable?(ev.x, ev.y, dir)
+    break if !pbSlideBlockFree?(ev, ev.x + dx, ev.y + dy)
     ev.move_generic(dir, false)
     while ev.moving?
       Graphics.update
@@ -30,6 +53,7 @@ def pbSlideBlock(ev)
     end
     break if !$game_map.terrain_tag(ev.x, ev.y).ice   # stops on dry floor, like you do
   end
+  ev.through = old_through
   ev.move_speed = old_speed
 end
 
