@@ -31,14 +31,17 @@ for y in range(H):
         if y > 34 and c in {(160, 224, 192), (112, 200, 160)}:
             S[y, x, :3] = DARK                    # no light spots down in the shade
 # the little grass tuft near the top: flip it back right side up
-ty0, ty1 = 0, 10
-for x in range(18, 46):
-    col = S[ty0:ty1, x].copy()
-    tuft = [i for i in range(ty1 - ty0) if C(col[i]) == (160, 224, 192)]
-    if tuft:
-        lo, hi = min(tuft), max(tuft)
-        seg = col[lo:hi + 1][::-1].copy()
-        S[ty0 + lo:ty0 + hi + 1, x] = seg
+LT, BASE = (160, 224, 192), (112, 200, 160)
+pts = [(y, x) for y in range(0, 12) for x in range(14, 50) if C(S[y, x]) == LT]
+if pts:
+    y0, y1 = min(p[0] for p in pts), max(p[0] for p in pts)
+    for y, x in pts: S[y, x, :3] = BASE
+    for y, x in pts: S[y0 + y1 - y, x, :3] = LT
+# the light glows (teal) that ended up down in the shade at the bottom
+for y in range(36, H):
+    for x in range(W):
+        if C(S[y, x]) in {(24, 160, 104), (64, 176, 136), (112, 200, 160), (160, 224, 192)}:
+            S[y, x, :3] = DARK
 
 big = Image.fromarray(S).resize((W * 2, H * 2), Image.NEAREST)
 rows_needed = ROW + 3
