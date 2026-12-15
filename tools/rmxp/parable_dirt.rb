@@ -21,11 +21,5 @@ ts.each_with_index do |t, i|
   puts "tileset #{i} (Outside): #{need} tiles"
 end
 File.binwrite(f, Marshal.dump(ts))
-mf = "game/Data/Map155.rxdata"; m = Marshal.load(File.binread(mf)); tab = iv(m, :data); raw = iv(tab, :d)
-w, h = raw.unpack("l<5")[1, 2]; d = raw.byteslice(20..).unpack("s<*")
-PATCH = [[1003, 1004], [1019, 1020], [1035, 1036]]                   # the good-dirt patch, top to bottom
-{ 31 => :rocky, 35 => :thorny }.each do |y0, set|
-  PATCH.each_with_index { |row, dy| row.each_with_index { |o, dx| d[w * h + (y0 + dy) * w + 1 + dx] = nid.(set, o) } }
-end
-tab.instance_variable_set(:@d, raw.byteslice(0, 20) + d.pack("s<*")); File.binwrite(mf, Marshal.dump(m))
-puts "Route 6: rocky at 1-2,31-33; thorny at 1-2,35-37"
+# (It also painted Route 6's first rocky and thorny patches on Dec 14. Britain paints the patches
+# herself now, so this script only sets up the tileset.)

@@ -5,6 +5,7 @@
 require_relative "stubs"
 def setv(o, h) = h.each { |k, v| o.instance_variable_set(:"@#{k}", v) }
 G = ARGV[0] || "game"; D = File.join(G, "Data"); MAP = 155; STARTED = 87; ANSWERED = 88
+DX = 20   # Britain moved everything on Route 6 20 tiles right (Dec 15); the x values below are from before
 ld = ->(n) { Marshal.load(File.binread(File.join(D, format("Map%03d.rxdata", n)))) }
 npc = iv(ld.(43), :events)[6]                                     # a plain one-page person
 cmd0 = iv(iv(npc, :pages)[0], :list)[0]
@@ -25,9 +26,10 @@ started = { switch1_valid: true, switch1_id: STARTED }
 answered = { switch1_valid: true, switch1_id: ANSWERED }
 
 mf = File.join(D, format("Map%03d.rxdata", MAP)); m = Marshal.load(File.binread(mf)); evs = iv(m, :events)
+old_farmer = evs.find { |_, e| iv(e, :name) == "Farmer" }&.first   # keep his id: the side quest checks it
 evs.delete_if { |_, e| iv(e, :name).to_s =~ /\A(Farmer|Patch: )/ }
-add = ->(name, x, y, pages) { e = Marshal.load(Marshal.dump(npc)); id = (evs.keys.max || 0) + 1
-  setv(e, id: id, name: name, x: x, y: y, pages: pages); evs[id] = e; e }
+add = ->(name, x, y, pages) { e = Marshal.load(Marshal.dump(npc)); id = name == "Farmer" && old_farmer ? old_farmer : (evs.keys.max || 0) + 1
+  setv(e, id: id, name: name, x: x + DX, y: y, pages: pages); evs[id] = e; e }
 
 # ---- the farmer, on the grass right of the patches, facing them
 f = say.("b", "Farmer", [["Same seed. Same farmer."], ["Four kinds of ground."], ["Only one of them will grow a crop."], ["Can you find it?"],

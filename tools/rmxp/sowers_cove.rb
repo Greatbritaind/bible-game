@@ -5,6 +5,7 @@
 require_relative "stubs"
 def setv(o, h) = h.each { |k, v| o.instance_variable_set(:"@#{k}", v) }
 G = ARGV[0] || "game"; D = File.join(G, "Data"); MAP = 155; SEEN = 89
+DX = 20   # Britain moved everything on Route 6 20 tiles right (Dec 15); the x values below are from before
 npc = iv(Marshal.load(File.binread(File.join(D, "Map043.rxdata"))), :events)[6]
 cmd0 = iv(iv(npc, :pages)[0], :list)[0]
 mk = ->(code, ind, prm) { c = Marshal.load(Marshal.dump(cmd0)); setv(c, code: code, indent: ind, parameters: prm); c }
@@ -22,15 +23,15 @@ page = ->(list, cond: {}, trig: 0, sprite: "", dir: 2, fix: true) {
 mf = File.join(D, format("Map%03d.rxdata", MAP)); m = Marshal.load(File.binread(mf)); evs = iv(m, :events)
 evs.delete_if { |_, e| iv(e, :name).to_s.start_with?("Cove:") }
 add = ->(name, x, y, pages) { e = Marshal.load(Marshal.dump(npc)); id = (evs.keys.max || 0) + 1
-  setv(e, id: id, name: "Cove: #{name}", x: x, y: y, pages: pages); evs[id] = e; e }
+  setv(e, id: id, name: "Cove: #{name}", x: x + DX, y: y, pages: pages); evs[id] = e; e }
 
 # ---- the scene: plays once, the first time the player is in the cove (by land or by water).
 # A background check notices the player (switch 90 on); the scene itself then runs as an autorun
 # cutscene, so the camera can glide over to the boat (pbCameraTo/pbCameraBack, in Cutscene Fixes).
 PLAYING = 90
-inside = "!$game_switches[#{SEEN}] && !$game_switches[#{PLAYING}] && $game_player.x <= 24 && $game_player.y.between?(9, 27)"
+inside = "!$game_switches[#{SEEN}] && !$game_switches[#{PLAYING}] && $game_player.x.between?(#{DX}, #{24 + DX}) && $game_player.y.between?(9, 27)"
 detect = [mk.(111, 0, [12, inside]), mk.(121, 1, [PLAYING, PLAYING, 0]), mk.(0, 1, []), mk.(412, 0, [])]
-scene = [mk.(355, 0, ["pbCameraTo(14, 15)"]), mk.(106, 0, [10])] +
+scene = [mk.(355, 0, ["pbCameraTo(#{14 + DX}, 15)"]), mk.(106, 0, [10])] +
   say.("A teacher sits in a boat, ▸ speaking to the crowd on the shore.") +
   say.("His voice carries across the water.") +
   say.("\"Listen! A farmer went out ▸ to plant some seed.\"") +
