@@ -476,6 +476,19 @@ Secret3,21
     45,SKIPLOOM,25,28
     40,NUZLEAF,25,28
     15,COTTONEE,25,28
+Water,2
+    40,MAGIKARP,22,26
+    25,PSYDUCK,23,26
+    20,POLIWAG,23,26
+    15,WINGULL,24,26
+OldRod
+    70,MAGIKARP,15,20
+    30,GOLDEEN,15,20
+GoodRod
+    40,BARBOACH,24,27
+    25,POLIWAG,24,27
+    20,WOOPER,24,27
+    15,GOLDEEN,24,27
 #-------------------------------
 [156] # Magdala
 OldRod
