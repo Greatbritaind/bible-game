@@ -25,10 +25,16 @@ module AreaIntro
       art.zoom_x = Graphics.width / art.bitmap.width.to_f; art.zoom_y = Graphics.height / art.bitmap.height.to_f
     end
     black.z = 0; art.z = 1
-    tag = Window_AdvancedTextPokemon.new(name)
-    tag.resizeToFit(name, Graphics.width)
+    # The name box: the game's own window frame, with the name centered up and down inside it.
+    probe = Bitmap.new(8, 8); pbSetSystemFont(probe); tw = probe.text_size(name).width; probe.dispose
+    tag = Window_AdvancedTextPokemon.new("")
     tag.viewport = vp; tag.z = 2; tag.x = 0; tag.y = 0
-    fade = ->(o) { art.opacity = o; tag.opacity = o; tag.contents_opacity = o; tag.back_opacity = o }
+    tag.width = tw + 48; tag.height = 64
+    words = Sprite.new(vp); words.z = 3
+    words.bitmap = Bitmap.new(tag.width, tag.height); pbSetSystemFont(words.bitmap)
+    pbDrawShadowText(words.bitmap, 0, 0, tag.width, tag.height, name,
+                     MessageConfig::DARK_TEXT_MAIN_COLOR, MessageConfig::DARK_TEXT_SHADOW_COLOR, 1)
+    fade = ->(o) { art.opacity = o; words.opacity = o; tag.opacity = o; tag.contents_opacity = o; tag.back_opacity = o }
     fade.(0)
     16.times { |i| fade.((i + 1) * 16); Graphics.update; tag.update }
     shown = 0
@@ -39,7 +45,7 @@ module AreaIntro
     16.times { |i| fade.(255 - (i + 1) * 16); Graphics.update }
     16.times { |i| black.opacity = 255 - (i + 1) * 16; Graphics.update }
   ensure
-    tag&.dispose; art&.dispose
+    words&.bitmap&.dispose; words&.dispose; tag&.dispose; art&.dispose
     black&.bitmap&.dispose; black&.dispose; vp&.dispose
   end
 
