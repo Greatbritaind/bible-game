@@ -82,7 +82,7 @@ module RTJGuide
     { title: "The Farmer's Field", type: :side, built: true,
       appears: -> { $game_switches[87] },  # "Field quest started" (the farmer on Route 6)
       steps: [
-        { text: "Find the ground that will grow a crop.", done: -> { self_switch?(155, 1) } },  # farmer gave the Leftovers
+        { text: "Find the ground that will grow a crop.", done: -> { self_switch?(155, 1) } },  # farmer gave the Miracle Seed
       ] },
     { title: "The Witness Case", type: :side, built: true,
       appears: -> { $game_switches[70] },  # "Witness Case started"

@@ -1,7 +1,7 @@
 # The Farmer's Field on Route 6 (map 155), from the story chat's build sheet (Dec 14): Mark 4:3-8.
 # Four patches left of the sand path, top to bottom: rocky, path (sandy), good soil, thorns.
 # A farmer asks which will grow a crop; wrong picks show what happens, no penalty; the right one
-# earns Leftovers. Switches 87 "Field quest started", 88 "Field answered". Safe to run again.
+# earns a Miracle Seed. Switches 87 "Field quest started", 88 "Field answered". Safe to run again.
 require_relative "stubs"
 def setv(o, h) = h.each { |k, v| o.instance_variable_set(:"@#{k}", v) }
 G = ARGV[0] || "game"; D = File.join(G, "Data"); MAP = 155; STARTED = 87; ANSWERED = 88
@@ -38,8 +38,8 @@ setv(farmer, pages: [
   page.(npc, f, sprite: "aFarmer 2", dir: 4),
   page.(npc, say.("b", "Farmer", [["Which ground will grow a crop?"], ["Go look at each one."]]), started, sprite: "aFarmer 2", dir: 4),
   page.(npc, say.("b", "Farmer", [["The good soil! You found it."], ["The teacher says good soil is a person"], ["who hears God's word and holds on to it."],
-                                  ["Here. Leftovers from my last harvest!"]]) +
-             [mk.(355, 0, ["pbReceiveItem(:LEFTOVERS)"]), mk.(123, 0, ["A", 0])], answered, sprite: "aFarmer 2", dir: 4),
+                                  ["Here. Seed from my best harvest!"]]) +
+             [mk.(355, 0, ["pbReceiveItem(:MIRACLESEED)"]), mk.(123, 0, ["A", 0])], answered, sprite: "aFarmer 2", dir: 4),
   page.(npc, say.("b", "Farmer", [["Thirty, sixty, a hundred times"], ["what I planted. That's good soil!"]]),
         { self_switch_valid: true, self_switch_ch: "A" }, sprite: "aFarmer 2", dir: 4)])
 
