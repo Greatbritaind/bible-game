@@ -166,11 +166,17 @@ edit(mary) do |_g, s|
   s.(13, 6, 2, T[228, 3]); s.(13, 7, 1, T[229, 3])
 end
 make_event(mary, "Servant", 11, 5, [
-  page(talk("r", "Servant", "My mistress Mary left this morning. ▸ She went with the teacher and his friends.",
+  # Only after the Magdala Seal does she trust you with the supplies (keeps the order Asa -> parcel -> Tiberias).
+  page([cmd(111, 0, [12, "$player.badges[3]"])] +
+       talk("r", "Servant", "My mistress Mary left this morning. ▸ She went with the teacher and his friends.",
             "She was so sick for so long. ▸ Then he healed her. Now she won't leave his side.",
+            "You're the one who beat Asa? ▸ Then you can be trusted with this.",
             "Mary left so fast, she forgot the supplies! ▸ You're a courier, aren't you?",
-            "Get bread, oil and salted fish from the market. ▸ Here's her money.") +
-       [setvar(1), banner("Quest started")], char: "Women 4", dir: :up),
+            "Get bread, oil and salted fish from the market. ▸ Here's her money.").map { |c| set(c, indent: 1) } +
+       [setvar(1, 1), banner("Quest started", 1), cmd(0, 1, []), cmd(411, 0, [])] +
+       talk("r", "Servant", "My mistress Mary left this morning. ▸ She went with the teacher and his friends.",
+            "She was so sick for so long. ▸ Then he healed her. Now she won't leave his side.").map { |c| set(c, indent: 1) } +
+       [cmd(0, 1, []), cmd(412, 0, [])], char: "Women 4", dir: :up),
   page([cmd(111, 0, [12, "$game_switches[#{SW_BREAD}] && $game_switches[#{SW_OIL}] && $game_switches[#{SW_FISH}]"])] +
        talk("r", "Servant", "You got it all! Thank you. ▸ Let me pack it up for the road.").map { |c| set(c, indent: 1) } +
        [scr("pbReceiveItem(:MARYSPARCEL)", 1)] +
