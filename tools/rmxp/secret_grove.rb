@@ -7,10 +7,10 @@ def setv(o, h) = h.each { |k, v| o.instance_variable_set(:"@#{k}", v) }
 module GameData; class Trainer; end; class Encounter; end; end
 G = ARGV[0] || "game"; D = File.join(G, "Data"); P = File.join(G, "PBS"); MAP = 155
 GROVE = [8, 20, 12, 27]       # x0, x1, y0, y1: the grove (left of the beach)
-LISTS = [   # [list, which patch (by where its top-left tile is), [weight, species, min, max]...]
-  [:Secret,  :top_left,    [[40, :BOUNSWEET, 24, 27], [30, :CHERUBI, 24, 27], [20, :STEENEE, 26, 28], [10, :TROPIUS, 26, 28]]],   # fruit trees
-  [:Secret2, :right,       [[35, :TAILLOW, 24, 26], [30, :SWABLU, 25, 28], [15, :FLETCHINDER, 26, 28], [10, :SWELLOW, 27, 29], [10, :FARFETCHD, 26, 28]]],  # birds
-  [:Secret3, :bottom_left, [[35, :COTTONEE, 25, 28], [35, :BUDEW, 25, 28], [20, :SEWADDLE, 25, 28], [10, :CHIKORITA, 26, 29]]],    # seeds and leaves
+LISTS = [   # [list, which patch, [weight, species, min, max]...]  mostly seen before or evolutions; one or two new each
+  [:Secret,  :top_left,    [[35, :EXEGGCUTE, 24, 27], [25, :WEEPINBELL, 24, 27], [25, :CHERUBI, 24, 27], [10, :GLOOM, 26, 28], [5, :TROPIUS, 26, 28]]],   # fruit trees
+  [:Secret2, :right,       [[35, :PIDGEOTTO, 24, 27], [25, :FEAROW, 25, 28], [20, :SWABLU, 25, 28], [10, :STARAVIA, 25, 28], [10, :FARFETCHD, 26, 28]]],  # birds
+  [:Secret3, :bottom_left, [[35, :SKIPLOOM, 25, 28], [25, :NUZLEAF, 25, 28], [20, :SUNKERN, 25, 27], [15, :COTTONEE, 25, 28], [5, :CHIKORITA, 26, 29]]],    # seeds and leaves
 ]
 ld = ->(n) { Marshal.load(File.binread(File.join(D, format("Map%03d.rxdata", n)))) }
 mf = File.join(D, format("Map%03d.rxdata", MAP)); m = Marshal.load(File.binread(mf)); evs = iv(m, :events)
@@ -71,7 +71,7 @@ setv(p1, move_type: 0, list: [mk.(101, 0, ["\\bAvi: Fine, you can look around."]
 File.binwrite(mf, Marshal.dump(m))
 
 # ---- Avi's team: one Pokemon from each patch (a hint at what's in there)
-TEAM = [[:CHERUBI, 27], [:TAILLOW, 27], [:COTTONEE, 28]]
+TEAM = [[:CHERUBI, 27], [:PIDGEOTTO, 27], [:COTTONEE, 28]]
 tr = Marshal.load(File.binread(File.join(D, "trainers.dat"))); proto = tr.values.first
 t = Marshal.load(Marshal.dump(proto))
 setv(t, id: [:YOUNGSTER, "Avi", 0], trainer_type: :YOUNGSTER, real_name: "Avi", version: 0, items: [],

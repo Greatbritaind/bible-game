@@ -529,5 +529,5 @@ Pokemon = WINGULL,25
 [YOUNGSTER,Avi]
 LoseText = Aww! Now it's not a secret.
 Pokemon = CHERUBI,27
-Pokemon = TAILLOW,27
+Pokemon = PIDGEOTTO,27
 Pokemon = COTTONEE,28
