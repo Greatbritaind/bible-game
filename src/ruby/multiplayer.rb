@@ -2203,13 +2203,27 @@ module RTJMP
         pbMessage(_INTL("\\bThat one is {1} coins.\nYou have {2}.", cost, coins))
         next
       end
-      next unless pbConfirmMessage(_INTL("\\bTrade {1} coins\nfor a {2}?", cost, name))
-      unless $bag.can_add?(item)
+      # how many? (like the markets): up to what your coins and bag allow, 99 at most
+      most = [coins / cost, 99].min
+      most -= 1 while most > 0 && !$bag.can_add?(item, most)
+      if most < 1
         pbMessage(_INTL("\\bYour bag is full."))
         next
       end
-      self.coins = coins - cost
-      pbReceiveItem(item)
+      qty = 1
+      if most > 1
+        params = ChooseNumberParams.new
+        params.setRange(1, most)
+        params.setDefaultValue(1)
+        params.setCancelValue(0)
+        qty = pbMessageChooseNumber(_INTL("\\b{1}? Sure.\nHow many would you like?", name), params)
+        next if qty <= 0
+      end
+      plural = qty > 1 ? (GameData::Item.get(item).name_plural rescue name) : name
+      next unless pbConfirmMessage(qty > 1 ? _INTL("\\bTrade {1} coins\nfor {2} {3}?", cost * qty, qty, plural)
+                                           : _INTL("\\bTrade {1} coins\nfor a {2}?", cost, name))
+      self.coins = coins - cost * qty
+      pbReceiveItem(item, qty)
     end
     pbMessage(_INTL("\\bCome back anytime!"))
   end
