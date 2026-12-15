@@ -4,7 +4,8 @@
 # Differences from the sheet (Dec 15): the brine is the "Brine" autotile (terrain tag 20: slides
 # like ice, normal battle background); Venoshock isn't in the game, so Asa gives TM84 Poison Jab;
 # her first room has no trainers, so trainers 1-2 are in the middle room, 3-4 and 5 in the last.
-# The doors between the rooms come later (Britain is drawing a wall with a door).
+# Spots and facings as Britain moved them in the editor (Dec 15). The doors between the rooms:
+# tools/rmxp/seal_house_doors.rb; the crates: tools/rmxp/slide_blocks.rb.
 # Usage: ruby tools/rmxp/magdala_seal_house.rb game     (re-runnable)
 require_relative "stubs.rb"
 require_relative "lib.rb"
@@ -14,7 +15,7 @@ G = ARGV[0] || "game"
 D = File.join(G, "Data"); P = File.join(G, "PBS")
 MAP, MAG = 159, 156
 DOOR = [34, 29]          # the seal house door in Magdala
-ENTRY = [11, 19]         # where you stand inside, above the mat
+ENTRY = [11, 20]         # where you land inside: on the mat (the exit is the tile below it)
 
 def pbs_put(file, key, block)
   raw = File.binread(file); bom = raw.start_with?("\xEF\xBB\xBF".b); s = raw.force_encoding("UTF-8").sub(/\A﻿/, "")
@@ -68,7 +69,7 @@ File.binwrite(File.join(D, "trainers.dat"), Marshal.dump(tr))
 cana = load_map(89)
 tpl_tr = iv(cana, :events)[5]; tpl_sign = iv(cana, :events)[1]; hannah = iv(cana, :events)[7]; tpl_exit = iv(cana, :events)[3]
 m = load_map(MAP); evs = iv(m, :events)
-evs.delete_if { |_, e| iv(e, :name) != "SlideBlock" }   # everything but the slide blocks comes from this script
+evs.delete_if { |_, e| iv(e, :name) != "SlideBlock" && !iv(e, :name).to_s.start_with?("Door:") }   # everything but the slide blocks comes from this script
 say = ->(*boxes) { boxes.map { |b| cmd(101, 0, [b]) } }
 with = ->(o, **h) { setv(o, **h); o }
 ind = ->(list, n) { list.map { |c| with.(deep(c), indent: n) } }
@@ -91,15 +92,15 @@ ex = deep(tpl_exit); iv(iv(ex, :pages)[0], :list).each { |c| iv(c, :parameters)[
 add.(ex, "Exit", ENTRY[0], ENTRY[1] + 1)
 
 # trainers: [type, name, x, y, facing, sight, sprite, colour, before, after]   sight covers dry floor only
-[[:FISHSALTER, "Naamah", 28, 16, 2, 2, "aWoman 2", "r",
+[[:FISHSALTER, "Naamah", 28, 17, 2, 2, "aWoman 2", "r",
   ["Fish Salter Naamah: We pack the fish in salt.", "It keeps for months!"], ["Fish Salter Naamah: Salt keeps fish from going bad.", "That's why salt was worth so much."]],
- [:BRINEWORKER, "Obed", 36, 16, 2, 2, "aJudean Trainer 1", "b",
+ [:BRINEWORKER, "Obed", 37, 17, 4, 2, "aJudean Trainer 1", "b",
   ["Brine Worker Obed: Careful! The brine is slippery.", "Ha! Too late!"], ["Brine Worker Obed: Brine is just very salty water.", "We soak the fish in it for days."]],
- [:JARMAKER, "Tikvah", 51, 14, 2, 3, "aMarket Vendor1", "r",
+ [:JARMAKER, "Tikvah", 58, 14, 2, 3, "aMarket Vendor1", "r",
   ["Jar Maker Tikvah: Every fish needs a jar!", "I make a hundred a day."], ["Jar Maker Tikvah: These jars go out on ships.", "Some cross the Great Sea!"]],
  [:SAUCEMAKER, "Malachi", 51, 18, 2, 2, "Man 6", "b",
   ["Sauce Maker Malachi: Smell that? That's fish sauce.", "People pay a lot for it!"], ["Sauce Maker Malachi: We leave fish in the sun for weeks.", "Then we sell the juice. Delicious!"]],
- [:SALTHAULER, "Elam", 55, 10, 6, 2, "aFisherman2", "b",
+ [:SALTHAULER, "Elam", 52, 12, 6, 2, "aFisherman2", "b",
   ["Salt Hauler Elam: I carry salt up from the Dead Sea.", "It's a long, hot walk!"], ["Salt Hauler Elam: The Dead Sea is so salty,", "nothing can live in it."]],
 ].each do |type, name, x, y, dir, sight, sprite, c, before, after|
   first = ->(lines) { lines.each_with_index.map { |b, i| "\\#{c}#{i.zero? ? b : b}" } }
@@ -114,7 +115,7 @@ end
 
 # the guide, just inside the door (one page: what he says depends on the seal)
 gp = iv(tpl_sign, :pages)[0]
-guide = with.(deep(tpl_sign), pages: [page.(iv(hannah, :pages)[0], gfx: "aOld Man 1", dir: 4, list: [
+guide = with.(deep(tpl_sign), pages: [page.(iv(hannah, :pages)[0], gfx: "aOld Man 1", dir: 2, list: [
   cmd(111, 0, [12, "$player.badges[3]"]),
   *ind.(say.("\\bGuide: You kept your feet on Asa's brine!", "\\bNot many can say that."), 1), cmd(0, 1, []),
   cmd(411, 0, []),

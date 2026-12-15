@@ -17,15 +17,15 @@ ARGV.map(&:to_i).each do |id|
   mf = format("game/Data/Map%03d.rxdata", id); m = Marshal.load(File.binread(mf)); evs = iv(m, :events)
   tb = iv(m, :data); raw = iv(tb, :d); w, h = raw.unpack("l<5")[1, 2]; dd = raw.byteslice(20..).unpack("s<*")
   n = 0
-  h.times { |y| w.times { |x| (0..2).each { |z|
-    i = z * w * h + y * w + x; next unless dd[i] == PUSH
-    dd[i] = 0
+  h.times { |y| w.times { |x|
+    layers = (0..2).select { |z| dd[z * w * h + y * w + x] == PUSH }; next if layers.empty?
+    layers.each { |z| dd[z * w * h + y * w + x] = 0 }      # (one crate per spot, even if painted twice)
     e = Marshal.load(Marshal.dump(npc)); eid = (evs.keys.max || 0) + 1
     pg = iv(e, :pages)[0]
     set(iv(pg, :graphic), character_name: "", tile_id: PUSH, direction: 2, pattern: 0)
     set(pg, trigger: 1, move_type: 0, direction_fix: true, walk_anime: false, step_anime: false, through: false,
             list: [mk.(355, ["pbSlideBlock(get_self)"]), mk.(0, [])])
-    set(e, id: eid, name: "SlideBlock", x: x, y: y); evs[eid] = e; n += 1 } } }
+    set(e, id: eid, name: "SlideBlock", x: x, y: y); evs[eid] = e; n += 1 } }
   tb.instance_variable_set(:@d, raw.byteslice(0, 20) + dd.pack("s<*"))
   File.binwrite(mf, Marshal.dump(m))
   puts "map #{id}: #{n} new slide blocks (#{evs.count { |_, e| iv(e, :name) == 'SlideBlock' }} in all)"
