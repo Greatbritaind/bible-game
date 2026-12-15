@@ -1,5 +1,6 @@
-# Parable of the sower (Mark 4:3-8): three versions of the good-dirt patch (Outside.png cols 3-4,
-# rows 77-81, a 2x5 block of pieces) added at the bottom of Outside.png: rocky, thorny, sandy.
+# Parable of the sower (Mark 4:3-8): three versions of every good-dirt piece (Outside.png cols 0-4,
+# rows 77-81: the patch pieces plus the half-tile-shifted set) added at the bottom of Outside.png,
+# each a 5x5 block in the same layout: rocky rows 663-667, thorny 668-672, sandy 673-677.
 # Only the inside of the patch changes; the edge and shape stay pixel-for-pixel the same.
 # Each decoration stays inside one 32x32 piece, so any top/middle/bottom mix still lines up.
 # Run on the ORIGINAL sheet (tools/sprites/orig/Outside_before_parable.png); writes Outside.png.
@@ -7,7 +8,7 @@ import random
 from PIL import Image
 SRC = 'tools/sprites/orig/Outside_before_parable.png'
 im = Image.open(SRC).convert('RGBA')
-block = im.crop((3 * 32, 77 * 32, 5 * 32, 82 * 32))       # 64 x 160
+block = im.crop((0, 77 * 32, 5 * 32, 82 * 32))            # 160 x 160
 BASE, DARK, OUT, LIGHT = (131, 87, 52), (105, 66, 39), (70, 38, 13), (158, 105, 63)
 SOIL = {BASE, DARK, LIGHT}
 
@@ -77,34 +78,33 @@ def rocky():
     img = block.copy(); rnd = random.Random(4)
     recolor(img, {DARK: BASE})                       # a thin layer of soil: the dark clods are gone
     ok = inner(img)
-    stamp(img, ok, rnd, stone_big, 6000, 12)
-    stamp(img, ok, rnd, stone_mid, 6000, 12)
-    stamp(img, ok, rnd, stone_small, 6000, 12)
-    stamp(img, ok, rnd, wilted, 6000, 3)
-    stamp(img, ok, rnd, wilted2, 6000, 3)
+    stamp(img, ok, rnd, stone_big, 15000, 30)
+    stamp(img, ok, rnd, stone_mid, 15000, 30)
+    stamp(img, ok, rnd, stone_small, 15000, 30)
+    stamp(img, ok, rnd, wilted, 15000, 8)
+    stamp(img, ok, rnd, wilted2, 15000, 7)
     return img
 
 def thorny():
     img = block.copy(); rnd = random.Random(7)
     ok = inner(img)
-    stamp(img, ok, rnd, sprout, 6000, 5)             # sprouts first, then thorns crowd round them
-    stamp(img, ok, rnd, bramble, 8000, 10)
-    stamp(img, ok, rnd, bramble2, 8000, 10)
-    stamp(img, ok, rnd, weed, 8000, 8)
+    stamp(img, ok, rnd, sprout, 15000, 12)             # sprouts first, then thorns crowd round them
+    stamp(img, ok, rnd, bramble, 20000, 25)
+    stamp(img, ok, rnd, bramble2, 20000, 25)
+    stamp(img, ok, rnd, weed, 20000, 20)
     return img
 
 def sandy():
     img = block.copy(); rnd = random.Random(3)
     ok = inner(img)                                  # (found before the recolor)
     recolor(img, {BASE: (196, 160, 104), DARK: (176, 140, 88), LIGHT: (214, 182, 126), OUT: (122, 86, 46)})
-    stamp(img, ok, rnd, seed, 6000, 12)
-    stamp(img, ok, rnd, seed2, 6000, 10)
+    stamp(img, ok, rnd, seed, 15000, 30)
+    stamp(img, ok, rnd, seed2, 15000, 25)
     return img
 
-out_h = im.height + 5 * 32
-out = Image.new('RGBA', (im.width, out_h)); out.paste(im, (0, 0))
 ROW0 = im.height // 32
-for col, make in [(0, rocky), (3, thorny), (6, sandy)]:
-    out.paste(make(), (col * 32, ROW0 * 32))
+out = Image.new('RGBA', (im.width, im.height + 15 * 32)); out.paste(im, (0, 0))
+for k, make in enumerate([rocky, thorny, sandy]):
+    out.paste(make(), (0, (ROW0 + 5 * k) * 32))
 out.save('game/Graphics/Tilesets/Outside.png')
-print("rows", ROW0, "to", ROW0 + 4, "| rocky cols 0-1, thorny cols 3-4, sandy cols 6-7")
+print("rocky rows", ROW0, "| thorny", ROW0 + 5, "| sandy", ROW0 + 10, "(cols 0-4 each)")
