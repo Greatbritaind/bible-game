@@ -1,8 +1,8 @@
 #===============================================================================
 # RTJ Area Intros (Dec 15): walking into certain places (a forest, a cave...) fades to black, shows a pixel
-# picture of the place with its name on a plaque in the top-left corner (like Viridian Forest), then fades
-# into the map. Pictures: Graphics/Pictures/Areas/<picture>.png, 512x384 (tools/sprites/area_intros.py).
-# A place with no picture yet shows its name plaque on black.
+# picture of the place with its name in the top-left corner (like Viridian Forest), then fades into the map.
+# The name uses the same wood-framed window as the game's location pop-up, so it matches the rest of the game. Pictures: Graphics/Pictures/Areas/<picture>.png, 512x384 (tools/sprites/area_intros.py).
+# A place with no picture yet shows its name on black.
 #===============================================================================
 module AreaIntro
   # map id => [picture, name, maps that count as already being there (coming from them shows nothing)]
@@ -10,19 +10,6 @@ module AreaIntro
     84 => ["arbel_forest", "Arbel Forest", [145, 146, 147]],
   }
   HOLD = 100        # frames the picture stays up (a button press skips after the first 30)
-
-  def self.plate(name)
-    probe = Bitmap.new(8, 8); pbSetSystemFont(probe); probe.font.size = 34
-    w = probe.text_size(name).width + 40; probe.dispose
-    bmp = Bitmap.new(w + 6, 56)
-    bmp.fill_rect(6, 6, w, 50, Color.new(40, 40, 40, 140))             # drop shadow
-    bmp.fill_rect(0, 0, w, 50, Color.new(96, 96, 96))                  # border
-    bmp.fill_rect(2, 2, w - 4, 46, Color.new(236, 236, 228))           # pale stone plaque
-    (2...(w - 2)).step(3) { |x| (2...48).step(4) { |y| bmp.set_pixel(x + (y % 8 == 2 ? 1 : 0), y, Color.new(214, 214, 204)) } }
-    pbSetSystemFont(bmp); bmp.font.size = 34
-    pbDrawTextPositions(bmp, [[name, 20, 9, :left, Color.new(48, 176, 56), Color.new(16, 72, 24), :outline]])
-    bmp
-  end
 
   def self.wait(n)
     n.times { Graphics.update; Input.update; yield if block_given? }
@@ -37,18 +24,22 @@ module AreaIntro
     if art.bitmap
       art.zoom_x = Graphics.width / art.bitmap.width.to_f; art.zoom_y = Graphics.height / art.bitmap.height.to_f
     end
-    tag = Sprite.new(vp); tag.bitmap = plate(name); tag.x = 8; tag.y = 8
-    art.opacity = 0; tag.opacity = 0
-    16.times { |i| art.opacity = tag.opacity = (i + 1) * 16; Graphics.update }
+    black.z = 0; art.z = 1
+    tag = Window_AdvancedTextPokemon.new(name)
+    tag.resizeToFit(name, Graphics.width)
+    tag.viewport = vp; tag.z = 2; tag.x = 0; tag.y = 0
+    fade = ->(o) { art.opacity = o; tag.opacity = o; tag.contents_opacity = o; tag.back_opacity = o }
+    fade.(0)
+    16.times { |i| fade.((i + 1) * 16); Graphics.update; tag.update }
     shown = 0
     HOLD.times do
-      Graphics.update; Input.update; shown += 1
+      Graphics.update; Input.update; tag.update; shown += 1
       break if shown > 30 && (Input.trigger?(Input::USE) || Input.trigger?(Input::BACK))
     end
-    16.times { |i| art.opacity = tag.opacity = 255 - (i + 1) * 16; Graphics.update }
+    16.times { |i| fade.(255 - (i + 1) * 16); Graphics.update }
     16.times { |i| black.opacity = 255 - (i + 1) * 16; Graphics.update }
   ensure
-    [tag, art].each { |s| s&.bitmap&.dispose if s && s != art; s&.dispose }
+    tag&.dispose; art&.dispose
     black&.bitmap&.dispose; black&.dispose; vp&.dispose
   end
 
