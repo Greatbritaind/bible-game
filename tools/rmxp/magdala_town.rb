@@ -258,6 +258,40 @@ npc(mag, "Bread seller", 21, 25, "Women 4", :down,
     talk("r", "Bread seller", "Bread's twice the price today. ▸ Blame the teacher's crowds. They eat a lot!"))
 npc(mag, "Perfume seller", 24, 25, "aWoman 1", :down,
     talk("r", "Perfume seller", "Spices and perfume, from far away. ▸ Some women buy them to anoint the dead."))
+
+# ---------------------------------------------------------------- a busier town (Dec 15): people walking around
+# [name, x, y, sprite, facing, color, speaker, lines, walks?]
+BUSY = [
+  # the market
+  ["Shopper", 20, 23, "aWoman 2", :down, "r", "Shopper", ["Fish, salt, bread... ▸ I always forget something!"], true],
+  ["Market boy", 24, 23, "trainer_YOUNGSTER", :left, "b", "Boy", ["Mom said to stay close. ▸ But the market is so big!"], true],
+  ["Market old man", 16, 23, "aOld Man 1", :right, "b", "Old man", ["I've bought fish here for fifty years. ▸ It still smells the same!"], true],
+  ["Basket woman", 22, 27, "Women 4", :up, "r", "Woman", ["The crowds bought all the bread. ▸ I'll try again tomorrow."], true],
+  ["Tyre merchant", 27, 22, "aMarket Vendor1", :left, "b", "Merchant", ["I came all the way from Tyre. ▸ Magdala fish sells well there!"], true],
+  ["Lillipup", 19, 27, "Followers/LILLIPUP", :down, nil, "Lillipup", ["Yip! Yip!"], true],
+  # the docks and the beach
+  ["Dock worker 2", 39, 13, "Trainer_BIG MAN", :right, "b", "Dock worker", ["Heavy jars, heavy nets. ▸ My back hurts already!"], true],
+  ["Pier fisherman", 44, 16, "Trainer_FISHERMAN", :down, "b", "Fisherman", ["The fish are biting today. ▸ Too bad I'm stuck unloading."], true],
+  ["Boatman", 49, 10, "Trainer_OLD FISHERMAN", :up, "b", "Boatman", ["Need a ride? ▸ Sorry, my boat is full of fish."], true],
+  ["Net mender", 47, 12, "aFisherman2", :up, "b", "Fisherman", ["We brought in two boats full this morning. ▸ The salters will be busy!"], false],
+  ["Shell girl", 33, 14, "trainer_LITTLEGIRL2", :down, "r", "Girl", ["I'm looking for shells. ▸ I found a fish bone instead."], true],
+  ["Wingull", 39, 21, "Followers/WINGULL", :left, nil, "Wingull", ["Wiiing!"], true],
+  ["Beach woman 1", 34, 20, "aWoman 1", :right, "r", "Woman", ["Mary was sick for years. Now she's well! ▸ Everyone is talking about it."], false],
+  ["Beach woman 2", 35, 20, "Market Vendor2", :left, "r", "Woman", ["My cousin walked here from Capernaum ▸ just to hear the teacher."], false],
+  # around town
+  ["Rainy woman", 26, 14, "aWoman 2", :down, "r", "Woman", ["Rain makes the salt clump. ▸ Everyone's grumpy on rainy days."], true],
+  ["Seal House fan", 28, 25, "Man 6", :down, "b", "Man", ["I tried the Seal House floor once. ▸ I slid right out the door!"], true],
+  ["Chasing boy", 41, 26, "trainer_YOUNGSTER", :right, "b", "Boy", ["You can't catch me!"], true],
+  ["Chasing girl", 39, 27, "trainer_LITTLEGIRL1", :right, "r", "Girl", ["He always runs away! ▸ No fair!"], true],
+  ["Tower grandma", 48, 25, "trainer_ELDER_F", :down, "r", "Old woman", ["My grandson keeps watch in the tower. ▸ He sees every boat come home."], true],
+  ["Salt hauler", 36, 23, "Trainer_TENTMAKER", :left, "b", "Hauler", ["One sack to the Seal House, ▸ two sacks to the docks...", "Wait. Or was it two to the Seal House?"], true],
+  ["Shepherd", 22, 30, "Trainer_SHEPHERD", :up, "b", "Shepherd", ["I came to sell wool. ▸ All anyone wants here is fish!"], true],
+]
+BUSY.each do |name, x, y, char, dir, col, who, lines, walks|
+  iv(mag, :events).delete_if { |_, e| iv(e, :name) == name }
+  list = col ? talk(col, who, *lines) : narr(*lines.map { |l| "#{who}: #{l}" })
+  npc(mag, name, x, y, char, dir, list, move: walks ? 1 : 0)
+end
 save_map(MAG, mag)
 
 # ---------------------------------------------------------------- the synagogue: the Magdala Stone and an attendant
