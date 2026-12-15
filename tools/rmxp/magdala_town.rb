@@ -207,7 +207,7 @@ ball = make_event(store, "Item SUPERPOTION", 11, 6, [
 # ---------------------------------------------------------------- the fisherman's family
 npc(fisher, "Salter's wife", 5, 6, "aWoman 1", :right,
     talk("r", "Woman", "My husband smells like fish. ▸ Every day. Forever."))
-npc(fisher, "Kid", 11, 7, "trainer_YOUNGSTER", :down,
+npc(fisher, "Kid", 11, 7, "trainer_TUBER_M", :down,
     talk("b", "Boy", "Have you been to the Seal House? ▸ The floor is SO slippery!"), move: 1)
 npc(fisher, "Grandmother", 8, 7, "trainer_ELDER_F", :left,
     talk("r", "Old woman", "Magdala was named for a tower. ▸ I've lived in its shadow my whole life."))
@@ -295,7 +295,7 @@ npc(mag, "Perfume seller", 24, 25, "aWoman 1", :down,
 BUSY = [
   # the market
   ["Shopper", 20, 23, "aWoman 2", :down, "r", "Shopper", ["Fish, salt, bread... ▸ I always forget something!"], true],
-  ["Market boy", 24, 23, "trainer_YOUNGSTER", :left, "b", "Boy", ["Mom said to stay close. ▸ But the market is so big!"], true],
+  ["Market boy", 24, 23, "trainer_TUBER_M", :left, "b", "Boy", ["Mom said to stay close. ▸ But the market is so big!"], true],
   ["Basket woman", 22, 27, "Women 4", :up, "r", "Woman", ["The crowds bought all the bread. ▸ I'll try again tomorrow."], true],
   ["Tyre merchant", 27, 22, "aMarket Vendor1", :left, "b", "Merchant", ["I came all the way from Tyre. ▸ Magdala fish sells well there!"], true],
   ["Lillipup", 19, 27, "Followers/LILLIPUP", :down, nil, "Lillipup", ["Yip! Yip!"], true],
@@ -303,14 +303,14 @@ BUSY = [
   ["Dock worker 2", 39, 13, "Trainer_BIG MAN", :right, "b", "Dock worker", ["Heavy jars, heavy nets. ▸ My back hurts already!"], true],
   ["Pier fisherman", 44, 16, "Trainer_FISHERMAN", :down, "b", "Fisherman", ["The fish are biting today. ▸ Too bad I'm stuck unloading."], true],
   ["Boatman", 49, 10, "Trainer_OLD FISHERMAN", :up, "b", "Boatman", ["Need a ride? ▸ Sorry, my boat is full of fish."], true],
-  ["Shell girl", 33, 14, "trainer_LITTLEGIRL2", :down, "r", "Girl", ["I'm looking for shells. ▸ I found a fish bone instead."], true],
+  ["Shell girl", 33, 14, "trainer_LASS", :down, "r", "Girl", ["I'm looking for shells. ▸ I found a fish bone instead."], true],
   ["Wingull", 39, 21, "Followers/WINGULL", :left, nil, "Wingull", ["Wiiing!"], true],
   ["Beach woman 1", 34, 20, "aWoman 1", :right, "r", "Woman", ["Mary was sick for years. Now she's well! ▸ Everyone is talking about it."], false],
   ["Beach woman 2", 35, 20, "Market Vendor2", :left, "r", "Woman", ["My cousin walked here from Capernaum ▸ just to hear the teacher."], false],
   # around town
   ["Rainy woman", 26, 14, "aWoman 2", :down, "r", "Woman", ["Rain makes the salt clump. ▸ Everyone's grumpy on rainy days."], true],
   ["Seal House fan", 28, 25, "Man 6", :down, "b", "Man", ["I tried the Seal House floor once. ▸ I slid right out the door!"], true],
-  ["Chasing boy", 41, 26, "trainer_YOUNGSTER", :right, "b", "Boy", ["You can't catch me!"], true],
+  ["Chasing boy", 41, 26, "trainer_TUBER_M", :right, "b", "Boy", ["You can't catch me!"], true],
   ["Chasing girl", 39, 27, "trainer_LITTLEGIRL1", :right, "r", "Girl", ["He always runs away! ▸ No fair!"], true],
   ["Tower grandma", 48, 25, "trainer_ELDER_F", :down, "r", "Old woman", ["My grandson keeps watch in the tower. ▸ He sees every boat come home."], true],
 ]
