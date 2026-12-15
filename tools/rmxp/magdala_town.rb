@@ -303,7 +303,6 @@ BUSY = [
   ["Dock worker 2", 39, 13, "Trainer_BIG MAN", :right, "b", "Dock worker", ["Heavy jars, heavy nets. ▸ My back hurts already!"], true],
   ["Pier fisherman", 44, 16, "Trainer_FISHERMAN", :down, "b", "Fisherman", ["The fish are biting today. ▸ Too bad I'm stuck unloading."], true],
   ["Boatman", 49, 10, "Trainer_OLD FISHERMAN", :up, "b", "Boatman", ["Need a ride? ▸ Sorry, my boat is full of fish."], true],
-  ["Net mender", 47, 12, "aFisherman2", :up, "b", "Fisherman", ["We brought in two boats full this morning. ▸ The salters will be busy!"], false],
   ["Shell girl", 33, 14, "trainer_LITTLEGIRL2", :down, "r", "Girl", ["I'm looking for shells. ▸ I found a fish bone instead."], true],
   ["Wingull", 39, 21, "Followers/WINGULL", :left, nil, "Wingull", ["Wiiing!"], true],
   ["Beach woman 1", 34, 20, "aWoman 1", :right, "r", "Woman", ["Mary was sick for years. Now she's well! ▸ Everyone is talking about it."], false],
@@ -322,6 +321,16 @@ BUSY.each do |name, x, y, char, dir, col, who, lines, walks|
   list = col ? talk(col, who, *lines) : narr(*lines.map { |l| "#{who}: #{l}" })
   npc(mag, name, x, y, char, dir, list, move: walks ? 1 : 0)
 end
+# The net mender on the dock gives the Good Rod (Dec 15). Wooper bite on the Good Rod here and at Capernaum Harbor.
+iv(mag, :events).delete_if { |_, e| iv(e, :name) == "Net mender" }
+make_event(mag, "Net mender", 47, 12, [
+  page(talk("b", "Fisherman", "We brought in two boats full this morning. ▸ The salters will be busy!",
+            "You fish too? ▸ An old rod won't catch much out here.", "Here, take my spare.") +
+       [scr("pbReceiveItem(:GOODROD)"), cmd(123, 0, ["A", 0])] +
+       more("b", "Try it off the dock. ▸ You might hook a Wooper!"), char: "aFisherman2", dir: :up),
+  page(talk("b", "Fisherman", "Wooper love the shallow water by the docks. ▸ Keep your line in close!"),
+       char: "aFisherman2", dir: :up, ss: "A"),
+])
 save_map(MAG, mag)
 
 # ---------------------------------------------------------------- the synagogue: the Magdala Stone and an attendant

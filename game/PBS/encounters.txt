@@ -458,6 +458,10 @@ Water,2
 OldRod
     70,MAGIKARP,15,20
     30,GOLDEEN,15,20
+GoodRod
+    45,POLIWAG,20,24
+    30,GOLDEEN,20,24
+    25,WOOPER,20,24
 #-------------------------------
 [155] # Route 6
 Secret,21
@@ -472,3 +476,12 @@ Secret3,21
     45,SKIPLOOM,25,28
     40,NUZLEAF,25,28
     15,COTTONEE,25,28
+#-------------------------------
+[156] # Magdala
+OldRod
+    70,MAGIKARP,15,20
+    30,GOLDEEN,15,20
+GoodRod
+    40,WOOPER,22,25
+    35,POLIWAG,22,25
+    25,GOLDEEN,22,25
