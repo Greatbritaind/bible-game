@@ -667,4 +667,16 @@ Outdoor = true
 ShowArea = true
 Weather = Rain,25
 MapPosition = 2,17,4
-
+#-------------------------------
+[156]   # Magdala
+Name = Magdala
+MapPosition = 2,17,5
+Outdoor = true
+ShowArea = true
+BattleBack = field
+#-------------------------------
+[157]   # Magdala Synagogue (Down)
+MapPosition = 2,17,5
+#-------------------------------
+[158]   # Magdala Synagogue (Up)
+MapPosition = 2,17,5
