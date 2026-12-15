@@ -252,6 +252,7 @@ Pokemon = RHYHORN,17
 Pokemon = GEODUDE,17
 #-------------------------------
 [LEADER_Jotham,Jotham]
+Items = SUPERPOTION
 LoseText = Solid work. You earned this.
 Pokemon = GEODUDE,18
 Pokemon = ONIX,19
@@ -391,18 +392,21 @@ Pokemon = SANDSHREW,24
 Pokemon = ZORUA,25
 #-------------------------------
 [RIVAL1,Blue,6]
+Items = POTION
 LoseText = You got lucky. The Zealots will see what I can do.
 Pokemon = PIDGEOTTO,23
 Pokemon = MANKEY,24
 Pokemon = IVYSAUR,26
 #-------------------------------
 [RIVAL1,Blue,7]
+Items = POTION
 LoseText = You got lucky. The Zealots will see what I can do.
 Pokemon = PIDGEOTTO,23
 Pokemon = MANKEY,24
 Pokemon = CHARMELEON,26
 #-------------------------------
 [RIVAL1,Blue,8]
+Items = POTION
 LoseText = You got lucky. The Zealots will see what I can do.
 Pokemon = PIDGEOTTO,23
 Pokemon = MANKEY,24
@@ -430,6 +434,7 @@ Pokemon = WINGULL,25
 Pokemon = QUAGSIRE,25
 #-------------------------------
 [LEADER_Nahum,Nahum]
+Items = SUPERPOTION
 LoseText = You fight like a full crew.
 Pokemon = GOLDEEN,25
 Pokemon = PSYDUCK,25
@@ -493,6 +498,7 @@ Pokemon = CROAGUNK,26
 Pokemon = ZORUA,25
 #-------------------------------
 [ZEALOTCAPTAIN,Barak]
+Items = SUPERPOTION
 LoseText = Even lightning can miss.
 Pokemon = ARBOK,26
 Pokemon = SANDSLASH,26
@@ -500,18 +506,21 @@ Pokemon = FLAAFFY,27
 Pokemon = PRIMEAPE,28
 #-------------------------------
 [RIVAL1,Blue,9]
+Items = POTION
 LoseText = No... I was supposed to stop you.
 Pokemon = PIDGEOTTO,25
 Pokemon = MANKEY,26
 Pokemon = IVYSAUR,27
 #-------------------------------
 [RIVAL1,Blue,10]
+Items = POTION
 LoseText = No... I was supposed to stop you.
 Pokemon = PIDGEOTTO,25
 Pokemon = MANKEY,26
 Pokemon = CHARMELEON,27
 #-------------------------------
 [RIVAL1,Blue,11]
+Items = POTION
 LoseText = No... I was supposed to stop you.
 Pokemon = PIDGEOTTO,25
 Pokemon = MANKEY,26
@@ -558,6 +567,7 @@ Pokemon = NIDORINO,31
 Pokemon = ARBOK,31
 #-------------------------------
 [LEADER_Asa,Asa]
+Items = SUPERPOTION,SUPERPOTION
 LoseText = You kept your footing.
 Pokemon = SKORUPI,31
 Pokemon = CROAGUNK,31
