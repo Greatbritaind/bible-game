@@ -145,6 +145,8 @@ battle = [*say.("\\bAsa: You made it across the brine!", "\\bMost people end up 
           cmd(101, 1, ["\\PN received the Magdala Seal!"]),
           cmd(355, 1, ["pbReceiveItem(:TM84)"]),
           *ind.(say.("\\bAsa: That TM jabs with poison.", "\\bIt might poison the target, too."), 1),
+          *ind.(say.("\\bSalt is no good without fish.", "\\bTake my Good Rod, too."), 1),
+          cmd(355, 1, ["pbReceiveItem(:GOODROD)"]),
           cmd(123, 1, ["A", 0]), cmd(0, 1, []),
           cmd(412, 0, []), cmd(355, 0, ["pbTrainerEnd"])]
 after = say.("\\bAsa: A woman from town came back from hearing that teacher.",

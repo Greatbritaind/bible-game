@@ -321,15 +321,15 @@ BUSY.each do |name, x, y, char, dir, col, who, lines, walks|
   list = col ? talk(col, who, *lines) : narr(*lines.map { |l| "#{who}: #{l}" })
   npc(mag, name, x, y, char, dir, list, move: walks ? 1 : 0)
 end
-# The net mender on the dock gives the Good Rod (Dec 15). Wooper bite on the Good Rod here and at Capernaum Harbor.
+# The net mender on the dock (the Good Rod now comes from Asa, after the Magdala Seal).
 iv(mag, :events).delete_if { |_, e| iv(e, :name) == "Net mender" }
 make_event(mag, "Net mender", 47, 12, [
-  page(talk("b", "Fisherman", "We brought in two boats full this morning. ▸ The salters will be busy!",
-            "You fish too? ▸ An old rod won't catch much out here.", "Here, take my spare.") +
-       [scr("pbReceiveItem(:GOODROD)"), cmd(123, 0, ["A", 0])] +
-       more("b", "Try it off the dock. ▸ You might hook a Wooper!"), char: "aFisherman2", dir: :up),
-  page(talk("b", "Fisherman", "Wooper love the shallow water by the docks. ▸ Keep your line in close!"),
-       char: "aFisherman2", dir: :up, ss: "A"),
+  page(talk("b", "Fisherman", "We brought in two boats full this morning. ▸ The salters will be busy!") +
+       [cmd(111, 0, [12, "$bag.has?(:GOODROD)"])] +
+       more("b", "Wooper love the shallow water by the docks. ▸ Keep your line in close!").map { |c| set(c, indent: 1) } +
+       [cmd(0, 1, []), cmd(411, 0, [])] +
+       more("b", "Asa at the Seal House has the best rod in town. ▸ Beat him, and maybe he'll share it!").map { |c| set(c, indent: 1) } +
+       [cmd(0, 1, []), cmd(412, 0, [])], char: "aFisherman2", dir: :up),
 ])
 save_map(MAG, mag)
 
