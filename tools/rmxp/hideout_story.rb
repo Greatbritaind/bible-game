@@ -294,7 +294,7 @@ sash = [
   *move.(rival_id, [29, [4]], 2, 2, 2, 4, 4), cmd(210, 0, []),      # the rival comes up in front of Barak
   *hop.(barak_id, 16), *say.("\\bBarak: You! You were guarding the ladder.", "\\bYou let a courier walk right in."),
   *hop.(barak_id), *say.("\\bBarak: Give me that sash.", "\\bYou're not one of us. Not yet."),
-  *move.(rival_id, [41], 13, [42]), cmd(210, 0, []),
+  *move.(rival_id, [37], 13, [38]), cmd(210, 0, []),   # steps back (37/38 = through on/off; 41/42 were "change graphic/opacity" with no values and crashed the game)
   *say.("Barak pulls the red sash off \\v[12]."),
   *hop.(rival_id), *say.("#{RIVAL}: But I... I did everything you said..."),
   *move.(barak_id, 19, 4, 4, 4, 4, 4, 4), cmd(210, 0, []),        # Barak walks off up the room
