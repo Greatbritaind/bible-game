@@ -498,3 +498,12 @@ GoodRod
     40,WOOPER,22,25
     35,POLIWAG,22,25
     25,GOLDEEN,22,25
+#-------------------------------
+[086] # Cana
+OldRod
+    60,MAGIKARP,15,20
+    40,POLIWAG,15,20
+GoodRod
+    45,POLIWAG,18,22
+    30,LOTAD,18,22
+    25,SURSKIT,18,22

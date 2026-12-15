@@ -7,6 +7,8 @@ require_relative "stubs"
 module GameData; class Encounter; end; end
 D = "game/Data"; P = "game/PBS"
 LISTS = {
+  86 => ["Cana", { OldRod: [[60, :MAGIKARP, 15, 20], [40, :POLIWAG, 15, 20]],
+                   GoodRod: [[45, :POLIWAG, 18, 22], [30, :LOTAD, 18, 22], [25, :SURSKIT, 18, 22]] }],   # the town pool
   154 => ["Capernaum Harbor (Sea of Galilee)", { GoodRod: [[45, :POLIWAG, 20, 24], [30, :GOLDEEN, 20, 24], [25, :WOOPER, 20, 24]] }],
   155 => ["Route 6", { Water: [[40, :MAGIKARP, 22, 26], [25, :PSYDUCK, 23, 26], [20, :POLIWAG, 23, 26], [15, :WINGULL, 24, 26]],
                        OldRod: [[70, :MAGIKARP, 15, 20], [30, :GOLDEEN, 15, 20]],
