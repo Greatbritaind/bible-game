@@ -667,7 +667,32 @@ Name = Magdala
 MapPosition = 2,17,5
 Outdoor = true
 ShowArea = true
+Weather = Rain,10
 BattleBack = field
 #-------------------------------
 [157]   # Magdala Synagogue (Down)
+MapPosition = 2,17,5
+#-------------------------------
+[160]   # Magdala Ritual Bath
+MapPosition = 2,17,5
+#-------------------------------
+[161]   # Magdala Mary's House
+MapPosition = 2,17,5
+#-------------------------------
+[162]   # Magdala Salt Merchant's House
+MapPosition = 2,17,5
+#-------------------------------
+[163]   # Magdala Salt Storeroom
+MapPosition = 2,17,5
+#-------------------------------
+[164]   # Magdala Fisherman's House
+MapPosition = 2,17,5
+#-------------------------------
+[165]   # Magdala Jar Maker's Workshop
+MapPosition = 2,17,5
+#-------------------------------
+[166]   # Magdala Tower
+MapPosition = 2,17,5
+#-------------------------------
+[167]   # Magdala Tower (Top)
 MapPosition = 2,17,5

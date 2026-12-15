@@ -74,6 +74,7 @@ module RTJGuide
       { text: "Surf south from Capernaum Harbor to Magdala.", done: -> { visited?(156) } },
     ] },
     { title: "The Magdala Seal", type: :main, built: true, steps: [
+      { text: "Explore Magdala.", done: -> { visited?(156) } },
       { text: "Earn the Magdala Seal from Asa the Salt Master.", done: -> { $player.badges[3] } },
     ] },
     # ---- Side quests (none built yet) ----
