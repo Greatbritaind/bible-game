@@ -462,7 +462,13 @@ module RTJMP
         end
       end
     when "trade_ask" then @queue << m
-    when "gc_go", "gc_back", "go_place" then @queue << m unless done?(m["ev"])
+    when "gc_go", "gc_back", "go_place"
+      unless done?(m["ev"])
+        # (out of any class game now, in the order things happened: a game the teacher starts after
+        # this still counts, even if the move itself waits for a battle or a message to end)
+        quit_games if m["k"] == "gc_back"
+        @queue << m
+      end
     when "fc_go"
       @fc_on = true
       @queue.reject! { |q| q["k"] == "fc_back" }
@@ -617,6 +623,7 @@ module RTJMP
     when "wolf_sleep" then run_wolf_sleep(m["body"] != false, m["last"] == true)
     when "hold" then run_hold(m["free"] == true)
     when "free" then run_free
+    when "free_note" then run_free
     when "new_note"
       pbMessage(_INTL("Welcome to class!\nYour adventure starts soon."))
       waiting_note
@@ -1127,10 +1134,15 @@ module RTJMP
   def self.gc_released=(v)
     $PokemonGlobal.instance_variable_set(:@rtj_gc_released, v ? true : nil)
   end
-  def self.gc_return = $PokemonGlobal.instance_variable_get(:@rtj_gc_return)
+  # Where "back" (and the Bet Midrash door) takes them. Never a class-game room: a spot saved while
+  # they were still in one (two games back to back, or sent to the Bet Midrash from inside a game)
+  # becomes just outside the Bet Midrash (Britain, Dec 16: "back" sent students into the wolves village).
+  def self.game_room?(map) = ([FC_MAP] + WOLF_MAPS_ALL + FISH_MAPS_ALL + EGYPT_MAPS).include?(map.to_i)
+  def self.safe_spot(v) = v.is_a?(Array) && game_room?(v[0]) ? GC_OUTSIDE : v
+  def self.gc_return = safe_spot($PokemonGlobal.instance_variable_get(:@rtj_gc_return))
   def self.gc_return=(v)
     $PokemonGlobal.instance_variable_set(:@rtj_gc_released, nil)
-    $PokemonGlobal.instance_variable_set(:@rtj_gc_return, v)
+    $PokemonGlobal.instance_variable_set(:@rtj_gc_return, safe_spot(v))
   end
 
   def self.teleport(map, x, y, dir)
@@ -1220,6 +1232,7 @@ module RTJMP
     self.gc_return ||= GC_OUTSIDE
     teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
     self.gc_released = keep
+    free_note_later
   end
 
   # someone in the room with no game on (a save from the middle of a game): back to the Game Corner
@@ -1352,6 +1365,7 @@ module RTJMP
     self.gc_return ||= GC_OUTSIDE
     teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
     self.gc_released = keep
+    free_note_later
   end
 
   def self.egypt_reset
@@ -1908,6 +1922,7 @@ module RTJMP
     self.gc_return ||= GC_OUTSIDE
     teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
     self.gc_released = keep
+    free_note_later
   end
 
   # the boat to another spot
@@ -2138,6 +2153,7 @@ module RTJMP
     self.gc_return ||= GC_OUTSIDE
     teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
     self.gc_released = keep
+    free_note_later
   end
 
   # just the ghost look (keeps the light and the job marks the page has already sent)
@@ -2628,20 +2644,23 @@ module RTJMP
   end
   def self.fx?(kind) = @fx_kind == kind && @fx_until && now < @fx_until
 
-  def self.run_gc_back(m)
-    mark_done(m["ev"])
-    # out of any class game for good (nothing pulls them back in: no meeting, no stray check)
+  # out of any class game for good (nothing pulls them back in: no meeting, no stray check)
+  def self.quit_games
     if @wolf_on || wolf_here?
       @wolf_on = false
       @queue.reject! { |q| %w[wolf_go wolf_meet wolf_sleep wolf_scatter wolf_unmeet].include?(q["k"]) }
       wolf_wake rescue nil
     end
-    @fc_on = false if $game_map.map_id == FC_MAP
+    @fc_on = false if on_map? && $game_map.map_id == FC_MAP
     if @eg_on || egypt_here?
       @eg_on = false
       @queue.reject! { |q| %w[egypt_go egypt_move].include?(q["k"]) }
       egypt_reset
     end
+  end
+
+  def self.run_gc_back(m)
+    mark_done(m["ev"])
     # sent somewhere by the teacher (a town): back to where they were before that
     spot = place_return
     if spot.is_a?(Array) && spot.length == 4 && !(wolf_here? || fish_here? || egypt_here? || $game_map.map_id == FC_MAP)
@@ -2656,9 +2675,9 @@ module RTJMP
 
   # The teacher sends everyone to a town ("map,x,y"); "Send everyone back" takes them back to where
   # they were before the first move (kept in the save, like the Game Corner's).
-  def self.place_return = $PokemonGlobal.instance_variable_get(:@rtj_place_return)
+  def self.place_return = safe_spot($PokemonGlobal.instance_variable_get(:@rtj_place_return))
   def self.place_return=(v)
-    $PokemonGlobal.instance_variable_set(:@rtj_place_return, v)
+    $PokemonGlobal.instance_variable_set(:@rtj_place_return, safe_spot(v))
   end
   def self.run_go_place(m)
     mark_done(m["ev"])
@@ -2716,6 +2735,14 @@ module RTJMP
 
   # Released: everyone stays put. Walking out the door takes them back to where they were.
   def self.run_free
+    # still in a class game (it just ended, or is still going): open the door now, and tell them when
+    # they're back in the Bet Midrash (Britain, Dec 16: "let everyone go" after a game did nothing)
+    if game_room?($game_map.map_id)
+      self.gc_return ||= GC_OUTSIDE
+      self.gc_released = true
+      @free_later = true
+      return
+    end
     return unless gc_return && $game_map.map_id == GC_MAP
     self.gc_released = true
     pbMessage(_INTL("\\se[GUI sel decision]Your teacher let everyone go!\nYou can leave whenever you're ready."))
@@ -2723,6 +2750,12 @@ module RTJMP
   end
 
   def self.queue_note = @queue << { "k" => "new_note" }
+  # let go while they were in a game room: they hear it once they're back in the Bet Midrash
+  def self.free_note_later
+    return unless @free_later
+    @free_later = false
+    @queue << { "k" => "free_note" }
+  end
 
   # a new game while the class waits: start in the Game Corner, the intro comes after
   def self.hold_new_game? = $__class_hold == true
