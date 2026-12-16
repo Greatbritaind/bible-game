@@ -2295,7 +2295,9 @@ module RTJMP
   # the Four Corners room, the wolves village), only while in a class
   CLASS_MAPS = [124, 136] + (137..144).to_a + (148..152).to_a + [168, 169]
   # Four Corners: no menu at all (no changing characters mid-game)
-  def self.no_menu? = watching? || (@active == true && !$game_map.nil? && $game_map.map_id == FC_MAP)
+  # no pause menu (Pokémon, Bag, Options...) in the class games: Four Corners, Wolves, Fishers,
+  # Escape to Egypt (Britain, Dec 16: Shift opened it mid-game and students got stuck)
+  def self.no_menu? = watching? || (!$game_map.nil? && no_save_here?)
 
   # ---- The teacher's "Watch as a student" (?watch=CODE): an invisible player that never moves
   # itself or touches anything. The camera follows the student picked on the page (going to
