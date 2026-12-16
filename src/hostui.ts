@@ -79,6 +79,7 @@ function refreshLive() {
 
 function refreshPill() {
   show($("live-pill"), !$("live-box").hidden);
+  show($("top-end"), !$("live-box").hidden);   // (End session, on every tab)
   const c = $("code").textContent ?? "";
   if ($("pill-code").textContent !== c) $("pill-code").textContent = c;
 }

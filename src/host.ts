@@ -367,6 +367,9 @@ $("end").onclick = async () => {
   }
 };
 
+// the same button, at the top of every tab
+$("top-end").onclick = () => $("end").click();
+
 // Reopening this page brings back a session you started (same browser)
 (async () => {
   let saved = "";
