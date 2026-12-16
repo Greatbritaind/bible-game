@@ -574,3 +574,24 @@ Pokemon = CROAGUNK,31
 Pokemon = ARBOK,32
 Pokemon = GOLBAT,32
 Pokemon = MUK,34
+#-------------------------------
+[FISHERMAN,Gideon]
+LoseText = You almost sank my boat!
+Pokemon = GOLDEEN,25
+Pokemon = POLIWAG,25
+#-------------------------------
+[FISHERMAN,Lemuel]
+LoseText = Nothing again!
+Pokemon = WOOPER,25
+Pokemon = PSYDUCK,26
+#-------------------------------
+[SWIMMER_M,Elkan]
+LoseText = I'm out of breath!
+Pokemon = PSYDUCK,28
+Pokemon = WINGULL,28
+#-------------------------------
+[SWIMMER_F,Zuri]
+LoseText = So... dizzy...
+Pokemon = GOLDEEN,28
+Pokemon = SURSKIT,28
+Pokemon = LOTAD,29
