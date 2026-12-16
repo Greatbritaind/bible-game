@@ -236,3 +236,6 @@ dialog.extra-dlg::backdrop { background: rgba(43,36,24,.55); }
 .eg-chaos-row button:hover { background: #a8352b; }
 .eg-chaos-row label { font-weight: 700; }
 .eg-chaos #eg-fx { color: #ffd38a; margin: 8px 0 0; min-height: 1em; }
+
+/* the roster: send one student somewhere */
+.roster .send-one { font-size: 13px; padding: 2px 4px; border-radius: 8px; max-width: 150px; }

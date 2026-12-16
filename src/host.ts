@@ -150,7 +150,25 @@ function show(c: string, expires: number) {
         rb.textContent = "♻️ Restore save";
         rb.hidden = !old.length;
         rb.onclick = () => void restoreSave(uid, real[uid], old);
-        li.append(n, sel, rb, p, st);
+        // send just this student somewhere (the same places as the buttons for everyone)
+        const go = document.createElement("select");
+        go.className = "send-one";
+        go.title = "Send just this student somewhere";
+        go.append(Object.assign(document.createElement("option"), { value: "", textContent: "📍 Send…" }),
+          Object.assign(document.createElement("option"), { value: "gc", textContent: "📜 Bet Midrash" }),
+          ...[...$<HTMLSelectElement>("place-pick").options].map((o) => Object.assign(document.createElement("option"), { value: o.value, textContent: o.textContent })),
+          Object.assign(document.createElement("option"), { value: "back", textContent: "🏠 Back to where they were" }));
+        go.onchange = () => {   // (the note shows under the list: "send-msg")
+          const v = go.value;
+          const label = go.selectedOptions[0]?.textContent ?? "";
+          go.value = "";
+          go.blur();
+          if (!v) return;
+          const who = real[uid] || w.n || "the student";
+          void sendEvent(v === "gc" ? { k: "gc_go", who: [uid] } : v === "back" ? { k: "gc_back", who: [uid] } : { k: "go_place", to: v, who: [uid] }, 10, "send-msg",
+            `Sending ${who} ${v === "back" ? "back to where they were" : `to ${label.replace(/^[^\p{L}]+/u, "")}`} ✔`);
+        };
+        li.append(n, sel, go, rb, p, st);
         return li;
       }));
       if (!list.length) {

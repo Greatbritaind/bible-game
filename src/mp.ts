@@ -670,6 +670,8 @@ export class ClassPlay {
       if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "sit" || id === "parch" || id === "corners" || id === "wolves" || id === "fish" || id === "egypt" || id === "sets" || id === "names" || id === "restore") continue; // class state, handled above
       if (this.pushedEvents.has(id) || !ev) continue;
       this.pushedEvents.add(id);
+      // sent to some students only (the teacher's "Send…" next to a name): not me
+      if (ev.who && typeof ev.who === "object" && !Object.values(ev.who as Json).map(String).includes(this.uid)) continue;
       const rem = Number(ev.t) + Number(ev.dur ?? 0) - db.now();
       const k = String(ev.k);
       if (k !== "gift" && !(rem > 0)) continue; // timed events that already ended
