@@ -16,7 +16,7 @@ import { WolfHost, type HostDB } from "./wolfhost";
 import { WOLF_MAP, WOLF_MAPS, type WolfGame } from "./wolves";
 import { FishHost } from "./fishhost";
 import { EgyptHost } from "./egypthost";
-import { level as egLevel, type EgyptGame } from "./egypt";
+import { SPEEDS, level as egLevel, type EgyptGame } from "./egypt";
 import { SPOTS, money as fmtMoney, type FishGame } from "./fish";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -1410,7 +1410,7 @@ $("eg-start").onclick = async () => {
   if (!usable.length) return flash("fc-msg", "Pick a question set first.");
   egG?.stop();
   egG = new EgyptHost(hostDB, code, usable, {
-    min: Number(val("eg-min")), each: Number(val("eg-each")), level: val("eg-level"), penalty: Number(val("eg-penalty")), coins: Number(val("eg-coins")), wait: Number(val("eg-wait")),
+    min: Number(val("eg-min")), each: Number(val("eg-each")), level: val("eg-level"), penalty: Number(val("eg-penalty")), coins: Number(val("eg-coins")), wait: Number(val("eg-wait")), chaos: val("eg-chaos-opt") !== "0",
   }, fcExpected);
   egG.onChange = egRender;
   try {
@@ -1424,6 +1424,12 @@ $("eg-start").onclick = async () => {
 };
 $("eg-end").onclick = () => void egG?.end();
 $("eg-free").onclick = () => void egG?.freeAll();
+$("eg-sprint").onclick = () => void egG?.chaos("sprint");
+$("eg-search").onclick = () => void egG?.chaos("search");
+$("eg-cloud").onclick = () => void egG?.chaos("cloud");
+$("eg-extra").onclick = () => void egG?.chaos(egG.g.fx.extra ? "calm" : "extra");
+$<HTMLSelectElement>("eg-speed").onchange = () => void egG?.setSpeed(SPEEDS[Number(val("eg-speed"))]?.m ?? 1);
+$<HTMLInputElement>("eg-auto").onchange = () => void egG?.setAuto($<HTMLInputElement>("eg-auto").checked);
 $("eg-again").onclick = () => $("eg-start").click();
 $("eg-new").onclick = () => { egG?.stop(); egG = null; egRender(); goTab("games", 1); };
 function egRender() {
@@ -1442,6 +1448,17 @@ function egRender() {
   $("eg-time").hidden = g.state === "done" || g.state === "join" || left < 0;
   $("eg-time").textContent = left >= 0 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "";
   $("eg-free").hidden = !jailN || g.state === "done";
+  // the chaos buttons (while the game is on)
+  const on = g.state === "jobs" || g.state === "gather" || g.state === "escape";
+  $("eg-chaos").hidden = !on;
+  $("eg-extra").textContent = g.fx.extra ? "⚔️ Send the extra soldiers away" : "⚔️ Send 3 more soldiers";
+  const auto = $<HTMLInputElement>("eg-auto");
+  if (document.activeElement !== auto) auto.checked = g.fx.auto;
+  const sp = $<HTMLSelectElement>("eg-speed");
+  if (document.activeElement !== sp) sp.value = String(Math.max(0, SPEEDS.findIndex((x) => x.m === g.fx.speed)));
+  const fxOn = [t < g.fx.sprint ? `🏃 sprinting ${Math.ceil((g.fx.sprint - t) / 1000)}s` : "", t < g.fx.search ? `🔦 search party ${Math.ceil((g.fx.search - t) / 1000)}s` : "",
+    t < g.fx.cloud ? `☁️ clouds ${Math.ceil((g.fx.cloud - t) / 1000)}s` : "", g.fx.extra ? "⚔️ 9 soldiers out" : "", g.fx.auto && g.fx.next ? `🎲 next surprise in ${Math.max(0, Math.ceil((g.fx.next - t) / 1000))}s` : ""].filter(Boolean);
+  $("eg-fx").textContent = fxOn.join(" · ");
   $("eg-end").hidden = g.state === "done";
   $("eg-again").hidden = g.state !== "done";
   $("eg-new").hidden = g.state !== "done";

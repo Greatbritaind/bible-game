@@ -5,7 +5,7 @@ import type { ClassPlay } from "./mp";
 import { mixAnswers } from "./mix";
 import { CharPick } from "./charpick";
 import { WOLF_SKINS } from "./wolfskins";
-import { BREAKOUT_RIGHT, HANDOFF, HELP_MAX, JOBS, RESCUE_RIGHT, LIGHT, WIN_COINS, emptyActs, handoffText, jobInfo, level, myJobs, type EgyptActs, type EgyptGame } from "./egypt";
+import { FX_TEXT, BREAKOUT_RIGHT, HANDOFF, HELP_MAX, JOBS, RESCUE_RIGHT, LIGHT, WIN_COINS, emptyActs, handoffText, jobInfo, level, myJobs, type EgyptActs, type EgyptGame } from "./egypt";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
@@ -45,6 +45,7 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
   let overFor = "";
   let newsSeen = 0;
   let stateWas = "";
+  let fxSeen = 0;
   const g = () => play.egypt;
   const me = () => play.uid;
   const save = () => {
@@ -73,6 +74,7 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
     gid = e.id;
     acts = emptyActs(play.myName);
     newsSeen = e.news[0]?.[0] ?? 0;
+    fxSeen = e.fx.last?.id ?? 0;
     const old = await play.egyptLoad(e.id);
     if (gid !== e.id) return;
     if (old && typeof old === "object") acts = { ...emptyActs(play.myName), ...old, done: old.done ?? {}, miss: old.miss ?? {}, caught: old.caught ?? { seq: 0 }, rescue: old.rescue ?? { seq: 0 }, breakout: old.breakout ?? { seq: 0 }, family: old.family ?? { seq: 0 } };
@@ -290,10 +292,19 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
     const mine = mineNow();
     const helping = ownDone() >= mine.length;
     const marks = e.state === "gather" ? [`door:${e.house}`] : e.state !== "jobs" ? [] : helping ? (acts.help < HELP_MAX ? JOBS.map((j) => j.name) : []) : mine.filter((j) => j !== HANDOFF && !acts!.done[j]);
+    // the teacher's chaos: a search party sees farther, clouds make it darker, more soldiers
+    const search = now < e.fx.search, cloud = now < e.fx.cloud;
     play.egyptTell({
       gid: e.id, phase: e.state, me: me(), leader: e.leader, jailed: jailed(), safe, back: e.back[me()] ?? 0, house: e.house,
-      light: LIGHT, range: lv.range, near: lv.near, tick: lv.tick, marks, frozen: counting, over: false,
+      light: cloud ? 1.5 : LIGHT, range: lv.range + (search ? 3 : 0), near: lv.near + (search ? 1 : 0), tick: lv.tick, pace: e.pace, extra: e.fx.extra,
+      fx: e.fx.last?.id ?? 0, fxk: e.fx.last?.kind ?? "", marks, frozen: counting, over: false,
     });
+    // ...and the warning on screen when it starts
+    if (e.fx.last && e.fx.last.id > fxSeen) {
+      fxSeen = e.fx.last.id;
+      if (now - e.fx.last.id < 10000) toast(FX_TEXT[e.fx.last.kind], 4500);
+    }
+    document.body.classList.toggle("egypt-alarm", now < e.fx.sprint || now < e.fx.search);
     // the big countdown
     countEl.hidden = !counting;
     if (counting) countEl.textContent = String(Math.max(1, Math.ceil((e.starts - now) / 1000)));
@@ -339,6 +350,7 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
     const n = e.news[0];
     if (n && n[0] > newsSeen) {
       newsSeen = n[0];
+      if (/^(⚠️|🔦|☁️|⚔️|The extra)/u.test(n[1])) return;   // (the chaos has its own warning)
       if (!n[1].includes(play.myName) || !n[1].startsWith("🚨")) toast(n[1], 5000, n[1].startsWith("✅") || n[1].startsWith("🏃") || n[1].startsWith("🔓"));
     }
     if (stateWas !== e.state) {

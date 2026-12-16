@@ -1134,3 +1134,6 @@ body.watching .fish-prompt, body.watching .wolf-jobs, body.watching .corners-pow
 .egypt-count { position: fixed; z-index: 44; left: 50%; bottom: 16%; transform: translateX(-50%); pointer-events: none; font-size: clamp(90px, 18vw, 180px); font-weight: 800; line-height: 1;
   color: #fff8e6; -webkit-text-stroke: 6px #1b2347; paint-order: stroke fill; text-shadow: 6px 6px 0 rgba(0,0,0,.45); animation: egypt-pop 1s ease-out infinite; }
 @keyframes egypt-pop { 0% { transform: translateX(-50%) scale(1.25); } 30% { transform: translateX(-50%) scale(1); } }
+/* (a sprint or a search party: a red pulse at the edges of the screen) */
+body.egypt-alarm::after { content: ""; position: fixed; inset: 0; z-index: 39; pointer-events: none; box-shadow: inset 0 0 90px 20px rgba(220, 30, 20, .55); animation: egypt-alarm 1s ease-in-out infinite alternate; }
+@keyframes egypt-alarm { from { opacity: .35; } to { opacity: 1; } }

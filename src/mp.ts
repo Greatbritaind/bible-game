@@ -992,7 +992,7 @@ export class ClassPlay {
         .filter((q) => q.q && q.c.length >= 2 && q.a >= 0 && q.a < q.c.length),
       opts: {
         min: Number(o.min) || EGYPT_OPTS.min, each: Math.max(1, Math.min(8, Number(o.each) || EGYPT_OPTS.each)), level: String(o.level ?? EGYPT_OPTS.level),
-        penalty: Math.max(0, Number(o.penalty ?? EGYPT_OPTS.penalty)), coins: Math.max(0, Math.min(5, Number(o.coins ?? EGYPT_OPTS.coins))), wait: Math.max(0, Math.min(10, Number(o.wait ?? EGYPT_OPTS.wait))),
+        penalty: Math.max(0, Number(o.penalty ?? EGYPT_OPTS.penalty)), chaos: o.chaos !== false, coins: Math.max(0, Math.min(5, Number(o.coins ?? EGYPT_OPTS.coins))), wait: Math.max(0, Math.min(10, Number(o.wait ?? EGYPT_OPTS.wait))),
       },
       starts: Number(v.starts) || 0,
       ends: Number(v.ends) || 0,
@@ -1005,6 +1005,8 @@ export class ClassPlay {
       leader: String(v.leader ?? ""),
       house: Number(v.house) | 0,
       pairs: obj<EgyptGame["pairs"]>(v.pairs),
+      fx: { speed: 1, sprint: 0, search: 0, cloud: 0, extra: false, auto: false, last: null, ...obj<Partial<EgyptGame["fx"]>>(v.fx) },
+      pace: v.pace && typeof v.pace === "object" ? { at: Number((v.pace as Json).at) || 0, steps: Number((v.pace as Json).steps) || 0, rate: Number((v.pace as Json).rate) || 0 } : null,
       points: Number(v.points) || 0,
       jobsDone: Number(v.jobsDone) | 0,
       jobsGoal: Number(v.jobsGoal) | 0,

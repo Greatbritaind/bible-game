@@ -282,6 +282,10 @@ function renderEgypt(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
     pct = Math.round(out / Math.max(1, Number(g.here) || 1) * 100);
     sub = `Out of town: ${out} of ${g.here ?? 0}`;
   }
+  // the teacher's chaos
+  const fx: Json = g.fx ?? {};
+  const alarms = [t < Number(fx.sprint) ? "⚠️ SOLDIERS RUNNING!" : "", t < Number(fx.search) ? "🔦 SEARCH PARTY!" : "", t < Number(fx.cloud) ? "☁️ CLOUDS!" : "", fx.extra ? "⚔️ 9 SOLDIERS OUT" : ""].filter(Boolean);
+  if (alarms.length && g.state !== "done") left2.append(el("p", "pj-eg-alarm", alarms.join("  ")));
   left2.append(el("p", "pj-big pj-eg-head", head));
   if (g.state !== "done" && g.state !== "join" && t >= Number(g.starts)) {
     const bar = el("div", "pj-bar");

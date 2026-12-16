@@ -1283,6 +1283,8 @@ module RTJMP
       @eg_back = m["back"].to_i
       return
     end
+    # the teacher's chaos starts: a flash, a sound, a shake
+    egypt_fx(m["fxk"].to_s) if m["fx"].to_i > was["fx"].to_i && m["fxk"].to_s != ""
     # to the jail and out again (the page says when: the teacher's page decides)
     if m["jailed"] && !was["jailed"]
       @queue << { "k" => "egypt_move", "to" => "Jail" }
@@ -1299,6 +1301,25 @@ module RTJMP
       @eg_back = m["back"].to_i
       @eg_trail = nil
       @queue << { "k" => "egypt_move", "to" => "Escape start #{m["house"].to_i}" }
+    end
+  end
+
+  def self.egypt_fx(kind)
+    return unless on_map? && egypt_here?
+    case kind
+    when "sprint"
+      $game_screen.start_flash(Color.new(255, 40, 30, 170), 20) rescue nil
+      $game_screen.start_shake(4, 8, 24) rescue nil
+      pbSEPlay("Anim/Uproar", 90) rescue nil
+    when "search"
+      $game_screen.start_flash(Color.new(255, 220, 120, 150), 18) rescue nil
+      pbSEPlay("Anim/Scary Face", 90) rescue nil
+    when "cloud"
+      $game_screen.start_flash(Color.new(20, 20, 40, 200), 30) rescue nil
+      pbSEPlay("Anim/Thunder1", 80) rescue nil
+    when "extra"
+      $game_screen.start_shake(3, 6, 40) rescue nil
+      pbSEPlay("Anim/Earth1", 90) rescue nil
     end
   end
 
@@ -1464,18 +1485,28 @@ module RTJMP
     if @eg_soldiers.nil? || @eg_soldiers_map != $game_map.map_id
       @eg_soldiers_map = $game_map.map_id
       @eg_soldiers = $game_map.events.values.filter_map do |e|
-        next nil unless e.name.to_s =~ /\ASoldier \d+\|(.+)\z/
+        next nil unless e.name.to_s =~ /\ASoldier \d+\+?\|(.+)\z/
         e.through = true
         [e, patrol_ticks($1.split(" ").map { |p| p.split(",").map(&:to_i) })]
       end
     end
     tick = (@eg ? @eg["tick"].to_i : 450).clamp(250, 1000) / 1000.0
     t = now + @eg_clock.to_f
+    # the class's pace (the teacher's page: speed, sprints), the same on every screen
+    pace = @eg && @eg["pace"].is_a?(Hash) ? @eg["pace"] : nil
+    steps = pace ? pace["steps"].to_f + (t - pace["at"].to_f / 1000.0) * pace["rate"].to_f : t / tick
+    rate = pace ? pace["rate"].to_f : 1 / tick
+    extra = @eg && @eg["extra"]
     @eg_soldiers.each do |e, ticks|
       next if ticks.empty?
-      i = (t / tick).floor % ticks.length
+      # reinforcements: hidden until the teacher sends them
+      if e.name.to_s =~ /\ASoldier \d+\+/
+        e.opacity = extra ? 255 : 0
+        e.instance_variable_set(:@eg_off, !extra)
+      end
+      i = steps.floor % ticks.length
       x, y, d = ticks[i]
-      e.move_speed = tick < 0.4 ? 4 : 3
+      e.move_speed = rate > 7 ? 6 : rate > 3.6 ? 5 : rate > 2.1 ? 4 : 3
       e.through = true
       next if e.moving?
       dx, dy = x - e.x, y - e.y
@@ -1501,6 +1532,7 @@ module RTJMP
     return if @in_card || @busy || (@eg_safe_until && now < @eg_safe_until)
     return if ($game_system.map_interpreter.running? rescue false) || $game_temp.message_window_showing
     @eg_soldiers.each do |e, _|
+      next if e.instance_variable_get(:@eg_off)
       if egypt_sees?(e, $game_player.x, $game_player.y)
         egypt_caught(e)
         return
@@ -1510,6 +1542,7 @@ module RTJMP
     return unless @eg["phase"] == "escape" && @eg["leader"].to_s == @eg["me"].to_s && @eg_family
     @eg_family.each do |_, ch|
       @eg_soldiers.each do |e, _|
+        next if e.instance_variable_get(:@eg_off)
         next unless egypt_sees?(e, ch.x, ch.y)
         egypt_caught(e, true)
         return
@@ -2253,7 +2286,7 @@ module RTJMP
     # Escape to Egypt: Herod's soldiers carry torches (seen from far off)
     # (as far as they see all around: anyone in the light is seen)
     tr = ((@eg && @eg["near"] ? @eg["near"].to_f : 2.5) * 32 + 16).round
-    (@eg_soldiers || []).each { |e, _| out << [e.screen_x, e.screen_y - 16, tr] } if @eg_on && $game_map.map_id == EGYPT_TOWN
+    (@eg_soldiers || []).each { |e, _| out << [e.screen_x, e.screen_y - 16, tr] unless e.instance_variable_get(:@eg_off) } if @eg_on && $game_map.map_id == EGYPT_TOWN
     out
   end
 

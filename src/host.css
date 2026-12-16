@@ -225,3 +225,14 @@ dialog.extra-dlg::backdrop { background: rgba(43,36,24,.55); }
 .names-box textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; margin: 6px 0; }
 .roster .restore-btn { margin-left: 6px; font-size: 13px; padding: 2px 8px; }
 .roster .g-badge { display: inline-block; font-size: 11px; font-weight: 800; padding: 0 5px; border-radius: 6px; background: #4285f4; color: #fff; vertical-align: middle; }
+
+/* Escape to Egypt: the teacher's chaos buttons */
+.eg-chaos { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: #2c1b1b; color: #fff8e6; border: 3px solid #8b2a22; }
+.eg-chaos-title { margin: 0 0 8px; font-weight: 800; }
+.eg-chaos-title .note { color: #e8cfc4; }
+.eg-chaos-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.eg-chaos-row button { background: #8b2a22; color: #fff8e6; border: 2px solid #fff8e6; border-radius: 10px; padding: 6px 10px; font-weight: 800; cursor: pointer; }
+.eg-chaos-row button small { display: block; font-weight: 600; opacity: .85; }
+.eg-chaos-row button:hover { background: #a8352b; }
+.eg-chaos-row label { font-weight: 700; }
+.eg-chaos #eg-fx { color: #ffd38a; margin: 8px 0 0; min-height: 1em; }

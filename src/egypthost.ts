@@ -4,7 +4,7 @@
 import { every } from "./ticker";
 import type { GCQuestion as GCQ } from "./mp";
 import type { HostDB } from "./wolfhost";
-import { COUNTDOWN_MS, EGYPT_HOUSE, EGYPT_MAPS, EGYPT_TOWN, EXIT, HELP_MAX, HOUSES, ITEMS, JAIL_DOOR, START_POINTS, myJobs, type EgyptActs, type EgyptGame, type EgyptOpts } from "./egypt";
+import { CHAOS_GAP, CLOUD_MS, SEARCH_MS, SPRINT_MS, SPRINT_X, level, type FxKind, COUNTDOWN_MS, EGYPT_HOUSE, EGYPT_MAPS, EGYPT_TOWN, EXIT, HELP_MAX, HOUSES, ITEMS, JAIL_DOOR, START_POINTS, myJobs, type EgyptActs, type EgyptGame, type EgyptOpts } from "./egypt";
 
 type Spot = { m?: number; x?: number; y?: number; s?: string; n?: string; t?: number };
 const JOIN_MS = 45000;      // the longest the class waits on the character screen
@@ -27,14 +27,14 @@ export class EgyptHost {
     const now = db.now();
     this.g = {
       id: now.toString(36), state: "join", qs, opts, starts: now + JOIN_MS, ends: 0, names: {}, looks: {}, jail: {}, jailProg: {}, back: {}, safe: {},
-      leader: "", house: Math.floor(Math.random() * HOUSES), pairs: {}, points: START_POINTS, jobsDone: 0, jobsGoal: 0, inHouse: 0, here: 0, caught: 0, winner: "", news: [],
+      leader: "", house: Math.floor(Math.random() * HOUSES), pairs: {}, fx: { speed: 1, sprint: 0, search: 0, cloud: 0, extra: false, auto: opts.chaos !== false, last: null }, pace: null, points: START_POINTS, jobsDone: 0, jobsGoal: 0, inHouse: 0, here: 0, caught: 0, winner: "", news: [],
     };
   }
   /** the teacher's page was reopened during a game: carry on (what everyone already did counts as seen) */
   static async resume(db: HostDB, code: string, saved: EgyptGame): Promise<EgyptHost> {
     const h = new EgyptHost(db, code, saved.qs ?? [], saved.opts);
     const { k: _k, t: _t, dur: _d, ...g } = saved as EgyptGame & { k?: string; t?: number; dur?: number };
-    h.g = { ...h.g, ...g, names: g.names ?? {}, looks: g.looks ?? {}, jail: g.jail ?? {}, jailProg: g.jailProg ?? {}, pairs: g.pairs ?? {}, back: g.back ?? {}, safe: g.safe ?? {}, news: Array.isArray(g.news) ? g.news : [] };
+    h.g = { ...h.g, ...g, names: g.names ?? {}, looks: g.looks ?? {}, jail: g.jail ?? {}, jailProg: g.jailProg ?? {}, pairs: g.pairs ?? {}, fx: { ...h.g.fx, ...(g.fx ?? {}) }, pace: g.pace ?? null, back: g.back ?? {}, safe: g.safe ?? {}, news: Array.isArray(g.news) ? g.news : [] };
     const acts = ((await db.get(`sessions/${code}/answers/ea_${h.g.id}`)) ?? {}) as Record<string, EgyptActs>;
     for (const [u, a] of Object.entries(acts)) h.seen[u] = { caught: Number(a?.caught?.seq) | 0, rescue: Number(a?.rescue?.seq) | 0, breakout: Number(a?.breakout?.seq) | 0, family: Number(a?.family?.seq) | 0 };
     h.say("(The teacher's page was reopened: the game picked back up.)");
@@ -191,6 +191,8 @@ export class EgyptHost {
         g.state = "jobs";
         this.pairUp();
         g.starts = now + COUNTDOWN_MS;
+        g.pace = { at: g.starts, steps: 0, rate: this.rate(g.starts) };
+        g.fx.next = g.starts + 25000;
         g.ends = g.starts + g.opts.min * 60000;
         this.say(`🌙 The night begins. ${this.players().length} students. Do your jobs without being seen!`);
       } else if (now >= g.starts + 60000 && !ready.length) {
@@ -201,6 +203,14 @@ export class EgyptHost {
     } else {
       if (now >= g.ends) { await this.finish("time"); return; }
       if (g.state === "jobs") this.pairUp();
+      // a sprint ran out: back to walking
+      if (g.pace && Math.abs(g.pace.rate - this.rate(now)) > 0.001) this.rebase(now);
+      // random chaos
+      if (g.fx.auto && now >= g.starts && now >= (g.fx.next ?? 0)) {
+        g.fx.next = now + CHAOS_GAP[0] + Math.random() * (CHAOS_GAP[1] - CHAOS_GAP[0]);
+        const r = Math.random();
+        this.chaos(r < 0.5 ? "sprint" : r < 0.75 ? "search" : "cloud", false);
+      }
       this.count();
       const here = this.present();
       const inHouse = here.filter((u) => Number(this.spots[u]?.m) === EGYPT_HOUSE);
@@ -260,6 +270,44 @@ export class EgyptHost {
     this.onChange();
     return true;
   }
+  // ---- the soldiers' walk: steps a second (the level's pace, the teacher's speed, a sprint)
+  private rate(now: number) {
+    const fx = this.g.fx;
+    return (1000 / level(this.g.opts.level).tick) * (fx.speed || 1) * (now < fx.sprint ? SPRINT_X : 1);
+  }
+  /** a new pace from now (the steps so far kept, so nobody jumps) */
+  private rebase(now: number) {
+    const p = this.g.pace;
+    if (!p) return;
+    this.g.pace = { at: now, steps: p.steps + ((now - p.at) / 1000) * p.rate, rate: this.rate(now) };
+  }
+  private live = () => this.g.state === "jobs" || this.g.state === "gather" || this.g.state === "escape";
+  /** the teacher's buttons (and random chaos): a sprint, a search party, clouds, more soldiers */
+  async chaos(kind: FxKind, save = true) {
+    const g = this.g;
+    if (!this.live()) return;
+    const now = this.db.now();
+    if (kind === "sprint") { g.fx.sprint = now + SPRINT_MS; this.rebase(now); }
+    if (kind === "search") g.fx.search = now + SEARCH_MS;
+    if (kind === "cloud") g.fx.cloud = now + CLOUD_MS;
+    if (kind === "extra" || kind === "calm") g.fx.extra = kind === "extra";
+    g.fx.last = { id: now, kind };
+    this.say(kind === "sprint" ? "⚠️ The soldiers are running!" : kind === "search" ? "🔦 A search party is out!" : kind === "cloud" ? "☁️ Clouds cover the moon." : kind === "extra" ? "⚔️ More soldiers are coming!" : "The extra soldiers went back to the palace.");
+    if (save) { await this.save(true); this.onChange(); }
+  }
+  async setSpeed(m: number) {
+    this.g.fx.speed = m;
+    this.rebase(this.db.now());
+    await this.save(true);
+    this.onChange();
+  }
+  async setAuto(on: boolean) {
+    this.g.fx.auto = on;
+    this.g.fx.next = this.db.now() + 15000;
+    await this.save(true);
+    this.onChange();
+  }
+
   /** the teacher frees everyone in jail */
   async freeAll() {
     if (!Object.keys(this.g.jail).length) return;

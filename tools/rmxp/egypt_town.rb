@@ -210,6 +210,16 @@ PATROLS.each_with_index do |pts, i|
   x, y = pts[0]
   ev["Soldier #{i + 1}|#{pts.map { |a, b| "#{a},#{b}" }.join(" ")}"] = [x, y, "aRoman Soldier1"]
 end
+# reinforcements ("Soldier N+"): only out when the teacher sends them (one guards the south road)
+EXTRA = [
+  [[25, 5], [34, 5], [34, 9], [25, 9]],       # around the market tents
+  [[25, 27], [40, 27]],                       # behind the houses, south of the main street
+  [[17, 35], [28, 35]],                       # across the south road
+]
+EXTRA.each_with_index do |pts, i|
+  x, y = pts[0]
+  ev["Soldier #{PATROLS.size + i + 1}+|#{pts.map { |a, b| "#{a},#{b}" }.join(" ")}"] = [x, y, "aRoman Soldier1"]
+end
 
 # ---------------------------------------------------------------- events
 def mk_event(id, name, x, y, sprite = nil, o = {})

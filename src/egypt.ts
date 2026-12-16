@@ -85,6 +85,43 @@ export const LEVELS: Record<string, { range: number; near: number; tick: number;
   hard: { range: 7, near: 3, tick: 340, name: "Hard" },
 };
 export const level = (k: string) => LEVELS[k] ?? LEVELS.normal;
+
+// ---- the teacher's chaos (Britain, Dec 15: "as chaotic and scary as the wolves game")
+/** the soldiers' walking speed the teacher picks (times the level's speed) */
+export const SPEEDS: { m: number; name: string }[] = [{ m: 0.7, name: "🐢 Slow" }, { m: 1, name: "🚶 Normal" }, { m: 1.4, name: "🏃 Fast" }, { m: 1.8, name: "⚡ Very fast" }];
+/** a sprint: this much faster, this long; a search party: they see farther; clouds: it's darker */
+export const SPRINT_X = 2.2;
+export const SPRINT_MS = 15000;
+export const SEARCH_MS = 20000;
+export const CLOUD_MS = 15000;
+/** random chaos: something happens every this long (ms, random between) */
+export const CHAOS_GAP: [number, number] = [30000, 70000];
+export type FxKind = "sprint" | "search" | "cloud" | "extra" | "calm";
+export interface EgyptFx {
+  /** walking speed (times normal) */
+  speed: number;
+  /** effects on until then */
+  sprint: number;
+  search: number;
+  cloud: number;
+  /** 3 more soldiers walking (one guards the south road) */
+  extra: boolean;
+  /** random chaos on */
+  auto: boolean;
+  /** the latest effect (the students' screens flash and warn) */
+  last: { id: number; kind: FxKind } | null;
+  /** (random chaos: when the next thing happens) */
+  next?: number;
+}
+/** the soldiers' walk, the same on every screen: steps taken at time `at`, and steps a second since */
+export interface Pace { at: number; steps: number; rate: number }
+export const FX_TEXT: Record<FxKind, string> = {
+  sprint: "⚠️ The soldiers are RUNNING! Hide!",
+  search: "🔦 A search party! The soldiers see farther!",
+  cloud: "☁️ Clouds cover the moon... it's darker!",
+  extra: "⚔️ More soldiers are coming! One guards the south road!",
+  calm: "The extra soldiers went back to the palace.",
+};
 /** how far each student sees in the dark (tiles) */
 export const LIGHT = 3;
 
@@ -100,8 +137,10 @@ export interface EgyptOpts {
   coins: number;
   /** seconds to wait after a wrong answer */
   wait: number;
+  /** random chaos from the start */
+  chaos: boolean;
 }
-export const DEFAULT_OPTS: EgyptOpts = { min: 15, each: 3, level: "normal", penalty: 10, coins: 3, wait: 3 };
+export const DEFAULT_OPTS: EgyptOpts = { min: 15, each: 3, level: "normal", penalty: 10, coins: 3, wait: 3, chaos: true };
 export const START_POINTS = 100;
 
 export type EgyptPhase = "join" | "jobs" | "gather" | "escape" | "done";
@@ -131,6 +170,9 @@ export interface EgyptGame {
   house: number;
   /** hand-off partners */
   pairs: Record<string, Pair>;
+  /** the teacher's chaos, and the soldiers' walk */
+  fx: EgyptFx;
+  pace: Pace | null;
   points: number;
   jobsDone: number;
   jobsGoal: number;
