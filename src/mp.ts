@@ -996,7 +996,7 @@ export class ClassPlay {
         .filter((q) => q.q && q.c.length >= 2 && q.a >= 0 && q.a < q.c.length),
       opts: {
         min: Number(o.min) || EGYPT_OPTS.min, each: Math.max(1, Math.min(8, Number(o.each) || EGYPT_OPTS.each)), level: String(o.level ?? EGYPT_OPTS.level),
-        penalty: Math.max(0, Number(o.penalty ?? EGYPT_OPTS.penalty)), chaos: o.chaos !== false, rain: o.rain === true, coins: Math.max(0, Math.min(5, Number(o.coins ?? EGYPT_OPTS.coins))), wait: Math.max(0, Math.min(10, Number(o.wait ?? EGYPT_OPTS.wait))),
+        penalty: Math.max(0, Number(o.penalty ?? EGYPT_OPTS.penalty)), chaos: o.chaos !== false, rain: o.rain === true, breakout: Number(o.breakout) || undefined, coins: Math.max(0, Math.min(5, Number(o.coins ?? EGYPT_OPTS.coins))), wait: Math.max(0, Math.min(10, Number(o.wait ?? EGYPT_OPTS.wait))),
       },
       starts: Number(v.starts) || 0,
       ends: Number(v.ends) || 0,

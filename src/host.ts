@@ -1410,7 +1410,7 @@ $("eg-start").onclick = async () => {
   if (!usable.length) return flash("fc-msg", "Pick a question set first.");
   egG?.stop();
   egG = new EgyptHost(hostDB, code, usable, {
-    min: Number(val("eg-min")), each: Number(val("eg-each")), level: val("eg-level"), penalty: Number(val("eg-penalty")), coins: Number(val("eg-coins")), wait: Number(val("eg-wait")), chaos: val("eg-chaos-opt") !== "0", rain: val("eg-rain-opt") === "1",
+    min: Number(val("eg-min")), each: Number(val("eg-each")), level: val("eg-level"), penalty: Number(val("eg-penalty")), coins: Number(val("eg-coins")), wait: Number(val("eg-wait")), chaos: val("eg-chaos-opt") !== "0", rain: val("eg-rain-opt") === "1", breakout: Number(val("eg-breakout")) || 30,
   }, fcExpected);
   egG.onChange = egRender;
   try {
@@ -1429,6 +1429,7 @@ $("eg-search").onclick = () => void egG?.chaos("search");
 $("eg-cloud").onclick = () => void egG?.chaos("cloud");
 $("eg-extra").onclick = () => void egG?.chaos(egG.g.fx.extra ? "calm" : "extra");
 $("eg-rain").onclick = () => void egG?.setRain(!egG.g.fx.rain);
+$<HTMLSelectElement>("eg-breakout-live").onchange = () => void egG?.setBreakout(Number(val("eg-breakout-live")));
 $<HTMLSelectElement>("eg-speed").onchange = () => void egG?.setSpeed(SPEEDS[Number(val("eg-speed"))]?.m ?? 1);
 $<HTMLInputElement>("eg-auto").onchange = () => void egG?.setAuto($<HTMLInputElement>("eg-auto").checked);
 $("eg-again").onclick = () => $("eg-start").click();
@@ -1454,6 +1455,12 @@ function egRender() {
   $("eg-chaos").hidden = !on;
   $("eg-extra").textContent = g.fx.extra ? "⚔️ Send the extra soldiers away" : "⚔️ Send 3 more soldiers";
   $("eg-rain").textContent = g.fx.rain ? "🌧️ Heavy rain: ON (stop it)" : "🌧️ Heavy rain: off";
+  const bo = $<HTMLSelectElement>("eg-breakout-live");
+  if (document.activeElement !== bo) {
+    const n = String(g.opts.breakout ?? 30);
+    if (![...bo.options].some((o) => o.value === n)) bo.append(Object.assign(document.createElement("option"), { value: n, textContent: `${n} right` }));
+    bo.value = n;
+  }
   // the class hour's night, for the projector's board (kept in this browser)
   if (g.state === "done" && g.winner && code) {
     try {

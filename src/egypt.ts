@@ -73,7 +73,7 @@ export const HELP_MAX = 4;
 export const COUNTDOWN_MS = 5000;
 /** right answers at the gate to let one friend out (picked at random), and to break out alone */
 export const RESCUE_RIGHT = 3;
-export const BREAKOUT_RIGHT = 30;
+export const BREAKOUT_RIGHT = 30;   // (the default: the teacher picks it, opts.breakout)
 /** the coins for getting the family out (each student) */
 export const WIN_COINS = 20;
 
@@ -182,8 +182,12 @@ export interface EgyptOpts {
   chaos: boolean;
   /** heavy rain from the start */
   rain?: boolean;
+  /** right answers someone inside the jail needs to break out (the teacher picks; can change live) */
+  breakout?: number;
 }
-export const DEFAULT_OPTS: EgyptOpts = { min: 15, each: 3, level: "normal", penalty: 10, coins: 3, wait: 3, chaos: true };
+export const DEFAULT_OPTS: EgyptOpts = { min: 15, each: 3, level: "normal", penalty: 10, coins: 3, wait: 3, chaos: true, breakout: BREAKOUT_RIGHT };
+/** the break-out count this game */
+export const breakoutOf = (o: { breakout?: number }) => Math.max(1, Math.min(100, Number(o.breakout) || BREAKOUT_RIGHT));
 export const START_POINTS = 100;
 
 export type EgyptPhase = "join" | "jobs" | "gather" | "escape" | "done";

@@ -148,7 +148,7 @@ export class EgyptHost {
         s.pebble = pb;
         if (this.live() && now >= g.starts && !g.jail[u]) g.noise = { id: now, x: Number(a.pebble.x) | 0, y: Number(a.pebble.y) | 0 };
       }
-      // 30 right answers from inside: broke out
+      // the teacher's number of right answers from inside: broke out (the student's page counts them)
       const b = Number(a.breakout?.seq) | 0;
       if (b > s.breakout) {
         s.breakout = b;
@@ -324,6 +324,13 @@ export class EgyptHost {
   async setSpeed(m: number) {
     this.g.fx.speed = m;
     this.rebase(this.db.now());
+    await this.save(true);
+    this.onChange();
+  }
+  /** how many right answers break someone out of jail (changes for everyone inside right away) */
+  async setBreakout(n: number) {
+    this.g.opts = { ...this.g.opts, breakout: Math.max(1, Math.min(100, n)) };
+    this.say(`🔒 Breaking out of jail now takes ${this.g.opts.breakout} right answers.`, false);
     await this.save(true);
     this.onChange();
   }

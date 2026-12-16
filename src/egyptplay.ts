@@ -5,7 +5,7 @@ import type { ClassPlay } from "./mp";
 import { mixAnswers } from "./mix";
 import { CharPick } from "./charpick";
 import { WOLF_SKINS } from "./wolfskins";
-import { FX_TEXT, PEBBLES, RAIN_SIGHT, BREAKOUT_RIGHT, HANDOFF, HELP_MAX, JOBS, RESCUE_RIGHT, LIGHT, WIN_COINS, emptyActs, handoffText, jobInfo, level, myJobs, type EgyptActs, type EgyptGame } from "./egypt";
+import { FX_TEXT, PEBBLES, RAIN_SIGHT, breakoutOf, HANDOFF, HELP_MAX, JOBS, RESCUE_RIGHT, LIGHT, WIN_COINS, emptyActs, handoffText, jobInfo, level, myJobs, type EgyptActs, type EgyptGame } from "./egypt";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
@@ -51,6 +51,7 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
   let newsSeen = 0;
   let stateWas = "";
   let fxSeen = 0;
+  let sentBreak = 0;
   const g = () => play.egypt;
   const me = () => play.uid;
   const save = () => {
@@ -203,16 +204,17 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
     if (!live() || !e || !acts) { play.gcClosed(false); return; }
     const inside = Object.keys(e.jail);
     const a = acts;
-    // inside: 30 right answers to break out (counted for this stay in jail)
+    // inside: the teacher's number of right answers to break out (counted for this stay in jail)
     if (jailed()) {
       const since = e.jail[me()];
       if (a.breakFor !== since) { a.breakFor = since; a.breakR = 0; }
-      return ask("💪 Break out", () => `Answer ${BREAKOUT_RIGHT} right to break out: ${a.breakR}/${BREAKOUT_RIGHT}. (A friend at the gate can help too.)`, () => {
+      return ask("💪 Break out", () => { const need = breakoutOf(g()?.opts ?? e.opts); return `Answer ${need} right to break out: ${a.breakR}/${need}. (A friend at the gate can help too.)`; }, () => {
         if (!jailed() || a.breakFor !== g()?.jail[me()]) return "You're already out!";
         a.breakR++;
-        if (a.breakR >= BREAKOUT_RIGHT) { a.breakout.seq++; return "You broke out!"; }
-        return `${a.breakR}/${BREAKOUT_RIGHT}`;
-      }, () => jailed() && a.breakR < BREAKOUT_RIGHT);
+        const need = breakoutOf(g()?.opts ?? e.opts);
+        if (a.breakR >= need) { a.breakout.seq++; return "You broke out!"; }
+        return `${a.breakR}/${need}`;
+      }, () => jailed() && a.breakR < breakoutOf(g()?.opts ?? e.opts));
     }
     if (!inside.length) return note("🔒 The jail", "The jail is empty. Keep it that way!");
     // outside: every 3 right answers let one friend out (picked at random)
@@ -341,6 +343,7 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
     const L: HTMLElement[] = [];
     if (jailed()) {
       const n = acts.breakFor === e.jail[me()] ? acts.breakR : 0;
+      const BREAKOUT_RIGHT = breakoutOf(e.opts);
       L.push(p("wolf-jobs-title", "🔒 In jail!"), p("wolf-jobs-note", `Break out: answer ${BREAKOUT_RIGHT} right at the gate (${n}/${BREAKOUT_RIGHT}). Or wait for a friend: every ${RESCUE_RIGHT} right answers outside lets one person out.`));
     }
     else if (e.state === "jobs") {
@@ -382,6 +385,12 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
     if (e && e.state !== "done" && e.id !== gid) void startGame(e);
     if (e && e.state === "done" && e.id === gid) { gameOver(e); play.egyptTell({ gid: e.id, phase: "done", over: true }); }
     if (e && e.state !== "join") pick.hide();
+    // the teacher lowered the break-out number below what I already have: I'm out
+    if (e && acts && jailed() && acts.breakFor === e.jail[me()] && acts.breakR >= breakoutOf(e.opts) && sentBreak !== e.jail[me()]) {
+      sentBreak = e.jail[me()];
+      acts.breakout.seq++;
+      save();
+    }
     // spotted while a job card was open: it closes (the break-out card stays)
     if (e && jailed() && cardOpen && cardClose && card.querySelector(".wolf-card-answers") && !card.textContent?.includes("Break out")) cardClose();
     // the jail emptied while picking the lock: that card closes

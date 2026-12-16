@@ -14,7 +14,7 @@ import { BOAT_NAMES } from "./mp";
 import { CORNER_LABELS, FC_MAP, answerText, cornerOf } from "./classgames";
 import { ALL_MONS, SPOTS } from "./fish";
 import { WOLF_SKINS } from "./wolfskins";
-import { EXTRA_PATROLS, EXIT, LEVELS, PATROLS, TOWN_H, TOWN_W, patrolTicks } from "./egypt";
+import { breakoutOf, EXTRA_PATROLS, EXIT, LEVELS, PATROLS, TOWN_H, TOWN_W, patrolTicks } from "./egypt";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = (tag: string, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -312,13 +312,13 @@ function renderEgypt(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
   const who = Object.keys(jail).sort((a, b) => Number(jail[a]) - Number(jail[b]));
   for (const u of who) {
     const d = el("div", "pj-jail-kid");
-    d.append(skinPic(String(looks[u] ?? "")), el("span", "", String(names[u] ?? "?")), el("small", "pj-jail-prog", `💪 ${Number(prog[u]) || 0}/30`));
+    d.append(skinPic(String(looks[u] ?? "")), el("span", "", String(names[u] ?? "?")), el("small", "pj-jail-prog", `💪 ${Number(prog[u]) || 0}/${breakoutOf(g.opts ?? {})}`));
     inside.append(d);
   }
   if (!who.length) inside.append(el("p", "pj-jail-empty", g.state === "jobs" ? "Empty! Keep it that way." : "Empty"));
   inside.append(el("div", "pj-jail-bars"));
   cell.append(inside);
-  if (who.length) cell.append(el("p", "pj-jail-note", "Gate: 3 right frees one (random) · Inside: 30 right breaks out"));
+  if (who.length) cell.append(el("p", "pj-jail-note", `Gate: 3 right frees one (random) · Inside: ${breakoutOf(g.opts ?? {})} right breaks out`));
   if (g.state === "done") left2.append(recordsBoard());
   // the drama map (big, on the left): the dark town, the soldiers' torches, everyone, the family
   const side = el("div", "pj-eg-side");
