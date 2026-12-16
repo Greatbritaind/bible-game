@@ -696,3 +696,13 @@ MapPosition = 2,17,5
 #-------------------------------
 [167]   # Magdala Tower (Top)
 MapPosition = 2,17,5
+#-------------------------------
+[168]   # Escape: Bethlehem
+Name = Bethlehem
+ShowArea = true
+BattleBack = field
+#-------------------------------
+[169]   # Escape: Family's House
+Name = Bethlehem
+BattleBack = field
+

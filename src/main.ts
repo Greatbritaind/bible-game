@@ -19,6 +19,7 @@ import { setupGameCorner, label as answerLabel } from "./gamecorner";
 import { setupCorners } from "./corners";
 import { setupWolves } from "./wolfplay";
 import { setupFish } from "./fishplay";
+import { setupEgypt } from "./egyptplay";
 import { setupCardKeys } from "./cardkeys";
 import { setupRoomPrompt } from "./roomprompt";
 
@@ -1366,6 +1367,7 @@ function runGame(p: Prepared, existingSaves: [string, Uint8Array][], entry: Entr
   tryPart("Four Corners", () => setupCorners(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
   tryPart("Wolves", () => setupWolves(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
   tryPart("Fishers", () => setupFish(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
+  tryPart("Escape to Egypt", () => setupEgypt(classPlay.play, { say: (t) => readAloud.say(t) }, answerLabel));
   tryPart("Card keys", () => setupCardKeys());
   if (WATCH) tryPart("Watch", () => setupWatch(classPlay.play, WATCH));
   tryPart("Room prompts", () => setupRoomPrompt(classPlay.play));

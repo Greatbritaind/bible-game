@@ -15,6 +15,8 @@ import { CORNER_LABELS, FC_MAP, answerText, cornerOf } from "./classgames";
 import { WolfHost, type HostDB } from "./wolfhost";
 import { WOLF_MAP, WOLF_MAPS, type WolfGame } from "./wolves";
 import { FishHost } from "./fishhost";
+import { EgyptHost } from "./egypthost";
+import { level as egLevel, type EgyptGame } from "./egypt";
 import { SPOTS, money as fmtMoney, type FishGame } from "./fish";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -793,6 +795,14 @@ async function resumeGames(c: string) {
       fishRender();
       goTab("games", 1);
     }
+    const eg = await ev("egypt");
+    if (live(eg) && !egG && code === c) {
+      egG = await EgyptHost.resume(hostDB, c, eg as unknown as EgyptGame);
+      egG.onChange = egRender;
+      await egG.start();
+      egRender();
+      goTab("games", 1);
+    }
     const k = await ev("corners");
     if (live(k) && !fc && code === c && Array.isArray(k!.qs) && Array.isArray(k!.order)) {
       const v = k as Record<string, unknown> & { qs: GCQ[]; order: number[] };
@@ -980,8 +990,9 @@ async function addMinute() {
     return;
   }
   if (fishG) await fishG.addMinute();
+  if (egG) await egG.addMinute();
 }
-for (const id of ["gc-live-time", "gc-proj-time", "fish-time"]) {
+for (const id of ["gc-live-time", "gc-proj-time", "fish-time", "eg-time"]) {
   const t = $(id);
   t.classList.add("add-min");
   t.title = "Click to add 1 minute";
@@ -998,6 +1009,7 @@ $("place-go").onclick = () => {
 $("gc-back").onclick = async () => {
   if (wolf && wolf.g.state !== "done") await wolf.end().catch(() => {});
   if (fishG && fishG.g.state !== "done") await fishG.end().catch(() => {});
+  if (egG && egG.g.state !== "done") await egG.end().catch(() => {});
   if (fc && fc.state !== "done") await fcFinish("Game over.").catch(() => {});
   void sendEvent({ k: "gc_back" }, 10, "gc-msg", "Sending everyone back ✔");
 };
@@ -1045,6 +1057,7 @@ let fcSpots: Record<string, { x?: number; y?: number }> = {};
 function fcSession(c: string) {
   if (!c && wolf) { wolf.stop(); wolf = null; wolfRender(); }
   if (!c && fishG) { fishG.stop(); fishG = null; fishRender(); }
+  if (!c && egG) { egG.stop(); egG = null; egRender(); }
   $("fc-play").hidden = !c;
   $("fc-off").hidden = !!c;
   if (!c) fcReset();
@@ -1385,6 +1398,63 @@ function fishRender() {
   $("fish-missed").replaceChildren(...g.missed.map((m) => Object.assign(document.createElement("li"), { textContent: `${m.q} (missed ${m.w}×)` })));
 }
 setInterval(() => { if (fishG && fishG.g.state !== "done") fishRender(); }, 1000);
+
+// ---------------------------------------------------------------- Escape to Egypt
+// egypthost.ts runs it (jobs, jail, the steps, class points); each student's page asks the questions.
+let egG: EgyptHost | null = null;
+$("eg-start").onclick = async () => {
+  void standUp();   // (a class game takes them out of their seats)
+  if (!code) return;
+  const st = playSets();
+  const usable = st ? st.qs.filter((q) => q.c.length >= 2 && q.c.length <= 4) : [];
+  if (!usable.length) return flash("fc-msg", "Pick a question set first.");
+  egG?.stop();
+  egG = new EgyptHost(hostDB, code, usable, {
+    min: Number(val("eg-min")), each: Number(val("eg-each")), level: val("eg-level"), penalty: Number(val("eg-penalty")), coins: Number(val("eg-coins")), wait: Number(val("eg-wait")),
+  }, fcExpected);
+  egG.onChange = egRender;
+  try {
+    await egG.start();
+    flash("fc-msg", "Escape to Egypt! Everyone is heading to Bethlehem ✔");
+  } catch (e) {
+    console.error(e);
+    flash("fc-msg", "Couldn't start. Check the internet and try again.");
+  }
+  egRender();
+};
+$("eg-end").onclick = () => void egG?.end();
+$("eg-free").onclick = () => void egG?.freeAll();
+$("eg-again").onclick = () => $("eg-start").click();
+$("eg-new").onclick = () => { egG?.stop(); egG = null; egRender(); goTab("games", 1); };
+function egRender() {
+  const h = egG;
+  $("eg-live").hidden = !h;
+  if (!h) return;
+  const g = h.g;
+  const t = now();
+  const left = g.ends ? Math.max(0, Math.ceil((g.ends - t) / 1000)) : -1;
+  const jailN = Object.keys(g.jail).length;
+  $("eg-status").textContent = g.state === "join" ? `Everyone is picking a character · ${h.players().filter((u) => h.acts[u]?.ready).length} ready · starts in ${Math.max(0, Math.ceil((g.starts - t) / 1000))}s (or when everyone is ready)`
+    : g.state === "jobs" ? `📋 Jobs ${g.jobsDone}/${g.jobsGoal} · 🔒 ${jailN} in jail · ${egLevel(g.opts.level).name} soldiers`
+    : g.state === "gather" ? `🏠 Meeting at the family's house: ${g.inHouse}/${g.here} inside`
+    : g.state === "escape" ? `🏃 Escaping! ${Object.keys(g.safe).length}/${g.here} out · ⭐ ${g.points} points`
+    : g.winner === "family" ? `🎉 The family got away! ⭐ ${g.points} points` : g.winner === "time" ? "🌅 Time ran out. The family hid." : "Game over.";
+  $("eg-time").hidden = g.state === "done" || g.state === "join" || left < 0;
+  $("eg-time").textContent = left >= 0 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "";
+  $("eg-free").hidden = !jailN || g.state === "done";
+  $("eg-end").hidden = g.state === "done";
+  $("eg-again").hidden = g.state !== "done";
+  $("eg-new").hidden = g.state !== "done";
+  $("eg-players").replaceChildren(...h.players().sort((a, b) => h.nm(a).localeCompare(h.nm(b))).map((u) => {
+    const a = h.acts[u];
+    const mine = h.jobsOf(u);
+    const done = mine.filter((j) => a?.done?.[j]).length;
+    const where = g.jail[u] ? " 🔒" : g.safe[u] ? " 🛤️" : "";
+    return Object.assign(document.createElement("li"), { textContent: `${h.nm(u)}${where} · 📋 ${done}/${mine.length}${a?.help ? ` +${a.help}` : ""} · ✔ ${a?.r ?? 0}/${a?.q ?? 0}${u === g.leader && g.state === "escape" ? " · 🫏 leads" : ""}` });
+  }));
+  $("eg-log").replaceChildren(...h.log.map((x) => Object.assign(document.createElement("li"), { textContent: x })));
+}
+setInterval(() => { if (egG && egG.g.state !== "done") egRender(); }, 1000);
 
 // ---------------------------------------------------------------- class report
 // Students send their progress on this class's sets (answers/progress/<uid>: learned per set,

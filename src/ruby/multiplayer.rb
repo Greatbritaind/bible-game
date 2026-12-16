@@ -128,6 +128,7 @@ module RTJMP
     update_emotes
     update_zones
     update_bodies
+    update_egypt
     update_dark
     update_marks
     update_maze_spots
@@ -162,11 +163,13 @@ module RTJMP
     @fc_stray = 0 unless $game_map.map_id == FC_MAP
     @wolf_stray = 0 unless wolf_here?
     @fish_stray = 0 unless fish_here?
+    @eg_stray = 0 unless egypt_here?
     return if @busy
     if safe?
       check_fc_room
       check_wolf_room
       check_fish_room
+      check_egypt_room
     end
     fish_near_check
     if !@checked_pending && pending && safe? && (@pending_retry_at.nil? || now > @pending_retry_at)
@@ -399,7 +402,7 @@ module RTJMP
   # ---------------------------------------------------------------- the class inbox
   # The teacher moving everyone (to a game, a meeting, back) happens right away: any card on the page
   # closes, and open menus and message boxes close by themselves (as if the player pressed Back)
-  URGENT = %w[sit go_place gc_go fc_go fc_back wolf_go wolf_back wolf_meet wolf_unmeet wolf_sleep wolf_scatter fish_go fish_back].freeze
+  URGENT = %w[sit go_place gc_go fc_go fc_back wolf_go wolf_back wolf_meet wolf_unmeet wolf_sleep wolf_scatter fish_go fish_back egypt_go egypt_back egypt_move].freeze
   def self.urgent? = !@queue.empty? && @queue.any? { |q| URGENT.include?(q["k"]) } && !($game_temp && $game_temp.in_battle)
   def self.rush
     # the urgent ones go first (in the order they came)
@@ -500,6 +503,17 @@ module RTJMP
     when "fish_travel", "fish_cast", "fish_stop" then @queue << m
     when "fish_run" then @fish_run = m["on"] ? true : false
     when "lobby_freeze" then @lobby_frozen = m["on"] ? true : false
+    # Escape to Egypt (src/egypt.ts)
+    when "egypt_go"
+      @eg_on = true
+      @eg_clock = m["now"].to_f / 1000.0 - now if m["now"].to_f > 0
+      @queue.reject! { |q| q["k"] == "egypt_back" }
+      @queue << m
+    when "egypt_back"
+      @eg_on = false
+      @queue.reject! { |q| %w[egypt_go egypt_move].include?(q["k"]) }
+      @queue << m
+    when "egypt_state" then egypt_state(m) if @eg_on
     # the teacher's "Everyone to their seat" and the parchments switch (the Bet Midrash)
     when "sit"
       @sit_on = m["on"] ? true : false
@@ -584,6 +598,9 @@ module RTJMP
     when "fish_travel" then run_fish_travel(m["map"].to_i)
     when "fish_cast" then run_fish_cast(m["wait"].to_i, m["got"] == true)
     when "fish_stop" then fish_rod_in
+    when "egypt_go" then run_egypt_go
+    when "egypt_back" then run_egypt_back
+    when "egypt_move" then run_egypt_move(m["to"].to_s)
     when "wolf_back" then run_wolf_back
     when "wolf_meet" then run_wolf_meet(m["i"].to_i, m["of"].to_i)
     when "wolf_scatter" then run_wolf_scatter(m["x"].to_i, m["y"].to_i)
@@ -1149,11 +1166,11 @@ module RTJMP
   # games: those have their own rooms.)
   def self.sit_frozen? = @sit_on == true && on_map? && $game_map.map_id == GC_MAP
   # (the lobby screen of Fishers of Men / Four Corners: only in their rooms)
-  def self.lobby_frozen? = @lobby_frozen == true && on_map? && (fish_here? || $game_map.map_id == FC_MAP)
+  def self.lobby_frozen? = @lobby_frozen == true && on_map? && (fish_here? || egypt_here? || $game_map.map_id == FC_MAP)
   def self.parch_closed? = @parch_closed == true && @active
 
   def self.run_sit(on)
-    return if $game_map.map_id == FC_MAP || wolf_here? || fish_here?
+    return if $game_map.map_id == FC_MAP || wolf_here? || fish_here? || egypt_here?
     unless on
       pbMessage(_INTL("\\se[GUI sel decision]You can get up now.\\wtnp[30]")) if $game_map.map_id == GC_MAP
       return
@@ -1221,6 +1238,333 @@ module RTJMP
     return nil unless data
     e = data.events.values.find { |ev| ev.name.to_s.strip.casecmp?(name) }
     e ? [e.x, e.y] : [data.width / 2, data.height / 2]
+  end
+
+  # ---------------------------------------------------------------- Escape to Egypt
+  # The page (src/egyptplay.ts, rules in src/egypt.ts) runs the jobs, the jail and the class points;
+  # the game moves everyone, walks Herod's soldiers on their patrols (in step on every screen: the
+  # page sends the class clock), sees if a soldier spots the player (like a trainer: a straight line
+  # in front, or right next to him), and walks the family behind the leader on the way out.
+  # Maps (tools/rmxp/egypt_town.rb): 168 Bethlehem at night, 169 the family's house.
+  EGYPT_TOWN = 168
+  EGYPT_HOUSE = 169
+  EGYPT_MAPS = [EGYPT_TOWN, EGYPT_HOUSE].freeze
+  EGYPT_FAMILY = ["NPC Stonecutter", "aWoman 2", "Followers/MUDBRAY"].freeze   # Joseph, Mary (with the baby), the donkey
+  def self.egypt_here?(map = $game_map&.map_id) = !map.nil? && EGYPT_MAPS.include?(map)
+  def self.egypt_phase = @eg_on && @eg ? @eg["phase"].to_s : ""
+  # can't walk: the page says so (countdown, safe at the gate), or just spotted (waiting for the jail)
+  def self.egypt_frozen?
+    return false unless @eg_on && on_map? && egypt_here?
+    (@eg && (@eg["frozen"] || @eg["safe"])) || (@eg_hold_until && now < @eg_hold_until)
+  end
+
+  def self.egypt_state(m)
+    @eg_clock = m["now"].to_f / 1000.0 - now if m["now"].to_f > 0
+    was = @eg || {}
+    same = was["gid"] == m["gid"]
+    @eg = m
+    @eg_marks = (m["marks"].is_a?(Array) ? m["marks"].map(&:to_s) : [])
+    @eg_hold_until = nil if m["jailed"] || m["back"].to_i != @eg_back.to_i
+    unless same
+      @eg_back = m["back"].to_i
+      return
+    end
+    # to the jail and out again (the page says when: the teacher's page decides)
+    if m["jailed"] && !was["jailed"]
+      @queue << { "k" => "egypt_move", "to" => "Jail" }
+    elsif !m["jailed"] && was["jailed"]
+      @queue << { "k" => "egypt_move", "to" => "Jail out" }
+    end
+    # the way out: everyone from the house to the family's door
+    if m["phase"] == "escape" && was["phase"] != "escape"
+      @eg_trail = nil
+      @queue << { "k" => "egypt_move", "to" => "Escape start" }
+    end
+    # spotted on the way out: back to the family's door
+    if m["back"].to_i > @eg_back.to_i
+      @eg_back = m["back"].to_i
+      @queue << { "k" => "egypt_move", "to" => "Escape start" }
+    end
+  end
+
+  def self.run_egypt_go
+    @sit_on = false
+    return unless @eg_on
+    return if egypt_here?
+    unless [GC_MAP, FC_MAP].include?($game_map.map_id) && gc_return
+      released = gc_released
+      self.gc_return = [$game_map.map_id, $game_player.x, $game_player.y, $game_player.direction] unless [GC_MAP, FC_MAP].include?($game_map.map_id)
+      self.gc_return ||= GC_OUTSIDE
+      self.gc_released = released if released
+    end
+    pbSEPlay("GUI sel decision") rescue nil
+    x, y = wolf_spot(EGYPT_TOWN, "Start")
+    teleport(EGYPT_TOWN, x, y, 2)
+  end
+
+  def self.run_egypt_back
+    return if @eg_on
+    egypt_reset
+    return unless egypt_here?
+    keep = gc_released
+    self.gc_return ||= GC_OUTSIDE
+    teleport(GC_MAP, GC_SPOT[0], GC_SPOT[1], 8)
+    self.gc_released = keep
+  end
+
+  def self.egypt_reset
+    @eg = nil
+    @eg_marks = []
+    @eg_hold_until = nil
+    @eg_trail = nil
+    @eg_near = ""
+  end
+
+  # to one of the town's spots ("Jail", "Jail out", "Escape start"): a few seconds nobody can spot them
+  def self.run_egypt_move(to)
+    return unless @eg_on && egypt_here?
+    x, y = wolf_spot(EGYPT_TOWN, to)
+    @eg_safe_until = now + 4
+    @eg_hold_until = nil
+    pbSEPlay(to == "Jail" ? "Door exit" : "GUI sel decision") rescue nil
+    if $game_map.map_id == EGYPT_TOWN
+      pbFadeOutIn do
+        $game_player.moveto(x, y)
+        $game_player.turn_down
+        $game_player.center(x, y) rescue nil
+      end
+    else
+      teleport(EGYPT_TOWN, x, y, 2)
+    end
+  end
+
+  def self.check_egypt_room
+    return unless egypt_here? && !@eg_on && @queue.empty?
+    @eg_stray = (@eg_stray || 0) + 1
+    @queue << { "k" => "egypt_back" } if @eg_stray > 300
+  end
+
+  # ---- the map's events (tools/rmxp/egypt_town.rb)
+  def self.egypt_task(name)
+    return pbMessage(_INTL("A quiet corner of Bethlehem.")) unless @active && @eg_on && egypt_here?
+    open_card({ "k" => "egypt_task", "station" => name.to_s })
+  end
+  def self.egypt_jail
+    return pbMessage(_INTL("The jail gate is locked.")) unless @active && @eg_on && egypt_here?
+    open_card({ "k" => "egypt_jail" })
+  end
+  # the family's front door: open once the jobs are done
+  def self.egypt_door
+    case egypt_phase
+    when "gather"
+      pbSEPlay("Door enter") rescue nil
+      x, y = wolf_spot(EGYPT_HOUSE, "House in")
+      teleport(EGYPT_HOUSE, x, y, 8)
+    when "escape" then pbMessage(_INTL("Go! Take the family down the road\nout of town, to the south!"))
+    else pbMessage(_INTL("The door is shut.\nFinish your jobs first!"))
+    end
+  end
+  def self.egypt_out
+    if egypt_phase == "gather"
+      pbMessage(_INTL("Stay here with the family.\nWait for everyone to come."))
+    else
+      x, y = wolf_spot(EGYPT_TOWN, "Escape start")
+      teleport(EGYPT_TOWN, x, y, 2)
+    end
+  end
+
+  # what the action button would do here (the prompt box): a job, the jail gate, the doors
+  def self.egypt_near_what
+    return "" unless on_map? && @eg_on && egypt_here? && !egypt_frozen?
+    d = $game_player.direction
+    fx = $game_player.x + (d == 6 ? 1 : d == 4 ? -1 : 0)
+    fy = $game_player.y + (d == 2 ? 1 : d == 8 ? -1 : 0)
+    $game_map.events.each_value do |e|
+      next unless e.x == fx && e.y == fy
+      n = e.name.to_s.strip
+      return "task:#{$1.sub(/\s*\(\d+\)\z/, "")}" if n =~ /\ATask: (.+)\z/
+      return "jail" if n == "Jail door"
+      return "door" if n == "Family door"
+      return "out" if n == "House exit"
+    end
+    ""
+  end
+
+  # ---- Herod's soldiers
+  # a patrol: one step per tick around the loop through its corners, and at each corner a look
+  # around (left, ahead, right)
+  def self.patrol_ticks(pts)
+    out = []
+    pts.each_with_index do |(x1, y1), i|
+      x2, y2 = pts[(i + 1) % pts.length]
+      dir = x2 > x1 ? 6 : x2 < x1 ? 4 : y2 > y1 ? 2 : 8
+      left = { 2 => 6, 4 => 2, 6 => 8, 8 => 4 }[dir]
+      right = { 2 => 4, 4 => 8, 6 => 2, 8 => 6 }[dir]
+      back = { 2 => 8, 4 => 6, 6 => 4, 8 => 2 }[dir]
+      prev = out.empty? ? back : out[-1][2]
+      [prev, left, left, right, right, dir].each { |d| out << [x1, y1, d] }
+      x, y = x1, y1
+      until x == x2 && y == y2
+        x += (x2 <=> x)
+        y += (y2 <=> y) if x == x2 || y1 != y2
+        out << [x, y, dir] unless x == x2 && y == y2
+      end
+    end
+    out
+  end
+
+  def self.update_egypt
+    egypt_frame
+  rescue StandardError => e
+    puts "[eg] #{e.class}: #{e.message} #{e.backtrace&.first(3)&.join(' < ')}" if $__debug && (@eg_err = (@eg_err || 0) + 1) % 120 == 1
+  end
+  def self.egypt_frame
+    town = on_map? && @eg_on && $game_map.map_id == EGYPT_TOWN
+    unless town
+      @eg_soldiers = nil
+      update_family(false)
+      update_alert
+      return
+    end
+    if @eg_soldiers.nil? || @eg_soldiers_map != $game_map.map_id
+      @eg_soldiers_map = $game_map.map_id
+      @eg_soldiers = $game_map.events.values.filter_map do |e|
+        next nil unless e.name.to_s =~ /\ASoldier \d+\|(.+)\z/
+        e.through = true
+        [e, patrol_ticks($1.split(" ").map { |p| p.split(",").map(&:to_i) })]
+      end
+    end
+    tick = (@eg ? @eg["tick"].to_i : 450).clamp(250, 1000) / 1000.0
+    t = now + @eg_clock.to_f
+    @eg_soldiers.each do |e, ticks|
+      next if ticks.empty?
+      i = (t / tick).floor % ticks.length
+      x, y, d = ticks[i]
+      e.move_speed = tick < 0.4 ? 4 : 3
+      e.through = true
+      next if e.moving?
+      dx, dy = x - e.x, y - e.y
+      if dx.abs + dy.abs > 1
+        e.moveto(x, y)
+        e.instance_variable_set(:@direction, d)
+      elsif dx != 0 || dy != 0
+        dx > 0 ? e.move_right : dx < 0 ? e.move_left : dy > 0 ? e.move_down : e.move_up
+      elsif e.direction != d
+        e.instance_variable_set(:@direction, d)
+      end
+    end
+    egypt_spot_check
+    update_family(true)
+    update_alert
+  end
+
+  # does a soldier see the player? (only while the game is on and they're out and about)
+  def self.egypt_spot_check
+    return unless @eg && %w[jobs gather escape].include?(@eg["phase"].to_s)
+    return if @eg["jailed"] || @eg["safe"] || @eg["frozen"] || egypt_frozen?
+    return if @in_card || @busy || (@eg_safe_until && now < @eg_safe_until)
+    return if ($game_system.map_interpreter.running? rescue false) || $game_temp.message_window_showing
+    range = @eg["range"].to_i.clamp(1, 8)
+    px, py = $game_player.x, $game_player.y
+    @eg_soldiers.each do |e, _|
+      dx = e.direction == 6 ? 1 : e.direction == 4 ? -1 : 0
+      dy = e.direction == 2 ? 1 : e.direction == 8 ? -1 : 0
+      seen = (px - e.x).abs + (py - e.y).abs <= 1
+      unless seen
+        (1..range).each do |k|
+          tx, ty = e.x + dx * k, e.y + dy * k
+          if tx == px && ty == py
+            seen = true
+            break
+          end
+          break unless $game_map.valid?(tx, ty) && ($game_map.passable?(tx, ty, 0) rescue true)
+        end
+      end
+      next unless seen
+      egypt_caught(e)
+      return
+    end
+  end
+
+  def self.egypt_caught(e)
+    @eg_hold_until = now + 4
+    @eg_safe_until = now + 6
+    e.turn_toward_player rescue nil
+    @eg_alert = [e, 70]
+    $game_screen.start_flash(Color.new(255, 70, 50, 150), 14) rescue nil
+    pbSEPlay("GUI sel buzzer") rescue nil
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "egypt_caught", "by" => e.name.to_s[/\ASoldier \d+/].to_s }))
+  end
+
+  # the red "!" over the soldier who saw them
+  def self.update_alert
+    e, n = @eg_alert
+    if e.nil? || n.to_i <= 0 || !on_map? || $game_map.map_id != EGYPT_TOWN
+      @eg_alert_sp.visible = false if @eg_alert_sp && !@eg_alert_sp.disposed?
+      @eg_alert = nil
+      return
+    end
+    @eg_alert = [e, n - 1]
+    if @eg_alert_sp.nil? || @eg_alert_sp.disposed? || @eg_alert_sp.viewport != Spriteset_Map.viewport
+      @eg_alert_sp = Sprite.new(Spriteset_Map.viewport)
+      b = Bitmap.new(24, 32)
+      b.font.size = 30
+      b.font.bold = true
+      b.font.color = Color.new(60, 0, 0)
+      [[-2, 0], [2, 0], [0, -2], [0, 2]].each { |ox, oy| b.draw_text(ox, oy, 24, 32, "!", 1) }
+      b.font.color = Color.new(255, 70, 50)
+      b.draw_text(0, 0, 24, 32, "!", 1)
+      @eg_alert_sp.bitmap = b
+      @eg_alert_sp.z = 3490
+    end
+    @eg_alert_sp.visible = true
+    @eg_alert_sp.x = e.screen_x - 12
+    @eg_alert_sp.y = e.screen_y - 70 - (n > 60 ? (70 - n) * 2 : 0)
+  end
+
+  # ---- the family (Joseph, Mary with the baby, the donkey) walks behind the leader on the way out
+  def self.update_family(show)
+    lead = nil
+    if show && @eg && @eg["phase"] == "escape" && !@eg["over"]
+      if @eg["leader"].to_s == @eg["me"].to_s
+        lead = [$game_player.x, $game_player.y]
+      elsif (gh = @ghosts[@eg["leader"].to_s])
+        lead = gh.target || [gh.x, gh.y]
+      end
+    end
+    unless lead
+      (@eg_family || []).each { |sp, _| sp.dispose }
+      @eg_family = nil
+      @eg_trail = nil
+      return
+    end
+    @eg_trail ||= [lead] * 4
+    last = @eg_trail[-1]
+    if (lead[0] - last[0]).abs + (lead[1] - last[1]).abs > 3   # (a jump: back at the family's door)
+      @eg_trail = [lead] * 4
+      (@eg_family || []).each { |_, ch| ch.moveto(*lead) }
+    elsif lead != last
+      @eg_trail << lead
+      @eg_trail.shift while @eg_trail.length > 8
+    end
+    if @eg_family.nil? || @eg_family.any? { |sp, _| sp.disposed? || sp.viewport != Spriteset_Map.viewport }
+      (@eg_family || []).each { |sp, _| sp.dispose rescue nil }
+      @eg_family = EGYPT_FAMILY.map do |gfx|
+        ch = Ghost.new($game_map)
+        ch.graphic = gfx
+        ch.moveto(*@eg_trail[0])
+        [Sprite_Character.new(Spriteset_Map.viewport, ch), ch]
+      end
+    end
+    @eg_family.each_with_index do |(sp, ch), i|
+      spot = @eg_trail[-2 - i] || @eg_trail[0]
+      ahead = @eg_trail[-1 - i] || spot
+      ch.target = spot
+      ch.tdir = ahead[0] > spot[0] ? 6 : ahead[0] < spot[0] ? 4 : ahead[1] < spot[1] ? 8 : 2
+      ch.update
+      sp.update
+      sp.opacity = (255 * lit(ch.screen_x, ch.screen_y - 16)).round
+    end
   end
 
   # ---------------------------------------------------------------- Fishers of Men
@@ -1399,6 +1743,11 @@ module RTJMP
       @gc_near = want
       RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "gc_near", "what" => want }))
     end
+    want = egypt_near_what
+    if want != @eg_near.to_s
+      @eg_near = want
+      RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "egypt_near", "what" => want }))
+    end
     want = wolf_near_what
     if want != @wolf_near.to_s
       @wolf_near = want
@@ -1453,7 +1802,7 @@ module RTJMP
   WOLF_MAPS_ALL = (137..144).to_a
   def self.wolf_here?(map = $game_map&.map_id) = !map.nil? && (@wolf_maps || WOLF_MAPS_ALL).include?(map)
   # class-game rooms: never saved there (a save would put the student in them outside class)
-  def self.no_save_here? = !$game_map.nil? && ([FC_MAP] + WOLF_MAPS_ALL + FISH_MAPS_ALL).include?($game_map.map_id)
+  def self.no_save_here? = !$game_map.nil? && ([FC_MAP] + WOLF_MAPS_ALL + FISH_MAPS_ALL + EGYPT_MAPS).include?($game_map.map_id)
 
   def self.run_wolf_go
     @sit_on = false   # (out of their seats for the game)
@@ -1636,7 +1985,7 @@ module RTJMP
   def self.wolf_frozen? = @wolf_frozen == true && @wolf_on == true && wolf_here?
   # the character picked from the locker (src/locker.ts): only in the class games (the Game Corner,
   # the Four Corners room, the wolves village), only while in a class
-  CLASS_MAPS = [124, 136] + (137..144).to_a + (148..152).to_a
+  CLASS_MAPS = [124, 136] + (137..144).to_a + (148..152).to_a + [168, 169]
   # Four Corners: no menu at all (no changing characters mid-game)
   def self.no_menu? = watching? || (@active == true && !$game_map.nil? && $game_map.map_id == FC_MAP)
 
@@ -1827,12 +2176,12 @@ module RTJMP
   # set by the page: bigger with a Lantern or as a ghost). Nothing else gives light. Classmates and sleeping students outside the light are hidden. The page draws the
   # dark picture (bmp_dark in src/engine.ts: dark everywhere, soft holes for the lights).
   DARK = 246        # how dark the dark is (0..255)
-  def self.dark_on? = on_map? && @wolf_on && wolf_here? && @wolf_light.to_i > 0
+  def self.dark_on? = on_map? && ((@wolf_on && wolf_here? && @wolf_light.to_i > 0) || (@eg_on && $game_map.map_id == EGYPT_TOWN && @eg && @eg["light"].to_i > 0))
 
   # the lights on screen: [x, y, radius in pixels]
   def self.lights
     # only your own light (no torches, no light from classmates)
-    r = @wolf_light.to_i * 32 + 16
+    r = (@eg_on && egypt_here? ? (@eg ? @eg["light"].to_i : 3) : @wolf_light.to_i) * 32 + 16
     t = now
     if @flick_until && t < @flick_until
       # flickering: on and off, faster and faster
@@ -1853,6 +2202,8 @@ module RTJMP
       @torches = $game_map.events.values.filter_map { |e| (n = e.name.to_s[/\ATorch\s*(\d+)/i, 1]) ? [e, n.to_i] : nil }
     end
     (@torches || []).each { |e, n| out << [e.screen_x, e.screen_y - 16, n * 32 + 16] }
+    # Escape to Egypt: Herod's soldiers carry torches (seen from far off)
+    (@eg_soldiers || []).each { |e, _| out << [e.screen_x, e.screen_y - 16, 2 * 32 + 16] } if @eg_on && $game_map.map_id == EGYPT_TOWN
     out
   end
 
@@ -1883,14 +2234,14 @@ module RTJMP
 
   # Wolves: a bouncing yellow ! over each work spot on this student's list (seen even in the dark)
   def self.update_marks
-    want = on_map? && @wolf_on && wolf_here? ? (@wolf_marks || []) : []
+    want = on_map? && @wolf_on && wolf_here? ? (@wolf_marks || []) : on_map? && @eg_on && egypt_here? ? (@eg_marks || []) : []
     key = [$game_map&.map_id, want, @maze_spots]
     if key != @marks_key
       @marks_key = key
       (@mark_sprites || []).each { |sp, _| sp.dispose }
       seen = {}
       @mark_sprites = want.empty? ? [] : $game_map.events.values.filter_map do |e|
-        st = e.name.to_s =~ /\ATask:\s*(.+)/ ? $1.strip : e.name.to_s =~ /\AMaze spot (\d+)/ ? (@maze_spots || {})[$1] : (e.name.to_s == "Well" ? "Draw water" : nil)
+        st = e.name.to_s =~ /\ATask:\s*(.+)/ ? $1.strip.sub(/\s*\(\d+\)\z/, "") : e.name.to_s =~ /\AMaze spot (\d+)/ ? (@maze_spots || {})[$1] : (e.name.to_s == "Well" ? "Draw water" : nil)
         next nil unless st && want.include?(st) && !seen[st]
         seen[st] = true
         sp = Sprite.new(Spriteset_Map.viewport)
@@ -1974,9 +2325,14 @@ module RTJMP
       wolf_wake rescue nil
     end
     @fc_on = false if $game_map.map_id == FC_MAP
+    if @eg_on || egypt_here?
+      @eg_on = false
+      @queue.reject! { |q| %w[egypt_go egypt_move].include?(q["k"]) }
+      egypt_reset
+    end
     # sent somewhere by the teacher (a town): back to where they were before that
     spot = place_return
-    if spot.is_a?(Array) && spot.length == 4 && !(wolf_here? || fish_here? || $game_map.map_id == FC_MAP)
+    if spot.is_a?(Array) && spot.length == 4 && !(wolf_here? || fish_here? || egypt_here? || $game_map.map_id == FC_MAP)
       self.place_return = nil
       self.gc_return = nil if $game_map.map_id == GC_MAP
       pbSEPlay("GUI sel decision") rescue nil
@@ -1994,7 +2350,7 @@ module RTJMP
   end
   def self.run_go_place(m)
     mark_done(m["ev"])
-    return if wolf_here? || fish_here? || $game_map.map_id == FC_MAP   # (in a class game: not now)
+    return if wolf_here? || fish_here? || egypt_here? || $game_map.map_id == FC_MAP   # (in a class game: not now)
     map, x, y = m["to"].to_s.split(",").map(&:to_i)
     infos = (pbLoadMapInfos rescue load_data("Data/MapInfos.rxdata"))
     return unless infos && infos[map]
@@ -2480,7 +2836,7 @@ module RTJMPFxPlayer
   end
 
   def update_command_new
-    return if (RTJMP.fx?("freeze") || RTJMP.wolf_frozen? || RTJMP.sit_frozen? || RTJMP.lobby_frozen? || RTJMP.rod_out?) && !$PokemonGlobal.forced_movement?
+    return if (RTJMP.fx?("freeze") || RTJMP.wolf_frozen? || RTJMP.egypt_frozen? || RTJMP.sit_frozen? || RTJMP.lobby_frozen? || RTJMP.rod_out?) && !$PokemonGlobal.forced_movement?
     super
   end
 

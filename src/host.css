@@ -198,6 +198,7 @@ dialog.extra-dlg::backdrop { background: rgba(43,36,24,.55); }
 .extra-dlg button[type="submit"], .gc-editor button[type="submit"] { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 700; }
 /* Wolves Among the Sheep */
 .g-wolves { --c: #4a3a5e; }
+.g-egypt { --c: #2c3768; }
 .wolf-hbar { position: relative; height: 28px; border-radius: 14px; background: #e4dccb; overflow: hidden; margin: 8px 0; }
 .wolf-hbar span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #4f9a4f, #79c36a); }
 .wolf-hbar b { position: relative; display: block; text-align: center; line-height: 28px; font-size: 15px; }

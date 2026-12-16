@@ -392,6 +392,18 @@
                 <h3>Most missed</h3>
                 <ol id="fish-missed" class="gc-missed"></ol>
               </div>
+              <div id="eg-live" hidden>
+                <p class="fc-q"><span id="eg-time" class="gc-time" hidden></span> <span id="eg-status"></span></p>
+                <div class="btn-row">
+                  <button id="eg-free" type="button" hidden>🔓 Open the jail</button>
+                  <button id="eg-end" type="button" class="end">🏁 End game</button>
+                  <button id="eg-again" type="button" hidden>🔁 Play again</button>
+                  <button id="eg-new" type="button" hidden>🆕 New game</button>
+                </div>
+                <ul id="eg-players" class="wolf-players"></ul>
+                <h3>What happened</h3>
+                <ol id="eg-log" class="wolf-log"></ol>
+              </div>
               <button id="game-new" type="button" class="small-btn" hidden>＋ Set up another game</button>
             </div>
 
@@ -432,6 +444,13 @@
                     <span class="g-name">Fishers of Men</span>
                     <span class="g-tag">Like Fishtopia: answer for bait, catch Pokémon, sell them, buy gear and boat tickets.</span>
                     <span class="chips"><i>⏱ 10–30 min</i><i>🧍 Solo</i><i>🏃 Moving around</i></span>
+                  </label>
+                  <label class="game-card g-egypt" data-game="egypt">
+                    <input type="radio" name="gc-mode" value="egypt" />
+                    <span class="g-art">🌙</span>
+                    <span class="g-name">Escape to Egypt</span>
+                    <span class="g-tag">Do jobs (questions) at night in Bethlehem without Herod's soldiers seeing you. Free friends from jail, then sneak the family out of town together.</span>
+                    <span class="chips"><i>⏱ 10–25 min</i><i>🤝 Whole class</i><i>🏃 Moving around</i></span>
                   </label>
                   <label class="game-card g-feed" data-game="feed">
                     <input type="radio" name="gc-mode" value="feed" />
@@ -495,6 +514,25 @@
                   <label class="opt-row" data-for="fish"><span class="opt-ico">🪙</span><span class="opt-txt"><b>Coins</b><small>Real coins for each right answer.</small></span>
                     <select id="fish-coins"><option value="0">None</option><option value="1">1 coin</option><option value="2">2 coins</option><option value="3" selected>3 coins</option><option value="5">5 coins</option></select>
                   </label>
+                  <label class="opt-row" data-for="egypt"><span class="opt-ico">⏱</span><span class="opt-txt"><b>Time before sunrise</b><small>The whole game: jobs, meeting at the house and the escape. Time runs out: the family hides, try again tomorrow.</small></span>
+                    <select id="eg-min"><option value="10">10 minutes</option><option value="15" selected>15 minutes</option><option value="20">20 minutes</option><option value="25">25 minutes</option></select>
+                  </label>
+                  <label class="opt-row" data-for="egypt"><span class="opt-ico">📋</span><span class="opt-txt"><b>Jobs each</b><small>Each job is one right answer.</small></span>
+                    <select id="eg-each"><option value="2">2 jobs</option><option value="3" selected>3 jobs</option><option value="4">4 jobs</option><option value="5">5 jobs</option></select>
+                  </label>
+                  <label class="opt-row" data-for="egypt"><span class="opt-ico">⚔️</span><span class="opt-txt"><b>Soldiers</b><small>How far they see and how fast they walk.</small></span>
+                    <select id="eg-level"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select>
+                  </label>
+                  <label class="opt-row" data-for="egypt"><span class="opt-ico">⭐</span><span class="opt-txt"><b>Points lost when spotted</b><small>The class starts with 100. Only on the way out with the family.</small></span>
+                    <select id="eg-penalty"><option value="5">5 points</option><option value="10" selected>10 points</option><option value="20">20 points</option></select>
+                  </label>
+                  <label class="opt-row" data-for="egypt"><span class="opt-ico">⏳</span><span class="opt-txt"><b>Wait after a wrong answer</b></span>
+                    <select id="eg-wait"><option value="0">No wait</option><option value="3" selected>3 seconds</option><option value="5">5 seconds</option></select>
+                  </label>
+                  <label class="opt-row" data-for="egypt"><span class="opt-ico">🪙</span><span class="opt-txt"><b>Coins</b><small>Real coins for each right answer.</small></span>
+                    <select id="eg-coins"><option value="0">None</option><option value="1">1 coin</option><option value="3" selected>3 coins</option><option value="5">5 coins</option></select>
+                  </label>
+                  <div class="opt-row" data-for="egypt"><span class="opt-ico">🌙</span><span class="opt-txt"><b>Where</b><small>Everyone goes to Bethlehem at night. When it ends, everyone goes back to the Bet Midrash. Put the projector up: it shows the jail.</small></span></div>
                   <div class="opt-row" data-for="fish"><span class="opt-ico">🎣</span><span class="opt-txt"><b>Where</b><small>Everyone goes to Capernaum Shore. When it ends, everyone goes back to the Bet Midrash.</small></span></div>
                   <div class="opt-row" data-for="wolves"><span class="opt-ico">🏡</span><span class="opt-txt"><b>Where</b><small>Everyone goes to the village. Roles come once they're there. When it ends, everyone goes back to the Bet Midrash.</small></span></div>
                   <div class="opt-row" data-for="classic"><span class="opt-ico">📜</span><span class="opt-txt"><b>Where</b><small>Everyone is sent to the Bet Midrash and sits at a parchment.</small></span></div>
@@ -510,7 +548,7 @@
                 <button id="step-next" type="button" class="go">Next →</button>
                 <button id="game-start" type="button" class="go" hidden>▶ Start game</button>
               </div>
-              <div hidden><button id="gc-start" type="button"></button><button id="fc-start" type="button"></button><button id="wolf-start" type="button"></button><button id="fish-start" type="button"></button></div>
+              <div hidden><button id="gc-start" type="button"></button><button id="fc-start" type="button"></button><button id="wolf-start" type="button"></button><button id="fish-start" type="button"></button><button id="eg-start" type="button"></button></div>
             </div>
           </div>
           <p id="gc-msg" class="tool-msg" role="status"></p>

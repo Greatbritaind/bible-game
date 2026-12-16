@@ -1,0 +1,135 @@
+// Escape to Egypt: a class game for review days (Matthew 2:13-15). Shared by the teacher's page
+// (egypthost.ts runs it) and the students' page (egyptplay.ts).
+//
+//  - Everyone goes to Bethlehem at night (map 168). Herod's soldiers walk the streets with torches.
+//    A soldier who sees you (a straight line in front of him, like a trainer) or who you walk right
+//    up to takes you to the jail yard.
+//  - 1. Jobs: each student has a few jobs around town to get the family ready (fill the waterskins,
+//    buy bread...). A job is a review question: answer it right to do it. The class bar fills up.
+//    Anyone in jail waits for a friend: answer a question at the jail gate to pick the lock and free
+//    everyone inside.
+//  - 2. When the bar is full, everyone meets in the family's house (map 169).
+//  - 3. When everyone is inside, the escape: the family follows one student (the leader) and the
+//    whole class walks them out the south road. Anyone spotted now goes back to the family's door
+//    and the class loses points.
+//  - Time runs out first: "The family hid. Try again tomorrow!"
+//
+// The database (no new rules needed):
+//  - events/egypt: the game, written by the teacher's page (everyone can read it).
+//  - answers/ea_<id>/<uid>: what each student did (jobs, caught, rescues, answers), so a reload
+//    picks up where they were. The teacher's page reads all of them.
+import type { GCQuestion as GCQ } from "./mp";
+
+export const EGYPT_TOWN = 168;
+export const EGYPT_HOUSE = 169;
+export const EGYPT_MAPS = [EGYPT_TOWN, EGYPT_HOUSE];
+/** the jail gate (students stand next to it to free the others) and the road out (rows from y) */
+export const JAIL_DOOR: [number, number] = [32, 18];
+export const EXIT = { x1: 20, x2: 25, y: 36 };
+
+/** the jobs (map events "Task: <name>"), each with where it is */
+export const JOBS: { name: string; e: string; place: string }[] = [
+  { name: "Fill the waterskins", e: "💧", place: "the well" },
+  { name: "Buy bread", e: "🍞", place: "the market (top)" },
+  { name: "Buy dates and figs", e: "🌴", place: "the market (top)" },
+  { name: "Feed the donkey", e: "🫏", place: "the donkey pen" },
+  { name: "Pack the blankets", e: "🧺", place: "by the houses, east" },
+  { name: "Get oil for the lamp", e: "🪔", place: "the tent by the south road" },
+  { name: "Fix a sandal strap", e: "👡", place: "the sandal maker, southeast" },
+  { name: "Hide the gifts", e: "🎁", place: "the jar by the south houses" },
+];
+export const jobInfo = (name: string) => JOBS.find((j) => j.name === name);
+/** this student's jobs (the same on every screen) */
+export function jobsFor(gameId: string, uid: string, n: number): string[] {
+  let seed = 11;
+  for (const c of gameId + uid) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+  return JOBS.map((j) => [rnd(), j.name] as const).sort((a, b) => a[0] - b[0]).slice(0, Math.max(1, Math.min(JOBS.length, n))).map((x) => x[1]);
+}
+/** after their own jobs, a student can help with more (each adds one to the class bar) */
+export const HELP_MAX = 4;
+/** the countdown before the soldiers start walking */
+export const COUNTDOWN_MS = 5000;
+/** nobody stays in jail longer than this (the guard falls asleep), so the game never gets stuck */
+export const JAIL_MAX_MS = 90000;
+/** the coins for getting the family out (each student) */
+export const WIN_COINS = 20;
+
+/** how hard the soldiers are: how far they see (tiles), how fast they walk (ms a step) */
+export const LEVELS: Record<string, { range: number; tick: number; name: string }> = {
+  easy: { range: 3, tick: 600, name: "Easy" },
+  normal: { range: 4, tick: 450, name: "Normal" },
+  hard: { range: 5, tick: 340, name: "Hard" },
+};
+export const level = (k: string) => LEVELS[k] ?? LEVELS.normal;
+/** how far each student sees in the dark (tiles) */
+export const LIGHT = 3;
+
+export interface EgyptOpts {
+  /** minutes for the whole game */
+  min: number;
+  /** jobs each */
+  each: number;
+  level: string;
+  /** class points lost for each student spotted on the way out */
+  penalty: number;
+  /** Game Corner coins for each right answer */
+  coins: number;
+  /** seconds to wait after a wrong answer */
+  wait: number;
+}
+export const DEFAULT_OPTS: EgyptOpts = { min: 15, each: 3, level: "normal", penalty: 10, coins: 3, wait: 3 };
+export const START_POINTS = 100;
+
+export type EgyptPhase = "join" | "jobs" | "gather" | "escape" | "done";
+export interface EgyptGame {
+  id: string;
+  state: EgyptPhase;
+  qs: GCQ[];
+  opts: EgyptOpts;
+  /** join: when the game starts by itself; then the countdown's end (the soldiers start walking) */
+  starts: number;
+  /** when time runs out */
+  ends: number;
+  names: Record<string, string>;
+  /** each student's look (for the projector's jail) */
+  looks: Record<string, string>;
+  /** in jail since */
+  jail: Record<string, number>;
+  /** times each one was sent back to the family's door (on the way out) */
+  back: Record<string, number>;
+  /** out the south road */
+  safe: Record<string, boolean>;
+  /** the student the family follows */
+  leader: string;
+  points: number;
+  jobsDone: number;
+  jobsGoal: number;
+  /** students in the house / in the game (for the gather step) */
+  inHouse: number;
+  here: number;
+  /** times anyone was caught (whole game) */
+  caught: number;
+  winner: "" | "family" | "time";
+  /** the latest news (projector, students' toasts): [time, text] */
+  news: [number, string][];
+}
+
+export interface EgyptActs {
+  ok: true;
+  n: string;
+  look: string;
+  /** pressed Done on the character screen */
+  ready: boolean;
+  /** own jobs done */
+  done: Record<string, boolean>;
+  /** helping jobs after their own */
+  help: number;
+  caught: { seq: number };
+  rescue: { seq: number };
+  /** questions answered right / answered, and missed (question number -> times) */
+  r: number;
+  q: number;
+  miss: Record<string, number>;
+}
+export const emptyActs = (n: string): EgyptActs => ({ ok: true, n, look: "", ready: false, done: {}, help: 0, caught: { seq: 0 }, rescue: { seq: 0 }, r: 0, q: 0, miss: {} });

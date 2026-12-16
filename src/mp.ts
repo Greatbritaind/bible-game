@@ -14,6 +14,7 @@ export interface Other { id: string; n: string; x: number; y: number; d: number;
 type Json = Record<string, unknown>;
 import { MEET_MAP, WOLF_MAPS, spawnFor, type WolfGame, type WolfActs } from "./wolves";
 import { DEFAULT_OPTS, FISH_MAPS, type FishActs, type FishGame } from "./fish";
+import { DEFAULT_OPTS as EGYPT_OPTS, EGYPT_TOWN, type EgyptActs, type EgyptGame } from "./egypt";
 
 /** The little database API both servers provide. */
 export interface DB {
@@ -609,6 +610,7 @@ export class ClassPlay {
     this.cornersState(all.corners ?? null);
     this.wolvesState(all.wolves ?? null);
     this.fishState(all.fish ?? null);
+    this.egyptParse(all.egypt ?? null);
     void this.restoreCheck((all.restore ?? null) as Json | null);
     // the teacher's real name for this student (picked on the teacher's page): used everywhere
     const rn = String(((all.names?.list ?? {}) as Record<string, Json>)[db.uid] ?? db.google ?? "").slice(0, 20);
@@ -665,7 +667,7 @@ export class ClassPlay {
       this.send({ k: "gc_go", ev: go, rem: 0 });
     }
     for (const [id, ev] of Object.entries(all)) {
-      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "sit" || id === "parch" || id === "corners" || id === "wolves" || id === "sets" || id === "names" || id === "restore") continue; // class state, handled above
+      if (id === "gc" || id === "gcb" || id === "free" || id === "pause" || id === "sit" || id === "parch" || id === "corners" || id === "wolves" || id === "fish" || id === "egypt" || id === "sets" || id === "names" || id === "restore") continue; // class state, handled above
       if (this.pushedEvents.has(id) || !ev) continue;
       this.pushedEvents.add(id);
       const rem = Number(ev.t) + Number(ev.dur ?? 0) - db.now();
@@ -961,6 +963,85 @@ export class ClassPlay {
     }
     this.onWolves();
   }
+  // ---------------------------------------------------------------- Escape to Egypt (egypt.ts)
+  egypt: EgyptGame | null = null;
+  onEgypt: () => void = () => {};
+  /** the action button at a job ("Task: <job>" on the map) / the jail gate (cards close with gcClosed) */
+  onEgyptTask: (station: string) => void = () => this.gcClosed(false);
+  onEgyptJail: () => void = () => this.gcClosed(false);
+  /** a soldier just saw me (the game shows the "!") */
+  onEgyptCaught: () => void = () => {};
+  /** what the action button would do here (for the prompt box) */
+  egyptNear = "";
+  onEgyptNear: () => void = () => {};
+  private egyptIn = "";
+  private egyptBackTimer = 0;
+  /** on the Bethlehem maps (this page's part of the game is on) */
+  egyptOn = () => !!this.egyptIn;
+  private egyptParse(v: Json | null) {
+    const o = (v?.opts ?? {}) as Json;
+    const obj = <T>(x: unknown) => (x && typeof x === "object" ? x : {}) as T;
+    const e: EgyptGame | null = v && v.id ? {
+      id: String(v.id),
+      state: (["join", "jobs", "gather", "escape", "done"].includes(String(v.state)) ? v.state : "join") as EgyptGame["state"],
+      qs: (Array.isArray(v.qs) ? v.qs as Json[] : []).map((q) => ({ q: String(q.q ?? ""), c: Array.isArray(q.c) ? q.c.map(String).slice(0, 4) : [], a: Number(q.a) | 0 }))
+        .filter((q) => q.q && q.c.length >= 2 && q.a >= 0 && q.a < q.c.length),
+      opts: {
+        min: Number(o.min) || EGYPT_OPTS.min, each: Math.max(1, Math.min(8, Number(o.each) || EGYPT_OPTS.each)), level: String(o.level ?? EGYPT_OPTS.level),
+        penalty: Math.max(0, Number(o.penalty ?? EGYPT_OPTS.penalty)), coins: Math.max(0, Math.min(5, Number(o.coins ?? EGYPT_OPTS.coins))), wait: Math.max(0, Math.min(10, Number(o.wait ?? EGYPT_OPTS.wait))),
+      },
+      starts: Number(v.starts) || 0,
+      ends: Number(v.ends) || 0,
+      names: obj<Record<string, string>>(v.names),
+      looks: obj<Record<string, string>>(v.looks),
+      jail: obj<Record<string, number>>(v.jail),
+      back: obj<Record<string, number>>(v.back),
+      safe: obj<Record<string, boolean>>(v.safe),
+      leader: String(v.leader ?? ""),
+      points: Number(v.points) || 0,
+      jobsDone: Number(v.jobsDone) | 0,
+      jobsGoal: Number(v.jobsGoal) | 0,
+      inHouse: Number(v.inHouse) | 0,
+      here: Number(v.here) | 0,
+      caught: Number(v.caught) | 0,
+      winner: v.winner === "family" || v.winner === "time" ? v.winner : "",
+      news: Array.isArray(v.news) ? (v.news as unknown[]).filter(Array.isArray).map((x) => [Number((x as unknown[])[0]) || 0, String((x as unknown[])[1] ?? "")] as [number, string]) : [],
+    } : null;
+    this.egypt = e;
+    if (e && e.state !== "done") {
+      clearTimeout(this.egyptBackTimer);
+      this.egyptBackTimer = 0;
+      if (this.egyptIn !== e.id) { this.egyptIn = e.id; this.send({ k: "egypt_go", map: EGYPT_TOWN, now: this.now() }); }
+    } else if (this.egyptIn && !this.egyptBackTimer) {
+      this.egyptBackTimer = window.setTimeout(() => {
+        this.egyptBackTimer = 0;
+        if (this.egypt && this.egypt.state !== "done") return;
+        this.egyptIn = "";
+        this.egyptSent = "";
+        this.send({ k: "egypt_back" });
+      }, e ? 12000 : 1000);
+    }
+    this.onEgypt();
+  }
+  /** what the game needs to know (only sent when it changes) */
+  private egyptSent = "";
+  egyptTell(st: Json) {
+    const key = JSON.stringify(st);
+    if (key === this.egyptSent) return;
+    this.egyptSent = key;
+    this.send({ k: "egypt_state", ...st, now: this.now() });
+  }
+  async egyptSave(id: string, acts: EgyptActs) {
+    const db = this.db;
+    if (!db || !this.code) return;
+    await db.set(`sessions/${this.code}/answers/ea_${id}/${db.uid}`, acts).catch((e) => console.warn("egypt: save", e));
+  }
+  async egyptLoad(id: string): Promise<EgyptActs | null> {
+    const db = this.db;
+    if (!db || !this.code) return null;
+    try { return (await db.get(`sessions/${this.code}/answers/ea_${id}/${db.uid}`)) as EgyptActs | null; } catch { return null; }
+  }
+
   // ---------------------------------------------------------------- Fishers of Men (fish.ts)
   fish: FishGame | null = null;
   /** joined after the start with late joining off: this game isn't theirs */
@@ -1112,6 +1193,10 @@ export class ClassPlay {
     if (k === "fish_near") { this.fishNear = String(m.what ?? ""); this.onFishNear(); return; }
     if (k === "fish_landed") { this.onFishLanded(); return; }
     if (k === "fish_arrive") { this.onFishArrive(Number(m.map) | 0); return; }
+    if (k === "egypt_task") { this.onEgyptTask(String(m.station ?? "").slice(0, 60)); return; }
+    if (k === "egypt_jail") { this.onEgyptJail(); return; }
+    if (k === "egypt_caught") { this.onEgyptCaught(); return; }
+    if (k === "egypt_near") { this.egyptNear = String(m.what ?? ""); this.onEgyptNear(); return; }
     if (k === "locker_open") { this.onLockerOpen(); return; }
     if (k === "locker") {
       this.onLocker({ skins: Array.isArray(m.skins) ? (m.skins as unknown[]).map(String) : [], coins: Number(m.coins) | 0, res: String(m.res ?? "") });

@@ -13,6 +13,7 @@ import { configFor } from "./firebase-config";
 import { BOAT_NAMES } from "./mp";
 import { CORNER_LABELS, FC_MAP, answerText, cornerOf } from "./classgames";
 import { ALL_MONS, SPOTS } from "./fish";
+import { WOLF_SKINS } from "./wolfskins";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = (tag: string, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -37,6 +38,7 @@ let gcb: Json | null = null;
 let corners: Json | null = null;
 let wolves: Json | null = null;
 let fish: Json | null = null;
+let egypt: Json | null = null;
 let spots: Record<string, Json> = {};
 let who: Record<string, Json> = {};
 let stops: Unsubscribe[] = [];
@@ -56,6 +58,7 @@ function watch(c: string) {
     onValue(ref(db, `${s}/events/corners`), (v) => { corners = v.val(); render(); }),
     onValue(ref(db, `${s}/events/wolves`), (v) => { wolves = v.val(); render(); }),
     onValue(ref(db, `${s}/events/fish`), (v) => { fish = v.val(); render(); }),
+    onValue(ref(db, `${s}/events/egypt`), (v) => { egypt = v.val(); render(); }),
     onValue(ref(db, `${s}/maps/${FC_MAP}`), (v) => { spots = v.val() ?? {}; render(); }),
     onValue(ref(db, `${s}/who`), (v) => { who = v.val() ?? {}; render(); }),
     onValue(ref(db, `${s}/expires`), (v) => { if (!v.exists() || Number(v.val()) <= now()) { code = ""; render(); } }),
@@ -96,6 +99,11 @@ function render() {
   if (!code) {
     title.textContent = "Road to Jerusalem";
     body.replaceChildren(el("p", "pj-big", "No class session right now."), el("p", "pj-note", "Start one on the teacher's page."));
+    return;
+  }
+  // Escape to Egypt while it's going (and a minute after)
+  if (egypt && (egypt.state !== "done" || now() - Number(egypt.ends ?? egypt.t ?? 0) < 60000)) {
+    renderEgypt(body, title, time);
     return;
   }
   // Fishers of Men while it's going (and a minute after)
@@ -226,6 +234,86 @@ function renderWolves(body: HTMLElement, title: HTMLElement, time: HTMLElement) 
   body.replaceChildren(top, el("p", "pj-label", `🐑 Sheep's tasks: ${pct}%`), bar, lists);
 }
 
+// ---- Escape to Egypt: the step, the class bar, the news, and the jail with whoever is in it
+function skinPic(look: string) {
+  const d = el("i", "pj-eg-skin");
+  const i = Math.max(0, WOLF_SKINS.indexOf(look));
+  d.style.backgroundImage = "url(wolfskins.png)";
+  d.style.backgroundSize = `${WOLF_SKINS.length * 100}% 100%`;
+  d.style.backgroundPosition = `${WOLF_SKINS.length > 1 ? (i / (WOLF_SKINS.length - 1)) * 100 : 0}% 0`;
+  return d;
+}
+function renderEgypt(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
+  const g = egypt!;
+  title.textContent = "🌙 Escape to Egypt";
+  const names: Record<string, string> = g.names ?? {};
+  const looks: Record<string, string> = g.looks ?? {};
+  const jail: Record<string, number> = g.jail ?? {};
+  const safe: Record<string, boolean> = g.safe ?? {};
+  const t = now();
+  if (g.state === "join") {
+    time.textContent = "";
+    body.replaceChildren(el("p", "pj-big", "🌙 Bethlehem, at night..."), el("p", "pj-note", "Pick your character. Herod's soldiers are coming!"),
+      el("p", "pj-count", `👥 ${Object.keys(names).length} ready`));
+    return;
+  }
+  if (g.state !== "done" && Number(g.ends)) time.textContent = `⏱ ${left(Number(g.ends))}`;
+  const left2 = el("div", "pj-eg-main");
+  let head: string;
+  let pct = 0;
+  let sub = "";
+  if (g.state === "done") {
+    head = g.winner === "family" ? "🎉 The family got away to Egypt!" : g.winner === "time" ? "🌅 The sun came up. The family hid." : "Game over.";
+    sub = g.winner === "family" ? "\"Out of Egypt I called my son.\" (Matthew 2:15)" : g.winner === "time" ? "Try again tomorrow!" : "";
+  } else if (t < Number(g.starts)) {
+    head = `Get ready... ${Math.ceil((Number(g.starts) - t) / 1000)}`;
+  } else if (g.state === "jobs") {
+    head = "📋 Get the family ready!";
+    pct = Math.min(100, Math.round((Number(g.jobsDone) || 0) / Math.max(1, Number(g.jobsGoal) || 1) * 100));
+    sub = `Jobs done: ${g.jobsDone ?? 0} of ${g.jobsGoal ?? 0}`;
+  } else if (g.state === "gather") {
+    head = "🏠 Everyone to the family's house!";
+    pct = Math.round((Number(g.inHouse) || 0) / Math.max(1, Number(g.here) || 1) * 100);
+    sub = `Inside: ${g.inHouse ?? 0} of ${g.here ?? 0}`;
+  } else {
+    head = `🏃 Escape! ${names[g.leader] ?? "Someone"} leads the family.`;
+    const out = Object.keys(safe).length;
+    pct = Math.round(out / Math.max(1, Number(g.here) || 1) * 100);
+    sub = `Out of town: ${out} of ${g.here ?? 0}`;
+  }
+  left2.append(el("p", "pj-big pj-eg-head", head));
+  if (g.state !== "done" && g.state !== "join" && t >= Number(g.starts)) {
+    const bar = el("div", "pj-bar");
+    const fill = el("div", "pj-fill");
+    fill.style.width = `${pct}%`;
+    bar.append(fill);
+    left2.append(bar);
+  }
+  if (sub) left2.append(el("p", "pj-note", sub));
+  left2.append(el("p", "pj-eg-points", `⭐ Class points: ${g.points ?? 0}`));
+  const news: [number, string][] = Array.isArray(g.news) ? g.news : [];
+  const ul = el("ul", "pj-eg-news");
+  for (const [, n] of news.slice(0, 4)) ul.append(el("li", "", String(n)));
+  left2.append(ul);
+  // the jail
+  const cell = el("div", "pj-jail");
+  cell.append(el("p", "pj-jail-title", "🔒 Herod's Jail"));
+  const inside = el("div", "pj-jail-in");
+  const who = Object.keys(jail).sort((a, b) => Number(jail[a]) - Number(jail[b]));
+  for (const u of who) {
+    const d = el("div", "pj-jail-kid");
+    d.append(skinPic(String(looks[u] ?? "")), el("span", "", String(names[u] ?? "?")));
+    inside.append(d);
+  }
+  if (!who.length) inside.append(el("p", "pj-jail-empty", g.state === "jobs" ? "Empty! Keep it that way." : "Empty"));
+  inside.append(el("div", "pj-jail-bars"));
+  cell.append(inside);
+  if (who.length) cell.append(el("p", "pj-jail-note", "Answer a question at the jail gate to set them free!"));
+  const grid = el("div", "pj-eg");
+  grid.append(left2, cell);
+  body.replaceChildren(grid);
+}
+
 const monName = (id: string) => SPOTS.flatMap((s) => s.mons).find((m) => m.id === id)?.name ?? id;
 function monPic(id: string) {
   const d = el("i", "pj-mon");
@@ -323,7 +411,7 @@ function renderCorners(body: HTMLElement, title: HTMLElement, time: HTMLElement)
   );
 }
 
-// ?demo=code|classic|feed|boats|corners|wolves: shows made-up data, no class needed (to try it out on the TV)
+// ?demo=code|classic|feed|boats|corners|wolves|fish|egypt: shows made-up data, no class needed (to try it out on the TV)
 const demo = new URLSearchParams(location.search).get("demo");
 if (demo) {
   code = "4827";
@@ -340,6 +428,11 @@ if (demo) {
   }
   if (demo === "wolves") {
     wolves = { id: "d", state: "play", names: { a: "Lion", b: "Owl", c: "Star", d: "Bolt" }, asleep: { c: { n: "Star" } }, tasksDone: 13, tasksGoal: 30, starts: t - 5000, t };
+  }
+  if (demo === "egypt") {
+    egypt = { id: "d", state: "jobs", names: { a: "Zena", b: "Eli", c: "Miriam", d: "Gad", e: "Levi" }, looks: { a: "NPC Tirzah", b: "Trainer_SHEPHERD", c: "NPC Miriam" },
+      jail: { b: t - 20000, c: t - 5000 }, safe: {}, jobsDone: 9, jobsGoal: 15, points: 100, starts: t - 60000, ends: t + 540000, here: 5, inHouse: 0,
+      news: [[t, "🚨 A soldier caught Miriam! (jail)"], [t - 15000, "🚨 A soldier caught Eli! (jail)"], [t - 60000, "🌙 The night begins. 5 students. Do your jobs without being seen!"]], t };
   }
   if (demo === "corners") {
     corners = { id: "d", state: "ask", qn: 3, q: qs[0].q, c: qs[0].c, a: 0, ends: t + 14000, alive: null, t };
