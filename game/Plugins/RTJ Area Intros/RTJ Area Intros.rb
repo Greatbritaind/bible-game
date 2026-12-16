@@ -9,6 +9,7 @@ module AreaIntro
   LIST = {
     84  => ["arbel_forest",   "Arbel Forest",   [145, 146, 147]],
     120 => ["nazareth_caves", "Nazareth Caves", [118, 119]],
+    132 => ["nain_tombs",     "Nain Tombs",     []],
   }
   HOLD = 100        # frames the picture stays up (a button press skips after the first 30)
 

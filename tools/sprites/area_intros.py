@@ -10,6 +10,7 @@ SRC = os.path.join(HERE, "area_src"); OUT = os.path.join(HERE, "..", "..", "game
 SET = {
     "arbel_forest":   ("left",   256, 192, 64, Image.NEAREST, 1.0),
     "nazareth_caves": ("center", 128,  96, 24, Image.BOX,     1.25),   # Britain: "more pixelated, less realistic"
+    "nain_tombs":     ("center", 128,  96, 24, Image.BOX,     1.15),   # second tomb door painted out (original in orig/)
 }
 for f in sorted(os.listdir(SRC)):
     if not f.endswith(".png"): continue
