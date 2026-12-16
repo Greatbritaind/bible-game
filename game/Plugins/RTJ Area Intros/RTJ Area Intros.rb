@@ -14,6 +14,34 @@ module AreaIntro
   }
   HOLD = 100        # frames the picture stays up (a button press skips after the first 30)
 
+  # The name box: drawn from the game's own window frame (rtj_menu, 48x48 with 16px corners), the same look as
+  # the location pop-up. The words are centered by where their letters really are, not by the font's line box.
+  def self.name_box(name)
+    skin = RPG::Cache.load_bitmap("Graphics/Windowskins/", "rtj_menu")
+    probe = Bitmap.new(480, 80); pbSetSystemFont(probe)
+    tw = probe.text_size(name).width
+    probe.font.color = Color.new(0, 0, 0); probe.draw_text(0, 0, 480, 80, name)
+    rows = (0...80).select { |y| (0...[tw + 2, 480].min).any? { |x| probe.get_pixel(x, y).alpha > 0 } }
+    ink_top = rows.first || 0; ink_h = rows.empty? ? 32 : rows.last - rows.first + 1
+    probe.dispose
+    w = tw + 48; h = 64; c = 16; s = skin.width
+    bmp = Bitmap.new(w, h)
+    blit = ->(dx, dy, dw, dh, sx, sy, sw, sh) { bmp.stretch_blt(Rect.new(dx, dy, dw, dh), skin, Rect.new(sx, sy, sw, sh)) }
+    blit.(0, 0, c, c, 0, 0, c, c);                 blit.(w - c, 0, c, c, s - c, 0, c, c)
+    blit.(0, h - c, c, c, 0, s - c, c, c);         blit.(w - c, h - c, c, c, s - c, s - c, c, c)
+    blit.(c, 0, w - 2 * c, c, c, 0, s - 2 * c, c); blit.(c, h - c, w - 2 * c, c, c, s - c, s - 2 * c, c)
+    blit.(0, c, c, h - 2 * c, 0, c, c, s - 2 * c); blit.(w - c, c, c, h - 2 * c, s - c, c, c, s - 2 * c)
+    blit.(c, c, w - 2 * c, h - 2 * c, c, c, s - 2 * c, s - 2 * c)
+    pbSetSystemFont(bmp)
+    y = (h - ink_h) / 2 - ink_top - 1   # (-1: the shadow adds 2px below the letters)
+    pbDrawShadowText(bmp, (w - tw) / 2, y, tw + 4, 80, name,
+                     MessageConfig::DARK_TEXT_MAIN_COLOR, MessageConfig::DARK_TEXT_SHADOW_COLOR)
+    bmp
+  rescue StandardError => e
+    echoln("AreaIntro name box: #{e.message}")
+    nil
+  end
+
   def self.wait(n)
     n.times { Graphics.update; Input.update; yield if block_given? }
   end
@@ -28,28 +56,19 @@ module AreaIntro
       art.zoom_x = Graphics.width / art.bitmap.width.to_f; art.zoom_y = Graphics.height / art.bitmap.height.to_f
     end
     black.z = 0; art.z = 1
-    # The name box: the game's own window frame, with the name centered up and down inside it.
-    probe = Bitmap.new(8, 8); pbSetSystemFont(probe); tw = probe.text_size(name).width; probe.dispose
-    tag = Window_AdvancedTextPokemon.new("")
-    tag.viewport = vp; tag.z = 2; tag.x = 0; tag.y = 0
-    tag.width = tw + 48; tag.height = 64
-    words = Sprite.new(vp); words.z = 3
-    words.bitmap = Bitmap.new(tag.width, tag.height); pbSetSystemFont(words.bitmap)
-    # The game font sits high in its line, so the words are drawn 6 pixels lower to look centered.
-    pbDrawShadowText(words.bitmap, 0, 6, tag.width, tag.height, name,
-                     MessageConfig::DARK_TEXT_MAIN_COLOR, MessageConfig::DARK_TEXT_SHADOW_COLOR, 1)
-    fade = ->(o) { art.opacity = o; words.opacity = o; tag.opacity = o; tag.contents_opacity = o; tag.back_opacity = o }
+    tag = Sprite.new(vp); tag.z = 2; tag.bitmap = name_box(name)
+    fade = ->(o) { art.opacity = o; tag.opacity = o }
     fade.(0)
-    16.times { |i| fade.((i + 1) * 16); Graphics.update; tag.update }
+    16.times { |i| fade.((i + 1) * 16); Graphics.update }
     shown = 0
     HOLD.times do
-      Graphics.update; Input.update; tag.update; shown += 1
+      Graphics.update; Input.update; shown += 1
       break if shown > 30 && (Input.trigger?(Input::USE) || Input.trigger?(Input::BACK))
     end
     16.times { |i| fade.(255 - (i + 1) * 16); Graphics.update }
     16.times { |i| black.opacity = 255 - (i + 1) * 16; Graphics.update }
   ensure
-    words&.bitmap&.dispose; words&.dispose; tag&.dispose; art&.dispose
+    tag&.bitmap&.dispose; tag&.dispose; art&.dispose
     black&.bitmap&.dispose; black&.dispose; vp&.dispose
   end
 
