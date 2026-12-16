@@ -35,7 +35,8 @@ module AreaIntro
     tag.width = tw + 48; tag.height = 64
     words = Sprite.new(vp); words.z = 3
     words.bitmap = Bitmap.new(tag.width, tag.height); pbSetSystemFont(words.bitmap)
-    pbDrawShadowText(words.bitmap, 0, 0, tag.width, tag.height, name,
+    # The game font sits high in its line, so the words are drawn 6 pixels lower to look centered.
+    pbDrawShadowText(words.bitmap, 0, 6, tag.width, tag.height, name,
                      MessageConfig::DARK_TEXT_MAIN_COLOR, MessageConfig::DARK_TEXT_SHADOW_COLOR, 1)
     fade = ->(o) { art.opacity = o; words.opacity = o; tag.opacity = o; tag.contents_opacity = o; tag.back_opacity = o }
     fade.(0)
