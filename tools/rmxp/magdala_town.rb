@@ -274,27 +274,35 @@ npc(mag, "Tower sign", 51, 24, "", :down, narr("The tower of Magdala. ▸ The to
 npc(mag, "Neighbor", 31, 8, "aWoman 1", :down,
     talk("r", "Neighbor", "Mary's paying for their food out of her own purse. ▸ Joanna and Susanna too!",
          "Joanna's husband works for Herod, ▸ over in Tiberias. Imagine that!"))
-MART = "pbPokemonMart([:POKEBALL, :GREATBALL, :POTION, :SUPERPOTION, :HYPERPOTION, :REVIVE, :ANTIDOTE, :PARALYZEHEAL, :AWAKENING, :BURNHEAL, :ESCAPEROPE, :SUPERREPEL])"
+# every stall is a shop for its own trade (Britain, Dec 16): the general goods, then the fish seller's
+# fishing balls, the salt seller's cures, the olive seller's "refills" (oil for lamps), the bread
+# seller's food and drink, and the perfume seller's costly incense
+MART = "pbPokemonMart([:POKEBALL, :GREATBALL, :POTION, :SUPERPOTION, :HYPERPOTION, :REVIVE, :AWAKENING, :ESCAPEROPE, :SUPERREPEL])"
+FISH_MART = "pbPokemonMart([:NETBALL, :DIVEBALL])"
+SALT_MART = "pbPokemonMart([:ANTIDOTE, :FULLHEAL, :BURNHEAL, :PARALYZEHEAL])"
+OLIVE_MART = "pbPokemonMart([:ETHER, :ELIXIR])"
+BREAD_MART = "pbPokemonMart([:FRESHWATER, :MOOMOOMILK, :ORANBERRY, :SITRUSBERRY])"
+PERFUME_MART = "pbPokemonMart([:SEAINCENSE, :ROSEINCENSE, :ROCKINCENSE, :ODDINCENSE, :LUCKINCENSE, :PUREINCENSE])"
 npc(mag, "Mart", 18, 21, "aWoman 2", :down, talk("r", "Seller", "Welcome! Everything a traveler needs.") + [scr(MART)])
 make_event(mag, "Fish seller", 21, 21, [
-  page(talk("b", "Fish seller", "Salted fish! Fresh salted fish! ▸ ...Well, salted, anyway."), char: "aMarket Vendor1"),
+  page(talk("b", "Fish seller", "Salted fish! Fresh salted fish! ▸ ...Well, salted, anyway.") + [scr(FISH_MART)], char: "aMarket Vendor1"),
   page(talk("b", "Fish seller", "For Mary's trip? Here's my best fish. ▸ No charge. Tell her Magdala is proud of her.") + narr("You got the salted fish.") + [cmd(121, 0, [SW_FISH, SW_FISH, 0])], char: "aMarket Vendor1", var: [V_SUPPLIES, 1]),
-  page(talk("b", "Fish seller", "Salted fish! Fresh salted fish! ▸ ...Well, salted, anyway."), char: "aMarket Vendor1", sw: SW_FISH),
+  page(talk("b", "Fish seller", "Salted fish! Fresh salted fish! ▸ ...Well, salted, anyway.") + [scr(FISH_MART)], char: "aMarket Vendor1", sw: SW_FISH),
 ])
 npc(mag, "Salt seller", 24, 21, "Market Vendor2", :down,
-    talk("r", "Salt seller", "Salt from the Dead Sea. ▸ A pinch of it makes anything taste better."))
+    talk("r", "Salt seller", "Salt from the Dead Sea. ▸ A pinch of it makes anything taste better.") + [scr(SALT_MART)])
 make_event(mag, "Olive seller", 18, 25, [
-  page(talk("b", "Olive seller", "Olives and olive oil! ▸ For lamps, for cooking, for everything."), char: "Man 2"),
+  page(talk("b", "Olive seller", "Olives and olive oil! ▸ For lamps, for cooking, for everything.") + [scr(OLIVE_MART)], char: "Man 2"),
   page(talk("b", "Olive seller", "Oil for Mary? Take it, no charge. ▸ She'd do the same for anyone.") + narr("You got a jar of olive oil.") + [cmd(121, 0, [SW_OIL, SW_OIL, 0])], char: "Man 2", var: [V_SUPPLIES, 1]),
-  page(talk("b", "Olive seller", "Olives and olive oil! ▸ For lamps, for cooking, for everything."), char: "Man 2", sw: SW_OIL),
+  page(talk("b", "Olive seller", "Olives and olive oil! ▸ For lamps, for cooking, for everything.") + [scr(OLIVE_MART)], char: "Man 2", sw: SW_OIL),
 ])
 make_event(mag, "Bread seller", 21, 25, [
-  page(talk("r", "Bread seller", "Bread's twice the price today. ▸ Blame the teacher's crowds. They eat a lot!"), char: "Women 4"),
+  page(talk("r", "Bread seller", "Bread's twice the price today. ▸ Blame the teacher's crowds. They eat a lot!") + [scr(BREAD_MART)], char: "Women 4"),
   page(talk("r", "Bread seller", "For Mary? No charge. ▸ She fed half this town when times were hard.") + narr("You got the bread.") + [cmd(121, 0, [SW_BREAD, SW_BREAD, 0])], char: "Women 4", var: [V_SUPPLIES, 1]),
-  page(talk("r", "Bread seller", "Bread's twice the price today. ▸ Blame the teacher's crowds. They eat a lot!"), char: "Women 4", sw: SW_BREAD),
+  page(talk("r", "Bread seller", "Bread's twice the price today. ▸ Blame the teacher's crowds. They eat a lot!") + [scr(BREAD_MART)], char: "Women 4", sw: SW_BREAD),
 ])
 npc(mag, "Perfume seller", 24, 25, "trainer_SPICETRADER", :down,
-    talk("r", "Perfume seller", "Spices and perfume, from far away. ▸ Some women buy them to anoint the dead."))
+    talk("r", "Perfume seller", "Spices and perfume, from far away. ▸ Some women buy them to anoint the dead.") + [scr(PERFUME_MART)])
 
 # ---------------------------------------------------------------- a busier town (Dec 15): people walking around
 # [name, x, y, sprite, facing, color, speaker, lines, walks?]

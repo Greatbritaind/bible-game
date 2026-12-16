@@ -15,7 +15,7 @@ DRY = ARGV.include?("--dry")
 infos = Marshal.load(File.binread(File.join(D, "MapInfos.rxdata")))
 SAMPLE = [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
           40, 41, 43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75]
-MULTI = (137..144).to_a + (148..152).to_a          # Wolves Among the Sheep, Fishers
+MULTI = (137..144).to_a + (148..152).to_a + [168, 169]   # Wolves Among the Sheep, Fishers, Escape to Egypt
 GYMS = [89, 118, 119, 135, 159]                     # seal houses and their lobbies
 KEEP_NAMES = /Trainer\(|Leader|Master|Rival|Barak|Nahum|Jotham|Hannah|\bAsa\b|Ezra|teacher|Jesus|Zealot|Roman|Soldier|guard|Pharisee|Sadducee|
               Rabbi|Priest|Bride|Groom|Professor|Levi|\bEli\b|Jonah|Anna|Shira|Miriam|Tirzah|\bGad\b|\bIra\b|Adah|Tova|Hooded|Procession|Gate:|
