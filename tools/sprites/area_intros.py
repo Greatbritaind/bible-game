@@ -13,6 +13,7 @@ SET = {
     "nain_tombs":     ("center", 128,  96, 24, Image.BOX,     1.15),   # second tomb door painted out (original in orig/)
     "zealot_hideout": (420,      128,  96, 40, Image.BOX,     1.3),    # tall picture: rows from y=420 (entrance + grass); holes painted out; 40 colors keeps the red cloth
 }
+FLIP = {"nazareth_caves"}   # mirrored left-right (Britain, Dec 15)
 for f in sorted(os.listdir(SRC)):
     if not f.endswith(".png"): continue
     n = f[:-4]; side, gw, gh, colors, sample, sat = SET.get(n, ("center", 128, 96, 24, Image.BOX, 1.2))
@@ -30,5 +31,6 @@ for f in sorted(os.listdir(SRC)):
                 r, g, b = px[xx, yy]
                 if r - g > 28 and r - b > 22: px[xx, yy] = (min(255, int(r * 1.35)), int(g * 0.55), int(b * 0.55))
     small = small.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+    if n in FLIP: small = small.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     small.resize((512, 384), Image.NEAREST).save(os.path.join(OUT, n + ".png"))
     print(n, f"{gw}x{gh} grid, {colors} colors")
