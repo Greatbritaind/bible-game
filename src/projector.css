@@ -60,7 +60,13 @@ html, body { margin: 0; height: 100%; background: #1b2347; color: #fff8e6; font-
 .pj-time { cursor: pointer; }
 
 /* Escape to Egypt: the steps on the left, the jail on the right (stone walls, iron bars) */
-.pj-eg { display: grid; grid-template-columns: 1.2fr 1fr; gap: 3vw; width: 100%; align-items: center; }
+.pj-eg { display: grid; grid-template-columns: 1.25fr 1fr; gap: 2vw; width: 100%; align-items: center; }
+.pj-eg-map { width: 100%; max-height: 78vh; object-fit: contain; image-rendering: auto; border-radius: 14px; border: 6px solid #0f1530; background: #05070f; }
+.pj-eg-side { display: flex; flex-direction: column; gap: 2vh; }
+.pj-eg-records { width: 100%; padding: 1.2vh 1.4vw; border-radius: 14px; background: #0f1530; border: 3px solid #f2b33d; }
+.pj-eg-rec { margin: .4vh 0; font-size: clamp(16px, 1.8vw, 30px); text-align: left; }
+.pj-eg-rec.top { color: #f2b33d; font-weight: 700; }
+.pj-jail-in { min-height: 18vh !important; }
 .pj-eg-main { display: flex; flex-direction: column; align-items: center; gap: 2vh; }
 .pj-eg-head { font-size: clamp(26px, 3.6vw, 60px); }
 .pj-eg-main .pj-bar { width: 100%; }
@@ -86,3 +92,15 @@ html, body { margin: 0; height: 100%; background: #1b2347; color: #fff8e6; font-
 .pj-jail-kid span { position: relative; z-index: 1; }
 .pj-eg-alarm { margin: 0; padding: .6vh 1.6vw; border-radius: 12px; background: #8b1d16; color: #fff8e6; font-size: clamp(20px, 2.4vw, 40px); font-weight: 800; animation: pj-eg-pulse .8s ease-in-out infinite alternate; }
 @keyframes pj-eg-pulse { from { box-shadow: 0 0 0 rgba(255,60,40,0); } to { box-shadow: 0 0 40px rgba(255,60,40,.9); } }
+.pj-eg { height: calc(100vh - 150px); }
+.pj-eg-map { max-height: 100%; height: auto; justify-self: center; }
+.pj-eg-side { max-height: 100%; overflow: hidden; gap: 1.4vh; }
+.pj-eg-side .pj-eg-head { font-size: clamp(22px, 2.6vw, 44px); margin: 0; }
+.pj-eg-side .pj-bar { height: 4.5vh; }
+.pj-eg-side .pj-eg-points { font-size: clamp(18px, 2vw, 32px); }
+.pj-eg-side .pj-eg-news { font-size: clamp(14px, 1.4vw, 24px); }
+.pj-eg-side .pj-jail { padding: 1.4vh 1.2vw 1.2vh; }
+.pj-eg-side .pj-jail-title { font-size: clamp(18px, 2vw, 32px); margin-bottom: .8vh; }
+.pj-eg-side .pj-eg-skin { width: 56px; height: 84px; }
+.pj-eg-side .pj-eg-alarm { font-size: clamp(16px, 1.8vw, 30px); }
+.pj-eg-main { gap: 1.2vh; }

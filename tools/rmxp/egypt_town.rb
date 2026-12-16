@@ -8,7 +8,8 @@
 # houses, well and market tents, sand streets, a log-fence jail yard, a donkey pen, trees all around
 # and the road out at the bottom.
 # Events the game looks for by name (src/ruby/multiplayer.rb, "Escape to Egypt"):
-#   "Start" (lobby), "Family door N" + "Escape start N" (7 houses: one is the family's each game), "Jail" (inside the jail yard),
+#   "Start" (lobby), "House door N" (every door: a hiding place; 0-6 can be the family's) +
+#   "Escape start N", "Hide: hay N" (hay piles), "Jail" (inside the jail yard),
 #   "Jail out", "Jail door" (RTJMP.egypt_jail), "Family door" (RTJMP.egypt_door),
 #   "Task: <job>" (RTJMP.egypt_task), "Torch N" (N tiles of light),
 #   "Soldier N|x,y x,y ..." (Herod's soldiers: the patrol path, a loop through those corners)
@@ -172,11 +173,17 @@ fix_autos(g, 0)
 ev["Start"] = [19, 14]     # (off the streets: no soldier walks by)
 # the family's house: a different one each game (the teacher's page picks; src/egypt.ts HOUSES has
 # the same list). Each has its door and the spot outside it where the escape starts.
+# Every door is also a hiding place (Britain, Dec 15): step in and you vanish in the doorway, still
+# watching the street; step down to come out. The last 3 (by the south road) are never the family's.
 FAMILY_DOORS = [[7, 7], [16, 9], [36, 9], [6, 17], [36, 25], [6, 26], [27, 26]]
-FAMILY_DOORS.each_with_index do |(x, y), i|
-  ev["Family door #{i}"] = [x, y, nil, script: "RTJMP.egypt_door(#{i})"]
-  ev["Escape start #{i}"] = [x, y + 1]
+OTHER_DOORS = [[7, 34], [28, 34], [36, 34]]
+(FAMILY_DOORS + OTHER_DOORS).each_with_index do |(x, y), i|
+  ev["House door #{i}"] = [x, y, nil, script: "RTJMP.egypt_door(#{i})"]
+  ev["Escape start #{i}"] = [x, y + 1] if i < FAMILY_DOORS.size
 end
+# hay piles to hide in (walk into one: the soldiers can't see you)
+HAY = [[11, 18], [25, 17], [39, 16], [15, 25], [33, 27], [13, 33], [25, 33], [13, 7], [40, 13]]
+HAY.each_with_index { |(x, y), i| ev["Hide: hay #{i + 1}"] = [x, y, "Object haypile", hay: true] }
 ev["Jail"] = [32, 15]
 ev["Jail out"] = [25, 22]  # (off the streets too)
 ev["Jail door"] = [32, 18, nil, script: "RTJMP.egypt_jail", tile: FENCE[:h]]
@@ -232,6 +239,9 @@ def mk_event(id, name, x, y, sprite = nil, o = {})
   if sprite
     setv(iv(pg, :graphic), character_name: sprite)
     setv(pg, through: false, step_anime: !!o[:step])
+  end
+  if o[:hay]   # (walk into it; it's drawn over you)
+    setv(pg, through: true, always_on_top: true)
   end
   if o[:tile]
     setv(iv(pg, :graphic), tile_id: o[:tile])

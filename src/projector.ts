@@ -14,6 +14,7 @@ import { BOAT_NAMES } from "./mp";
 import { CORNER_LABELS, FC_MAP, answerText, cornerOf } from "./classgames";
 import { ALL_MONS, SPOTS } from "./fish";
 import { WOLF_SKINS } from "./wolfskins";
+import { EXTRA_PATROLS, EXIT, LEVELS, PATROLS, TOWN_H, TOWN_W, patrolTicks } from "./egypt";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = (tag: string, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -39,6 +40,8 @@ let corners: Json | null = null;
 let wolves: Json | null = null;
 let fish: Json | null = null;
 let egypt: Json | null = null;
+let egSpots: Record<string, Json> = {};
+let egInHouse: Record<string, Json> = {};
 let spots: Record<string, Json> = {};
 let who: Record<string, Json> = {};
 let stops: Unsubscribe[] = [];
@@ -59,6 +62,8 @@ function watch(c: string) {
     onValue(ref(db, `${s}/events/wolves`), (v) => { wolves = v.val(); render(); }),
     onValue(ref(db, `${s}/events/fish`), (v) => { fish = v.val(); render(); }),
     onValue(ref(db, `${s}/events/egypt`), (v) => { egypt = v.val(); render(); }),
+    onValue(ref(db, `${s}/maps/168`), (v) => { egSpots = v.val() ?? {}; }),
+    onValue(ref(db, `${s}/maps/169`), (v) => { egInHouse = v.val() ?? {}; }),
     onValue(ref(db, `${s}/maps/${FC_MAP}`), (v) => { spots = v.val() ?? {}; render(); }),
     onValue(ref(db, `${s}/who`), (v) => { who = v.val() ?? {}; render(); }),
     onValue(ref(db, `${s}/expires`), (v) => { if (!v.exists() || Number(v.val()) <= now()) { code = ""; render(); } }),
@@ -255,7 +260,7 @@ function renderEgypt(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
   if (g.state === "join") {
     time.textContent = "";
     body.replaceChildren(el("p", "pj-big", "🌙 Bethlehem, at night..."), el("p", "pj-note", "Pick your character. Herod's soldiers are coming!"),
-      el("p", "pj-count", `👥 ${Object.keys(names).length} ready`));
+      el("p", "pj-count", `👥 ${Object.keys(names).length} ready`), recordsBoard());
     return;
   }
   if (g.state !== "done" && Number(g.ends)) time.textContent = `⏱ ${left(Number(g.ends))}`;
@@ -265,7 +270,7 @@ function renderEgypt(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
   let sub = "";
   if (g.state === "done") {
     head = g.winner === "family" ? "🎉 The family got away to Egypt!" : g.winner === "time" ? "🌅 The sun came up. The family hid." : "Game over.";
-    sub = g.winner === "family" ? "\"Out of Egypt I called my son.\" (Matthew 2:15)" : g.winner === "time" ? "Try again tomorrow!" : "";
+    sub = g.winner === "family" ? "\"Out of Egypt I called my son.\" (Matthew 2:15)" : g.winner === "time" ? `The family got ${Number(g.progress) || 0}% of the way to Egypt. Try again tomorrow!` : "";
   } else if (t < Number(g.starts)) {
     head = `Get ready... ${Math.ceil((Number(g.starts) - t) / 1000)}`;
   } else if (g.state === "jobs") {
@@ -298,7 +303,7 @@ function renderEgypt(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
   left2.append(el("p", "pj-eg-points", `⭐ Class points: ${g.points ?? 0}`));
   const news: [number, string][] = Array.isArray(g.news) ? g.news : [];
   const ul = el("ul", "pj-eg-news");
-  for (const [, n] of news.slice(0, 4)) ul.append(el("li", "", String(n)));
+  for (const [, n] of news.slice(0, 2)) ul.append(el("li", "", String(n)));
   left2.append(ul);
   // the jail
   const cell = el("div", "pj-jail");
@@ -313,10 +318,126 @@ function renderEgypt(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
   if (!who.length) inside.append(el("p", "pj-jail-empty", g.state === "jobs" ? "Empty! Keep it that way." : "Empty"));
   inside.append(el("div", "pj-jail-bars"));
   cell.append(inside);
-  if (who.length) cell.append(el("p", "pj-jail-note", "Friends: 3 right answers at the gate frees one (random). Inside: 30 right answers to break out!"));
+  if (who.length) cell.append(el("p", "pj-jail-note", "Gate: 3 right frees one (random) · Inside: 30 right breaks out"));
+  if (g.state === "done") left2.append(recordsBoard());
+  // the drama map (big, on the left): the dark town, the soldiers' torches, everyone, the family
+  const side = el("div", "pj-eg-side");
+  side.append(left2, cell);
   const grid = el("div", "pj-eg");
-  grid.append(left2, cell);
+  grid.append(egCanvas, side);
   body.replaceChildren(grid);
+  startEgMap();
+}
+
+// ---- the drama map: drawn about 12 times a second (the rest of the screen is rebuilt on changes)
+const egCanvas = document.createElement("canvas");
+egCanvas.className = "pj-eg-map";
+egCanvas.width = TOWN_W * 16;
+egCanvas.height = TOWN_H * 16;
+const egDark = document.createElement("canvas");
+const egPic = new Image();
+egPic.src = "egyptmap.webp";
+const egTicks = [...PATROLS, ...EXTRA_PATROLS].map(patrolTicks);
+let egTimer = 0;
+function startEgMap() {
+  if (egTimer) return;
+  egTimer = window.setInterval(() => {
+    if (!egCanvas.isConnected) { clearInterval(egTimer); egTimer = 0; return; }
+    drawEgMap();
+  }, 80);
+  drawEgMap();
+}
+function drawEgMap() {
+  const g = egypt;
+  const c = egCanvas.getContext("2d");
+  if (!g || !c) return;
+  const T = 16, t = now();
+  const W = egCanvas.width, H = egCanvas.height;
+  c.fillStyle = "#05070f";
+  c.fillRect(0, 0, W, H);
+  if (egPic.complete && egPic.naturalWidth) c.drawImage(egPic, 0, 0, W, H);
+  const dots: (() => void)[] = [];
+  // the night: a dark layer with soft holes where the lights are (drawn after the dots' positions are known)
+  const lights: [number, number, number][] = [];
+  const light = (x: number, y: number, r: number, _tint?: string) => { lights.push([x, y, r]); };
+  const fx: Json = g.fx ?? {};
+  const lv = LEVELS[String(g.opts?.level ?? "normal")] ?? LEVELS.normal;
+  const near = (lv.near + (t < Number(fx.search) ? 1 : 0)) * T + 8;
+  // the soldiers (where the class pace puts them: the same as on every screen)
+  const pace: Json | null = g.pace ?? null;
+  if (pace && g.state !== "join") {
+    const steps = Number(pace.steps) + ((t - Number(pace.at)) / 1000) * Number(pace.rate);
+    egTicks.forEach((ticks, i) => {
+      if (i >= PATROLS.length && !fx.extra) return;
+      const [x, y] = ticks[((Math.floor(steps) % ticks.length) + ticks.length) % ticks.length];
+      const cx = x * T + T / 2, cy = y * T + T / 2;
+      light(cx, cy, near);
+      dots.push(() => {
+        c.fillStyle = "#e0342a";
+        c.beginPath(); c.arc(cx, cy, 5, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = "#fff8e6"; c.lineWidth = 1.5; c.stroke();
+      });
+    });
+  }
+  // the students (and the family with the leader)
+  const names: Record<string, string> = g.names ?? {};
+  const jail: Record<string, number> = g.jail ?? {};
+  for (const [u, p] of Object.entries(egSpots)) {
+    if (!p || jail[u]) continue;
+    const cx = Number(p.x) * T + T / 2, cy = Number(p.y) * T + T / 2;
+    const lead = g.state === "escape" && u === g.leader;
+    light(cx, cy, lead ? 34 : 18);
+    dots.push(() => {
+      if (lead) { c.font = "20px sans-serif"; c.textAlign = "center"; c.fillText("🫏", cx - 14, cy + 6); }
+      c.fillStyle = lead ? "#ffd84a" : "#cfe3ff";
+      c.beginPath(); c.arc(cx, cy, lead ? 6 : 4, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#fff8e6"; c.font = "bold 11px sans-serif"; c.textAlign = "center";
+      c.fillText(String(names[u] ?? "").slice(0, 8), cx, cy - 8);
+    });
+  }
+  // the dark, with the holes
+  egDark.width = W; egDark.height = H;
+  const d = egDark.getContext("2d")!;
+  d.fillStyle = "rgba(4,6,14,0.86)";
+  d.fillRect(0, 0, W, H);
+  d.globalCompositeOperation = "destination-out";
+  for (const [x, y, r] of lights) {
+    const gr = d.createRadialGradient(x, y, r * 0.35, x, y, r);
+    gr.addColorStop(0, "rgba(0,0,0,1)");
+    gr.addColorStop(1, "rgba(0,0,0,0)");
+    d.fillStyle = gr;
+    d.beginPath(); d.arc(x, y, r, 0, Math.PI * 2); d.fill();
+  }
+  c.drawImage(egDark, 0, 0);
+  dots.forEach((f) => f());
+  // the road out
+  c.fillStyle = "rgba(120,220,120,0.35)";
+  c.fillRect(EXIT.x1 * T, EXIT.y * T, (EXIT.x2 - EXIT.x1 + 1) * T, (TOWN_H - EXIT.y) * T);
+  c.fillStyle = "#bff5bf"; c.font = "bold 13px sans-serif"; c.textAlign = "center";
+  c.fillText("TO EGYPT ⬇", (EXIT.x1 + EXIT.x2 + 1) / 2 * T, (EXIT.y + 2) * T);
+  if (g.state === "gather") {
+    c.fillStyle = "#ffe36b"; c.font = "bold 14px sans-serif";
+    c.fillText(`🏠 In the house: ${Object.keys(egInHouse).length}`, W / 2, 18);
+  }
+}
+
+/** the best night of each class hour (kept in this browser by the teacher's page) */
+function recordsBoard() {
+  let recs: Json[] = [];
+  try { recs = JSON.parse(localStorage.getItem("egyptRecords") ?? "[]"); } catch { /* ignore */ }
+  if (demo === "egypt") recs = [{ hour: "2", won: true, points: 80, secs: 610 }, { hour: "4", won: false, progress: 72 }, { hour: "5", won: true, points: 90, secs: 702 }];
+  const best: Record<string, Json> = {};
+  const better = (a: Json, b: Json) => (a.won ? 1 : 0) - (b.won ? 1 : 0) || (a.won ? Number(a.points) - Number(b.points) || Number(b.secs) - Number(a.secs) : Number(a.progress) - Number(b.progress));
+  for (const r of recs) if (!best[r.hour] || better(r, best[r.hour]) > 0) best[r.hour] = r;
+  const rows = Object.values(best).sort((a, b) => -better(a, b));
+  const box = el("div", "pj-eg-records");
+  box.append(el("p", "pj-label", "🏆 Best night, by class hour"));
+  if (!rows.length) box.append(el("p", "pj-note", "No nights yet. Be the first class to get the family out!"));
+  rows.forEach((r, i) => {
+    const m = Math.floor(Number(r.secs) / 60), sec = Number(r.secs) % 60;
+    box.append(el("p", `pj-eg-rec${i === 0 ? " top" : ""}`, `${i === 0 ? "👑" : `${i + 1}.`} Hour ${r.hour}: ${r.won ? `got away! ⭐ ${r.points} points · ${m}:${String(sec).padStart(2, "0")}` : `${r.progress}% of the way`}`));
+  });
+  return box;
 }
 
 const monName = (id: string) => SPOTS.flatMap((s) => s.mons).find((m) => m.id === id)?.name ?? id;
@@ -437,8 +558,10 @@ if (demo) {
   if (demo === "egypt") {
     egypt = { id: "d", state: "jobs", names: { a: "Zena", b: "Eli", c: "Miriam", d: "Gad", e: "Levi" }, looks: { a: "NPC Tirzah", b: "Trainer_SHEPHERD", c: "NPC Miriam" },
       jail: { b: t - 20000, c: t - 5000 }, jailProg: { b: 12, c: 3 }, safe: {}, jobsDone: 9, jobsGoal: 15, points: 100, starts: t - 60000, ends: t + 540000, here: 5, inHouse: 0,
+      pace: { at: t - 60000, steps: 0, rate: 2.2 }, fx: { extra: true, sprint: t + 600000, search: 0, cloud: 0 }, opts: { level: "normal" }, leader: "a",
       news: [[t, "🚨 A soldier caught Miriam! (jail)"], [t - 15000, "🚨 A soldier caught Eli! (jail)"], [t - 60000, "🌙 The night begins. 5 students. Do your jobs without being seen!"]], t };
   }
+  if (demo === "egypt") egSpots = { a: { x: 19, y: 14 }, d: { x: 8, y: 20 }, e: { x: 30, y: 29 } };
   if (demo === "corners") {
     corners = { id: "d", state: "ask", qn: 3, q: qs[0].q, c: qs[0].c, a: 0, ends: t + 14000, alive: null, t };
     spots = { a: { x: 5, y: 6 }, b: { x: 12, y: 6 }, c: { x: 5, y: 10 }, d: { x: 6, y: 5 } };

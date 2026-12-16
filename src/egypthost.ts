@@ -17,7 +17,10 @@ export class EgyptHost {
   log: string[] = [];
   private byMap: Record<number, Record<string, Spot>> = {};
   private lastSeen: Record<string, number> = {};
-  private seen: Record<string, { caught: number; rescue: number; breakout: number; family: number }> = {};
+  private seen: Record<string, { caught: number; rescue: number; breakout: number; family: number; pebble?: number }> = {};
+  /** the escape: how far the family got (0..1, the best so far) */
+  private escBest = 0;
+  private escFrom = 0;
   private stops: (() => void)[] = [];
   private timer: () => void = () => {};
   private sent = "";
@@ -27,7 +30,7 @@ export class EgyptHost {
     const now = db.now();
     this.g = {
       id: now.toString(36), state: "join", qs, opts, starts: now + JOIN_MS, ends: 0, names: {}, looks: {}, jail: {}, jailProg: {}, back: {}, safe: {},
-      leader: "", house: Math.floor(Math.random() * HOUSES), pairs: {}, fx: { speed: 1, sprint: 0, search: 0, cloud: 0, extra: false, auto: opts.chaos !== false, last: null }, pace: null, points: START_POINTS, jobsDone: 0, jobsGoal: 0, inHouse: 0, here: 0, caught: 0, winner: "", news: [],
+      leader: "", house: Math.floor(Math.random() * HOUSES), pairs: {}, fx: { speed: 1, sprint: 0, search: 0, cloud: 0, extra: false, rain: !!opts.rain, auto: opts.chaos !== false, last: null }, pace: null, noise: null, progress: 0, points: START_POINTS, jobsDone: 0, jobsGoal: 0, inHouse: 0, here: 0, caught: 0, winner: "", news: [],
     };
   }
   /** the teacher's page was reopened during a game: carry on (what everyone already did counts as seen) */
@@ -36,7 +39,7 @@ export class EgyptHost {
     const { k: _k, t: _t, dur: _d, ...g } = saved as EgyptGame & { k?: string; t?: number; dur?: number };
     h.g = { ...h.g, ...g, names: g.names ?? {}, looks: g.looks ?? {}, jail: g.jail ?? {}, jailProg: g.jailProg ?? {}, pairs: g.pairs ?? {}, fx: { ...h.g.fx, ...(g.fx ?? {}) }, pace: g.pace ?? null, back: g.back ?? {}, safe: g.safe ?? {}, news: Array.isArray(g.news) ? g.news : [] };
     const acts = ((await db.get(`sessions/${code}/answers/ea_${h.g.id}`)) ?? {}) as Record<string, EgyptActs>;
-    for (const [u, a] of Object.entries(acts)) h.seen[u] = { caught: Number(a?.caught?.seq) | 0, rescue: Number(a?.rescue?.seq) | 0, breakout: Number(a?.breakout?.seq) | 0, family: Number(a?.family?.seq) | 0 };
+    for (const [u, a] of Object.entries(acts)) h.seen[u] = { caught: Number(a?.caught?.seq) | 0, rescue: Number(a?.rescue?.seq) | 0, breakout: Number(a?.breakout?.seq) | 0, family: Number(a?.family?.seq) | 0, pebble: Number(a?.pebble?.seq) | 0 };
     h.say("(The teacher's page was reopened: the game picked back up.)");
     return h;
   }
@@ -97,7 +100,7 @@ export class EgyptHost {
       if (!a?.ok) continue;
       if (a.n && g.names[u] !== String(a.n).slice(0, 20)) g.names[u] = String(a.n).slice(0, 20);
       if (typeof a.look === "string" && g.looks[u] !== a.look) g.looks[u] = a.look.slice(0, 64);
-      const s = (this.seen[u] ??= { caught: 0, rescue: 0, breakout: 0, family: 0 });
+      const s = (this.seen[u] ??= { caught: 0, rescue: 0, breakout: 0, family: 0, pebble: 0 });
       // the family was seen (on the leader's screen): back to the house, and points lost
       const f = Number(a.family?.seq) | 0;
       if (f > s.family) {
@@ -138,6 +141,12 @@ export class EgyptHost {
           delete g.jailProg[out];
           this.say(`🔓 ${this.nm(u)} picked the lock! ${this.nm(out)} is free.`);
         }
+      }
+      // a pebble landed: the soldiers near it look that way (on every screen)
+      const pb = Number(a.pebble?.seq) | 0;
+      if (pb > (s.pebble ?? 0)) {
+        s.pebble = pb;
+        if (this.live() && now >= g.starts && !g.jail[u]) g.noise = { id: now, x: Number(a.pebble.x) | 0, y: Number(a.pebble.y) | 0 };
       }
       // 30 right answers from inside: broke out
       const b = Number(a.breakout?.seq) | 0;
@@ -237,6 +246,13 @@ export class EgyptHost {
           }
         }
         // the family is out when the leader is; the class wins when everyone is
+        // how far the family has come: the leader's best step toward the road out (for the end screen)
+        const lp = this.spots[g.leader];
+        if (lp && Number(lp.m) === EGYPT_TOWN && now >= g.starts) {
+          const d = Math.abs(Number(lp.x) - 22) + Math.max(0, EXIT.y - Number(lp.y));
+          if (!this.escFrom) this.escFrom = Math.max(1, d);
+          this.escBest = Math.max(this.escBest, Math.min(1, 1 - d / this.escFrom));
+        }
         if (here.length && here.every((u) => g.safe[u])) { await this.finish("family"); return; }
         // the leader left class: someone else leads
         if (!here.includes(g.leader) && here.length) {
@@ -245,13 +261,23 @@ export class EgyptHost {
         }
       }
     }
+    if (g.state !== "join") g.progress = this.progressNow();
     await this.save();
     this.onChange();
   }
 
+  /** how far the class got (0-100): the jobs are the first half, everyone in the house 60, the road out the rest */
+  private progressNow() {
+    const g = this.g;
+    if (g.state === "jobs") return Math.round(50 * Math.min(1, g.jobsDone / Math.max(1, g.jobsGoal)));
+    if (g.state === "gather") return Math.round(50 + 10 * Math.min(1, g.inHouse / Math.max(1, g.here)));
+    if (g.state === "escape") return Math.round(60 + 40 * this.escBest);
+    return g.progress;
+  }
   async finish(winner: "" | "family" | "time") {
     const g = this.g;
     if (g.state === "done") return;
+    g.progress = winner === "family" ? 100 : this.progressNow();
     g.state = "done";
     g.winner = winner;
     g.ends = this.db.now();
@@ -298,6 +324,12 @@ export class EgyptHost {
   async setSpeed(m: number) {
     this.g.fx.speed = m;
     this.rebase(this.db.now());
+    await this.save(true);
+    this.onChange();
+  }
+  async setRain(on: boolean) {
+    this.g.fx.rain = on;
+    this.say(on ? "🌧️ Heavy rain! The soldiers can't see as far." : "The rain stopped.", false);
     await this.save(true);
     this.onChange();
   }

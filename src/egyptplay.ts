@@ -5,7 +5,7 @@ import type { ClassPlay } from "./mp";
 import { mixAnswers } from "./mix";
 import { CharPick } from "./charpick";
 import { WOLF_SKINS } from "./wolfskins";
-import { FX_TEXT, BREAKOUT_RIGHT, HANDOFF, HELP_MAX, JOBS, RESCUE_RIGHT, LIGHT, WIN_COINS, emptyActs, handoffText, jobInfo, level, myJobs, type EgyptActs, type EgyptGame } from "./egypt";
+import { FX_TEXT, PEBBLES, RAIN_SIGHT, BREAKOUT_RIGHT, HANDOFF, HELP_MAX, JOBS, RESCUE_RIGHT, LIGHT, WIN_COINS, emptyActs, handoffText, jobInfo, level, myJobs, type EgyptActs, type EgyptGame } from "./egypt";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
@@ -22,6 +22,11 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
   const timeEl = mk("div", "fish-pill fish-time");
   const ptsEl = mk("div", "fish-pill egypt-pts");
   hud.append(stepEl, timeEl, ptsEl);
+  // pebbles (bottom right): the D key, or tap
+  const pebEl = mk("button", "egypt-pebbles");
+  pebEl.type = "button";
+  pebEl.hidden = true;
+  pebEl.onclick = () => { pebEl.blur(); focusGame(); play.egyptThrow(); };
   const jobsBox = mk("div", "wolf-jobs egypt-jobs");
   jobsBox.hidden = true;
   const prompt = mk("div", "fish-prompt");
@@ -33,7 +38,7 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
   // the countdown before the soldiers start walking: big, low in the middle of the screen
   const countEl = mk("div", "egypt-count");
   countEl.hidden = true;
-  document.body.append(hud, jobsBox, prompt, card, toastEl, countEl);
+  document.body.append(hud, jobsBox, prompt, card, toastEl, countEl, pebEl);
   const pick = new CharPick(play, voice);
 
   let gid = "";
@@ -240,6 +245,14 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
       return p.give ? `You gave it to ${who}!` : `You got it from ${who}!`;
     });
   };
+  // a pebble landed (the game drew it flying): the teacher's page tells every screen's soldiers
+  play.onEgyptPebble = (x, y) => {
+    if (!live() || !acts) return;
+    if ((acts.pebble?.seq ?? 0) >= PEBBLES) return;
+    acts.pebble = { seq: (acts.pebble?.seq ?? 0) + 1, x, y };
+    save();
+    render();
+  };
   play.onEgyptCaught = (family) => {
     if (!live() || !acts) return;
     if (family) acts.family.seq++;
@@ -267,7 +280,7 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
     x.onclick = () => { card.hidden = true; focusGame(); };
     card.replaceChildren(x, mk("p", "wolf-card-title", "🌙 Escape to Egypt"),
       mk("p", "wolf-card-q", won ? "🎉 The family got away to Egypt!" : e.winner === "time" ? "🌅 The sun came up. The family hid. Try again tomorrow!" : "Game over."),
-      mk("p", "wolf-card-msg", won ? `Class points: ${e.points}. +${WIN_COINS} coins for everyone!` : `You answered ${acts.r} of ${acts.q} right.`),
+      mk("p", "wolf-card-msg", won ? `Class points: ${e.points}. +${WIN_COINS} coins for everyone!` : `The family got ${e.progress}% of the way to Egypt. You answered ${acts.r} of ${acts.q} right.`),
       mk("p", "corners-note", won ? "\"Out of Egypt I called my son.\" (Matthew 2:15)" : "Everyone goes back to the Bet Midrash in a moment."));
     card.hidden = false;
     voice.say(won ? "The family got away to Egypt!" : "The sun came up. The family hid. Try again tomorrow!");
@@ -282,7 +295,7 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
     else if ((!play.wolves || play.wolves.state === "done") && (!play.fish || play.fish.state === "done")) document.body.classList.remove("in-class-game");
     hud.hidden = !on;
     jobsBox.hidden = !on || e!.state === "join";
-    if (!on || !e || !acts) { prompt.hidden = true; return; }
+    if (!on || !e || !acts) { prompt.hidden = true; pebEl.hidden = true; countEl.hidden = true; return; }
     // (the name comes in a moment after joining)
     if (acts.n !== play.myName && play.myName !== "Player") { acts.n = play.myName; save(); }
     const now = play.now();
@@ -292,13 +305,18 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
     const mine = mineNow();
     const helping = ownDone() >= mine.length;
     const marks = e.state === "gather" ? [`door:${e.house}`] : e.state !== "jobs" ? [] : helping ? (acts.help < HELP_MAX ? JOBS.map((j) => j.name) : []) : mine.filter((j) => j !== HANDOFF && !acts!.done[j]);
-    // the teacher's chaos: a search party sees farther, clouds make it darker, more soldiers
-    const search = now < e.fx.search, cloud = now < e.fx.cloud;
+    // the teacher's chaos: a search party sees farther, clouds make it darker, more soldiers, rain
+    const search = now < e.fx.search, cloud = now < e.fx.cloud, rain = !!e.fx.rain;
+    const pebbles = Math.max(0, PEBBLES - (acts.pebble?.seq ?? 0));
     play.egyptTell({
       gid: e.id, phase: e.state, me: me(), leader: e.leader, jailed: jailed(), safe, back: e.back[me()] ?? 0, house: e.house,
-      light: cloud ? 1.5 : LIGHT, range: lv.range + (search ? 3 : 0), near: lv.near + (search ? 1 : 0), tick: lv.tick, pace: e.pace, extra: e.fx.extra,
+      light: cloud ? 1.5 : LIGHT, range: Math.max(2, lv.range + (search ? 3 : 0) - (rain ? RAIN_SIGHT : 0)), near: lv.near + (search ? 1 : 0), beat: lv.beat,
+      tick: lv.tick, pace: e.pace, extra: e.fx.extra, rain, noise: e.noise, pebbles: counting ? 0 : pebbles,
       fx: e.fx.last?.id ?? 0, fxk: e.fx.last?.kind ?? "", marks, frozen: counting, over: false,
     });
+    pebEl.hidden = e.state === "join" || jailed() || safe;
+    pebEl.disabled = !pebbles;
+    pebEl.replaceChildren(mk("b", "", `🪨 ${pebbles}`), mk("small", "", pebbles ? "D: throw a pebble" : "No pebbles left"));
     // ...and the warning on screen when it starts
     if (e.fx.last && e.fx.last.id > fxSeen) {
       fxSeen = e.fx.last.id;
@@ -341,7 +359,7 @@ export function setupEgypt(play: ClassPlay, voice: { say: (t: string) => void },
     let text = "";
     if (near.startsWith("task:")) text = near.slice(5);
     else if (near === "jail") text = jailed() ? "Break out (answer questions)" : Object.keys(e.jail).length ? "Pick the lock (free a friend)" : "The jail";
-    else if (near.startsWith("door:")) text = Number(near.slice(5)) !== e.house ? "A house" : e.state === "gather" ? "Go inside" : "The family's door";
+    else if (near.startsWith("door:")) text = Number(near.slice(5)) === e.house && e.state === "gather" ? "Go inside (the family's house)" : "Hide in the doorway";
     else if (near.startsWith("player:")) { const p = partner(); if (p && e.state === "jobs" && near.slice(7) === p.to && !acts.done[HANDOFF]) text = jobLabel(HANDOFF); }
     else if (near === "out") text = "The door";
     prompt.hidden = !text || cardOpen;

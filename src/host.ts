@@ -1410,7 +1410,7 @@ $("eg-start").onclick = async () => {
   if (!usable.length) return flash("fc-msg", "Pick a question set first.");
   egG?.stop();
   egG = new EgyptHost(hostDB, code, usable, {
-    min: Number(val("eg-min")), each: Number(val("eg-each")), level: val("eg-level"), penalty: Number(val("eg-penalty")), coins: Number(val("eg-coins")), wait: Number(val("eg-wait")), chaos: val("eg-chaos-opt") !== "0",
+    min: Number(val("eg-min")), each: Number(val("eg-each")), level: val("eg-level"), penalty: Number(val("eg-penalty")), coins: Number(val("eg-coins")), wait: Number(val("eg-wait")), chaos: val("eg-chaos-opt") !== "0", rain: val("eg-rain-opt") === "1",
   }, fcExpected);
   egG.onChange = egRender;
   try {
@@ -1428,6 +1428,7 @@ $("eg-sprint").onclick = () => void egG?.chaos("sprint");
 $("eg-search").onclick = () => void egG?.chaos("search");
 $("eg-cloud").onclick = () => void egG?.chaos("cloud");
 $("eg-extra").onclick = () => void egG?.chaos(egG.g.fx.extra ? "calm" : "extra");
+$("eg-rain").onclick = () => void egG?.setRain(!egG.g.fx.rain);
 $<HTMLSelectElement>("eg-speed").onchange = () => void egG?.setSpeed(SPEEDS[Number(val("eg-speed"))]?.m ?? 1);
 $<HTMLInputElement>("eg-auto").onchange = () => void egG?.setAuto($<HTMLInputElement>("eg-auto").checked);
 $("eg-again").onclick = () => $("eg-start").click();
@@ -1444,7 +1445,7 @@ function egRender() {
     : g.state === "jobs" ? `📋 Jobs ${g.jobsDone}/${g.jobsGoal} · 🔒 ${jailN} in jail · ${egLevel(g.opts.level).name} soldiers`
     : g.state === "gather" ? `🏠 Meeting at the family's house: ${g.inHouse}/${g.here} inside`
     : g.state === "escape" ? `🏃 Escaping! ${Object.keys(g.safe).length}/${g.here} out · ⭐ ${g.points} points`
-    : g.winner === "family" ? `🎉 The family got away! ⭐ ${g.points} points` : g.winner === "time" ? "🌅 Time ran out. The family hid." : "Game over.";
+    : g.winner === "family" ? `🎉 The family got away! ⭐ ${g.points} points` : g.winner === "time" ? `🌅 Time ran out. The family hid (they got ${g.progress}% of the way).` : "Game over.";
   $("eg-time").hidden = g.state === "done" || g.state === "join" || left < 0;
   $("eg-time").textContent = left >= 0 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "";
   $("eg-free").hidden = !jailN || g.state === "done";
@@ -1452,6 +1453,19 @@ function egRender() {
   const on = g.state === "jobs" || g.state === "gather" || g.state === "escape";
   $("eg-chaos").hidden = !on;
   $("eg-extra").textContent = g.fx.extra ? "⚔️ Send the extra soldiers away" : "⚔️ Send 3 more soldiers";
+  $("eg-rain").textContent = g.fx.rain ? "🌧️ Heavy rain: ON (stop it)" : "🌧️ Heavy rain: off";
+  // the class hour's night, for the projector's board (kept in this browser)
+  if (g.state === "done" && g.winner && code) {
+    try {
+      const done = JSON.parse(localStorage.getItem("egyptDone") ?? "[]") as string[];
+      if (!done.includes(g.id)) {
+        const recs = JSON.parse(localStorage.getItem("egyptRecords") ?? "[]") as unknown[];
+        recs.push({ hour: code[0], at: Date.now(), won: g.winner === "family", points: g.points, progress: g.progress, secs: Math.max(0, Math.round((g.ends - g.starts) / 1000)) });
+        localStorage.setItem("egyptRecords", JSON.stringify(recs.slice(-200)));
+        localStorage.setItem("egyptDone", JSON.stringify([...done, g.id].slice(-50)));
+      }
+    } catch { /* ignore */ }
+  }
   const auto = $<HTMLInputElement>("eg-auto");
   if (document.activeElement !== auto) auto.checked = g.fx.auto;
   const sp = $<HTMLSelectElement>("eg-speed");

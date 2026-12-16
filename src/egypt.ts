@@ -79,11 +79,50 @@ export const WIN_COINS = 20;
 
 /** how hard the soldiers are: how far they see ahead (tiles, 3 wide), the light around them (tiles:
  *  anyone in it is seen), how fast they walk (ms a step) */
-export const LEVELS: Record<string, { range: number; near: number; tick: number; name: string }> = {
-  easy: { range: 5, near: 2, tick: 600, name: "Easy" },
-  normal: { range: 6, near: 2.5, tick: 450, name: "Normal" },
-  hard: { range: 7, near: 3, tick: 340, name: "Hard" },
+export const LEVELS: Record<string, { range: number; near: number; tick: number; beat: number; name: string }> = {
+  easy: { range: 5, near: 2, tick: 600, beat: 1.0, name: "Easy" },
+  normal: { range: 6, near: 2.5, tick: 450, beat: 0.7, name: "Normal" },
+  hard: { range: 7, near: 3, tick: 340, beat: 0.5, name: "Hard" },
 };
+/** (beat: seconds a soldier shows "?" before "!": get out of sight in time and you're not caught) */
+/** pebbles each student can throw in a game (the D key): soldiers near where it lands look that way */
+export const PEBBLES = 3;
+/** heavy rain (the teacher's switch): the soldiers see this many tiles less ahead */
+export const RAIN_SIGHT = 2;
+
+// ---- the soldiers' patrols (the same as tools/rmxp/egypt_town.rb PATROLS and EXTRA: keep them
+// matched), for the projector's map. A loop through the corners; at each corner a look around.
+export const PATROLS: [number, number][][] = [
+  [[6, 10], [40, 10]],
+  [[40, 20], [5, 20]],
+  [[5, 29], [40, 29]],
+  [[22, 5], [22, 34]],
+  [[13, 11], [13, 28]],
+  [[26, 12], [38, 12], [38, 19], [26, 19]],
+];
+export const EXTRA_PATROLS: [number, number][][] = [
+  [[25, 5], [34, 5], [34, 9], [25, 9]],
+  [[25, 27], [40, 27]],
+  [[17, 35], [28, 35]],
+];
+/** every step of a patrol: [x, y] (the same as patrol_ticks in multiplayer.rb) */
+export function patrolTicks(pts: [number, number][]): [number, number][] {
+  const out: [number, number][] = [];
+  pts.forEach(([x1, y1], i) => {
+    const [x2, y2] = pts[(i + 1) % pts.length];
+    for (let k = 0; k < 6; k++) out.push([x1, y1]);
+    let x = x1, y = y1;
+    while (!(x === x2 && y === y2)) {
+      x += Math.sign(x2 - x);
+      if (x === x2 || y1 !== y2) y += Math.sign(y2 - y);
+      if (!(x === x2 && y === y2)) out.push([x, y]);
+    }
+  });
+  return out;
+}
+/** the town's size (tiles) and the projector's picture of it */
+export const TOWN_W = 46;
+export const TOWN_H = 40;
 export const level = (k: string) => LEVELS[k] ?? LEVELS.normal;
 
 // ---- the teacher's chaos (Britain, Dec 15: "as chaotic and scary as the wolves game")
@@ -106,6 +145,8 @@ export interface EgyptFx {
   cloud: number;
   /** 3 more soldiers walking (one guards the south road) */
   extra: boolean;
+  /** heavy rain */
+  rain?: boolean;
   /** random chaos on */
   auto: boolean;
   /** the latest effect (the students' screens flash and warn) */
@@ -139,6 +180,8 @@ export interface EgyptOpts {
   wait: number;
   /** random chaos from the start */
   chaos: boolean;
+  /** heavy rain from the start */
+  rain?: boolean;
 }
 export const DEFAULT_OPTS: EgyptOpts = { min: 15, each: 3, level: "normal", penalty: 10, coins: 3, wait: 3, chaos: true };
 export const START_POINTS = 100;
@@ -173,6 +216,10 @@ export interface EgyptGame {
   /** the teacher's chaos, and the soldiers' walk */
   fx: EgyptFx;
   pace: Pace | null;
+  /** the latest pebble to land (everyone's soldiers near it look that way) */
+  noise: { id: number; x: number; y: number } | null;
+  /** how far the class got (0-100): jobs to 50, everyone in the house to 60, the road out to 100 */
+  progress: number;
   points: number;
   jobsDone: number;
   jobsGoal: number;
@@ -207,9 +254,11 @@ export interface EgyptActs {
   breakR: number;
   breakFor: number;
   breakout: { seq: number };
+  /** pebbles thrown (the latest one's landing spot) */
+  pebble: { seq: number; x: number; y: number };
   /** questions answered right / answered, and missed (question number -> times) */
   r: number;
   q: number;
   miss: Record<string, number>;
 }
-export const emptyActs = (n: string): EgyptActs => ({ ok: true, n, look: "", ready: false, done: {}, help: 0, caught: { seq: 0 }, family: { seq: 0 }, rescue: { seq: 0 }, lock: 0, breakR: 0, breakFor: 0, breakout: { seq: 0 }, r: 0, q: 0, miss: {} });
+export const emptyActs = (n: string): EgyptActs => ({ ok: true, n, look: "", ready: false, done: {}, help: 0, caught: { seq: 0 }, family: { seq: 0 }, rescue: { seq: 0 }, lock: 0, breakR: 0, breakFor: 0, breakout: { seq: 0 }, pebble: { seq: 0, x: 0, y: 0 }, r: 0, q: 0, miss: {} });

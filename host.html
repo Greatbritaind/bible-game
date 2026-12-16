@@ -402,6 +402,7 @@
                     <button id="eg-search" type="button">🔦 Search party <small>see farther, 20 sec</small></button>
                     <button id="eg-cloud" type="button">☁️ Clouds <small>darker, 15 sec</small></button>
                     <button id="eg-extra" type="button">⚔️ Send 3 more soldiers</button>
+                    <button id="eg-rain" type="button">🌧️ Heavy rain: off</button>
                     <label class="eg-auto"><input id="eg-auto" type="checkbox" /> 🎲 Random chaos <small>(a sprint, search party or clouds every 30–70 sec)</small></label>
                   </div>
                   <p id="eg-fx" class="note small"></p>
@@ -540,6 +541,9 @@
                   </label>
                   <label class="opt-row" data-for="egypt"><span class="opt-ico">🎲</span><span class="opt-txt"><b>Chaos</b><small>Random sprints, search parties and clouds. You also get buttons for these (and more soldiers) during the game.</small></span>
                     <select id="eg-chaos-opt"><option value="1" selected>Random chaos on</option><option value="0">Only when I press the buttons</option></select>
+                  </label>
+                  <label class="opt-row" data-for="egypt"><span class="opt-ico">🌧️</span><span class="opt-txt"><b>Heavy rain</b><small>Rain pours down. The soldiers see 2 tiles less. You can turn it on and off during the game too.</small></span>
+                    <select id="eg-rain-opt"><option value="0" selected>No rain</option><option value="1">Heavy rain</option></select>
                   </label>
                   <label class="opt-row" data-for="egypt"><span class="opt-ico">⏳</span><span class="opt-txt"><b>Wait after a wrong answer</b></span>
                     <select id="eg-wait"><option value="0">No wait</option><option value="3" selected>3 seconds</option><option value="5">5 seconds</option></select>

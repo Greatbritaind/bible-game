@@ -971,6 +971,10 @@ export class ClassPlay {
   onEgyptJail: () => void = () => this.gcClosed(false);
   /** a soldier just saw me (the game shows the "!") */
   onEgyptCaught: (family: boolean) => void = () => {};
+  /** the pebble button on the page (the same as the D key) */
+  egyptThrow() { this.send({ k: "egypt_throw" }); }
+  /** a pebble thrown (the D key) landed there */
+  onEgyptPebble: (x: number, y: number) => void = () => {};
   /** the action button facing a classmate (a hand-off; the card closes with gcClosed) */
   onEgyptMeet: (target: string) => void = () => this.gcClosed(false);
   /** a short note from the game (a shut door...): shown as a toast, never a message box */
@@ -992,7 +996,7 @@ export class ClassPlay {
         .filter((q) => q.q && q.c.length >= 2 && q.a >= 0 && q.a < q.c.length),
       opts: {
         min: Number(o.min) || EGYPT_OPTS.min, each: Math.max(1, Math.min(8, Number(o.each) || EGYPT_OPTS.each)), level: String(o.level ?? EGYPT_OPTS.level),
-        penalty: Math.max(0, Number(o.penalty ?? EGYPT_OPTS.penalty)), chaos: o.chaos !== false, coins: Math.max(0, Math.min(5, Number(o.coins ?? EGYPT_OPTS.coins))), wait: Math.max(0, Math.min(10, Number(o.wait ?? EGYPT_OPTS.wait))),
+        penalty: Math.max(0, Number(o.penalty ?? EGYPT_OPTS.penalty)), chaos: o.chaos !== false, rain: o.rain === true, coins: Math.max(0, Math.min(5, Number(o.coins ?? EGYPT_OPTS.coins))), wait: Math.max(0, Math.min(10, Number(o.wait ?? EGYPT_OPTS.wait))),
       },
       starts: Number(v.starts) || 0,
       ends: Number(v.ends) || 0,
@@ -1006,6 +1010,8 @@ export class ClassPlay {
       house: Number(v.house) | 0,
       pairs: obj<EgyptGame["pairs"]>(v.pairs),
       fx: { speed: 1, sprint: 0, search: 0, cloud: 0, extra: false, auto: false, last: null, ...obj<Partial<EgyptGame["fx"]>>(v.fx) },
+      noise: v.noise && typeof v.noise === "object" ? { id: Number((v.noise as Json).id) || 0, x: Number((v.noise as Json).x) | 0, y: Number((v.noise as Json).y) | 0 } : null,
+      progress: Number(v.progress) || 0,
       pace: v.pace && typeof v.pace === "object" ? { at: Number((v.pace as Json).at) || 0, steps: Number((v.pace as Json).steps) || 0, rate: Number((v.pace as Json).rate) || 0 } : null,
       points: Number(v.points) || 0,
       jobsDone: Number(v.jobsDone) | 0,
@@ -1205,6 +1211,7 @@ export class ClassPlay {
     if (k === "egypt_task") { this.onEgyptTask(String(m.station ?? "").slice(0, 60)); return; }
     if (k === "egypt_jail") { this.onEgyptJail(); return; }
     if (k === "egypt_caught") { this.onEgyptCaught(m.family === true); return; }
+    if (k === "egypt_pebble") { this.onEgyptPebble(Number(m.x) | 0, Number(m.y) | 0); return; }
     if (k === "egypt_meet") { this.onEgyptMeet(String(m.target ?? "")); return; }
     if (k === "egypt_say") { this.onEgyptSay(String(m.text ?? "").slice(0, 200)); return; }
     if (k === "egypt_near") { this.egyptNear = String(m.what ?? ""); this.onEgyptNear(); return; }

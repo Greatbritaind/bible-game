@@ -1137,3 +1137,6 @@ body.watching .fish-prompt, body.watching .wolf-jobs, body.watching .corners-pow
 /* (a sprint or a search party: a red pulse at the edges of the screen) */
 body.egypt-alarm::after { content: ""; position: fixed; inset: 0; z-index: 39; pointer-events: none; box-shadow: inset 0 0 90px 20px rgba(220, 30, 20, .55); animation: egypt-alarm 1s ease-in-out infinite alternate; }
 @keyframes egypt-alarm { from { opacity: .35; } to { opacity: 1; } }
+.egypt-pebbles { position: fixed; z-index: 42; right: 10px; bottom: 64px; display: flex; flex-direction: column; align-items: center; padding: 6px 12px; background: rgba(255, 248, 230, .93); color: #1b2347; border: 3px solid #1b2347; border-radius: 10px; box-shadow: 4px 4px 0 rgba(0,0,0,.3); cursor: pointer; font-family: inherit; }
+.egypt-pebbles b { font-size: 20px; } .egypt-pebbles small { font-size: 12px; font-weight: 700; }
+.egypt-pebbles:disabled { opacity: .55; cursor: default; }

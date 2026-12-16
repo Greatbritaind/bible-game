@@ -517,6 +517,7 @@ module RTJMP
       @queue.reject! { |q| %w[egypt_go egypt_move].include?(q["k"]) }
       @queue << m
     when "egypt_state" then egypt_state(m) if @eg_on
+    when "egypt_throw" then @eg_throw = true if @eg_on   # (the page's pebble button: thrown on the next frame)
     # the teacher's "Everyone to their seat" and the parchments switch (the Bet Midrash)
     when "sit"
       @sit_on = m["on"] ? true : false
@@ -1262,7 +1263,7 @@ module RTJMP
   # can't walk: the page says so (countdown, safe at the gate), or just spotted (waiting for the jail)
   def self.egypt_frozen?
     return false unless @eg_on && on_map? && egypt_here?
-    (@eg && (@eg["frozen"] || @eg["safe"])) || (@eg_hold_until && now < @eg_hold_until) || egypt_carding?
+    (@eg && (@eg["frozen"] || @eg["safe"])) || (@eg_hold_until && now < @eg_hold_until) || egypt_carding? || !@eg_door.nil?
   end
   # a question card is up on the page: the game keeps going behind it (everyone keeps moving), only
   # this player stands still (and no soldier spots them while they read)
@@ -1282,6 +1283,10 @@ module RTJMP
     unless same
       @eg_back = m["back"].to_i
       return
+    end
+    # a pebble landed (anyone's): the soldiers near it look that way
+    if m["noise"].is_a?(Hash) && m["noise"]["id"].to_i > (was["noise"].is_a?(Hash) ? was["noise"]["id"].to_i : 0)
+      @eg_noise = { x: m["noise"]["x"].to_i, y: m["noise"]["y"].to_i, until: now + 3.5 }
     end
     # the teacher's chaos starts: a flash, a sound, a shake
     egypt_fx(m["fxk"].to_s) if m["fx"].to_i > was["fx"].to_i && m["fxk"].to_s != ""
@@ -1356,11 +1361,20 @@ module RTJMP
     @eg_trail = nil
     @eg_near = ""
     @eg_card = nil
+    @eg_sus = {}
+    @eg_noise = nil
+    @eg_pebble = nil
+    egypt_door_reset rescue nil
+    if @eg_rained
+      ($game_screen.weather(:None, 0, 0) rescue nil)
+      @eg_rained = false
+    end
   end
 
   # to one of the town's spots ("Jail", "Jail out", "Escape start"): a few seconds nobody can spot them
   def self.run_egypt_move(to)
     return unless @eg_on && egypt_here?
+    egypt_door_reset
     x, y = wolf_spot(EGYPT_TOWN, to)
     @eg_safe_until = now + 4
     @eg_hold_until = nil
@@ -1404,18 +1418,167 @@ module RTJMP
     gh = @ghosts.values.find { |g| g.x == fx && g.y == fy }
     egypt_card({ "k" => "egypt_meet", "target" => gh.uid.to_s }) if gh
   end
-  # a house door (one of them is the family's this game): open once the jobs are done
+  # a house door: the family's (once the jobs are done) goes inside; any other time, any door is a
+  # hiding place: you step into the doorway and vanish, still watching the street
   def self.egypt_door(n = 0)
-    unless @eg && n.to_i == @eg["house"].to_i
-      return egypt_say(egypt_phase == "gather" ? "Nobody's home. Find the family's house: look for the ❗ over the door!" : "Nobody answers. Someone's asleep in there.")
-    end
-    case egypt_phase
-    when "gather"
+    if @eg && n.to_i == @eg["house"].to_i && egypt_phase == "gather"
       pbSEPlay("Door enter") rescue nil
       x, y = wolf_spot(EGYPT_HOUSE, "House in")
       teleport(EGYPT_HOUSE, x, y, 8)
-    when "escape" then egypt_say("Go! Take the family down the road out of town, to the south!")
-    else egypt_say("The door is shut. Finish your jobs first!")
+      return
+    end
+    return if @eg_door || !%w[jobs gather escape].include?(egypt_phase) || @eg["jailed"]
+    e = $game_map.events.values.find { |ev| ev.name.to_s == "House door #{n.to_i}" }
+    return unless e && $game_player.x == e.x && $game_player.y == e.y + 1
+    pbSEPlay("Door enter") rescue nil
+    @eg_door = { e: e, stage: :open_in, f: 0 }
+  end
+
+  # ---- hiding: in a hay pile (standing in it) or in a doorway. Soldiers can't see you.
+  DOOR_FRAMES = [2, 4, 6, 8]   # (doors10: closed ... open)
+  def self.egypt_in_hay?
+    return false unless on_map? && $game_map.map_id == EGYPT_TOWN
+    if @eg_hay_map != $game_map.map_id
+      @eg_hay_map = $game_map.map_id
+      @eg_hay = $game_map.events.values.select { |e| e.name.to_s.start_with?("Hide: hay") }.map { |e| [e.x, e.y] }
+    end
+    @eg_hay.include?([$game_player.x, $game_player.y])
+  end
+  def self.egypt_hidden? = egypt_in_hay? || (@eg_door && %i[walk_in close_in in open_out].include?(@eg_door[:stage]))
+  # the doorway: the door opens, you step in and vanish, it closes; press down to come out
+  def self.egypt_door_step
+    d = @eg_door
+    return unless d
+    e = d[:e]
+    d[:f] += 1
+    door = ->(i) { e.instance_variable_set(:@character_name, i.nil? ? "" : "doors10"); e.direction = DOOR_FRAMES[i] if i }
+    case d[:stage]
+    when :open_in
+      door.([d[:f] / 3, 3].min)
+      if d[:f] >= 12
+        $game_player.through = true
+        $game_player.move_up
+        d[:stage], d[:f] = :walk_in, 0
+      end
+    when :walk_in
+      $game_player.opacity = [255 - d[:f] * 30, 0].max
+      unless $game_player.moving?
+        $game_player.opacity = 0
+        d[:stage], d[:f] = :close_in, 0
+      end
+    when :close_in
+      door.([3 - d[:f] / 3, 0].max)
+      if d[:f] >= 12
+        door.(nil)
+        d[:stage], d[:f] = :in, 0
+        egypt_say("Hiding in the doorway. Press ↓ to come out.") if (@eg_door_tips = (@eg_door_tips || 0) + 1) <= 2
+      end
+    when :in
+      if (Input.trigger?(Input::DOWN) || Input.press?(Input::DOWN)) && !egypt_carding?
+        pbSEPlay("Door exit") rescue nil
+        d[:stage], d[:f] = :open_out, 0
+      end
+    when :open_out
+      door.([d[:f] / 3, 3].min)
+      if d[:f] >= 12
+        $game_player.opacity = 255
+        $game_player.turn_down
+        $game_player.move_down
+        d[:stage], d[:f] = :walk_out, 0
+      end
+    when :walk_out
+      unless $game_player.moving?
+        $game_player.through = false
+        d[:stage], d[:f] = :close_out, 0
+      end
+    when :close_out
+      door.([3 - d[:f] / 3, 0].max)
+      if d[:f] >= 12
+        door.(nil)
+        @eg_door = nil
+      end
+    end
+  end
+  # out of a doorway at once (moved somewhere by the game)
+  def self.egypt_door_reset
+    if @eg_door
+      @eg_door[:e].instance_variable_set(:@character_name, "") rescue nil
+      $game_player.opacity = 255
+      $game_player.through = false
+      @eg_door = nil
+    end
+  end
+  # in a hay pile: you see yourself faintly (the pile is drawn over you)
+  def self.update_hiding
+    want = egypt_in_hay? ? 110 : nil
+    if want
+      $game_player.opacity = want
+      @eg_dim = true
+    elsif @eg_dim
+      @eg_dim = false
+      $game_player.opacity = 255 unless @eg_door
+    end
+  end
+
+  # ---- pebbles (the D key, or the button on the page): a noise where it lands; soldiers near it look
+  def self.egypt_can_throw? = @eg_on && on_map? && $game_map.map_id == EGYPT_TOWN && @eg && @eg["pebbles"].to_i > 0 &&
+                              %w[jobs gather escape].include?(@eg["phase"].to_s) && !@eg["jailed"] && !egypt_frozen? && !@eg_door
+  def self.egypt_throw
+    return unless egypt_can_throw?
+    d = $game_player.direction
+    dx = d == 6 ? 1 : d == 4 ? -1 : 0
+    dy = d == 2 ? 1 : d == 8 ? -1 : 0
+    x, y = $game_player.x, $game_player.y
+    5.times do
+      nx, ny = x + dx, y + dy
+      break unless $game_map.valid?(nx, ny) && ($game_map.passable?(nx, ny, 0) rescue true)
+      x, y = nx, ny
+    end
+    pbSEPlay("Battle throw", 70) rescue nil
+    @eg_pebble = { from: [$game_player.screen_x, $game_player.screen_y - 24], to: [x, y], f: 0 }
+    @eg["pebbles"] = @eg["pebbles"].to_i - 1
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "egypt_pebble", "x" => x, "y" => y }))
+  end
+  # the pebble flying (a little arc), and a "*clack*" where it lands
+  def self.update_pebble
+    pb = @eg_pebble
+    if pb.nil? || !on_map? || $game_map.map_id != EGYPT_TOWN
+      @eg_pebble_sp.visible = false if @eg_pebble_sp && !@eg_pebble_sp.disposed?
+      @eg_pebble = nil
+      return
+    end
+    if @eg_pebble_sp.nil? || @eg_pebble_sp.disposed? || @eg_pebble_sp.viewport != Spriteset_Map.viewport
+      @eg_pebble_sp = Sprite.new(Spriteset_Map.viewport)
+      b = Bitmap.new(8, 8)
+      b.fill_rect(1, 1, 6, 6, Color.new(40, 36, 32))
+      b.fill_rect(2, 2, 4, 4, Color.new(170, 160, 140))
+      @eg_pebble_sp.bitmap = b
+      @eg_pebble_sp.z = 3485
+    end
+    pb[:f] += 1
+    k = pb[:f] / 18.0
+    tx = (pb[:to][0] * 32 - $game_map.display_x / 4) + 12   # (the landing tile on screen)
+    ty = (pb[:to][1] * 32 - $game_map.display_y / 4) + 12
+    fx, fy = pb[:from]
+    @eg_pebble_sp.visible = true
+    @eg_pebble_sp.x = fx + (tx - fx) * [k, 1].min
+    @eg_pebble_sp.y = fy + (ty - fy) * [k, 1].min - (Math.sin([k, 1].min * Math::PI) * 40)
+    if k >= 1
+      pbSEPlay("Player bump", 100) rescue nil if pb[:f] == 18
+      @eg_pebble = nil if k >= 1.6
+    end
+  end
+
+  # ---- heavy rain (the teacher's switch): the soldiers see less (the page sends the shorter sight)
+  def self.update_rain
+    want = @eg_on && on_map? && $game_map.map_id == EGYPT_TOWN && @eg && @eg["rain"] ? :HeavyRain : nil
+    cur = ($game_screen.weather_type rescue nil)
+    if want && cur != want
+      $game_screen.weather(:HeavyRain, 9, 0) rescue nil
+      @eg_rained = true
+    elsif !want && @eg_rained
+      $game_screen.weather(:None, 0, 0) rescue nil
+      @eg_rained = false
     end
   end
   def self.egypt_out
@@ -1440,7 +1603,7 @@ module RTJMP
       n = e.name.to_s.strip
       return "task:#{$1.sub(/\s*\(\d+\)\z/, "")}" if n =~ /\ATask: (.+)\z/
       return "jail" if n == "Jail door"
-      return "door:#{$1}" if n =~ /\AFamily door (\d+)\z/
+      return "door:#{$1}" if n =~ /\AHouse door (\d+)\z/ && !@eg_door
       return "out" if n == "House exit"
     end
     ""
@@ -1478,8 +1641,12 @@ module RTJMP
     town = on_map? && @eg_on && $game_map.map_id == EGYPT_TOWN
     unless town
       @eg_soldiers = nil
+      @eg_sus = {}
       update_family(false)
       update_alert
+      update_sus_marks
+      update_pebble
+      update_rain
       return
     end
     if @eg_soldiers.nil? || @eg_soldiers_map != $game_map.map_id
@@ -1519,34 +1686,94 @@ module RTJMP
         e.instance_variable_set(:@direction, d)
       end
     end
+    # a pebble's noise: the soldiers near it look that way for a few seconds (still walking)
+    nz = @eg_noise
+    if nz && now < nz[:until]
+      @eg_soldiers.each do |e, _|
+        ndx, ndy = nz[:x] - e.x, nz[:y] - e.y
+        next if ndx.abs + ndy.abs > 9 || (ndx == 0 && ndy == 0)
+        e.instance_variable_set(:@direction, ndx.abs >= ndy.abs ? (ndx > 0 ? 6 : 4) : (ndy > 0 ? 2 : 8))
+      end
+    end
+    if @eg_throw
+      @eg_throw = false
+      egypt_throw
+    end
+    egypt_door_step
+    update_hiding
     egypt_spot_check
     update_family(true)
     update_alert
+    update_sus_marks
+    update_pebble
+    update_rain
   end
 
   # does a soldier see the player (or, on the leader's screen, the family)? Three tiles wide straight
   # ahead (walls and houses block it), and anyone in the light of his torch, walls or not.
+  # A soldier who sees you first shows a "?" (Britain, Dec 15): get out of sight (or into hiding)
+  # before it turns into "!" and you're caught. The beat is shorter on Hard.
   def self.egypt_spot_check
-    return unless @eg && %w[jobs gather escape].include?(@eg["phase"].to_s)
-    return if @eg["jailed"] || @eg["safe"] || @eg["frozen"] || egypt_frozen?
-    return if @in_card || @busy || (@eg_safe_until && now < @eg_safe_until)
-    return if ($game_system.map_interpreter.running? rescue false) || $game_temp.message_window_showing
-    @eg_soldiers.each do |e, _|
-      next if e.instance_variable_get(:@eg_off)
-      if egypt_sees?(e, $game_player.x, $game_player.y)
-        egypt_caught(e)
-        return
+    @eg_sus ||= {}
+    ok = @eg && %w[jobs gather escape].include?(@eg["phase"].to_s) && !@eg["jailed"] && !@eg["safe"] && !@eg["frozen"] && !egypt_frozen? &&
+         !@in_card && !@busy && !(@eg_safe_until && now < @eg_safe_until) &&
+         !($game_system.map_interpreter.running? rescue false) && !$game_temp.message_window_showing
+    unless ok
+      @eg_sus.clear
+      return
+    end
+    seen = {}
+    unless egypt_hidden?
+      @eg_soldiers.each do |e, _|
+        next if e.instance_variable_get(:@eg_off)
+        seen[[e, false]] = true if egypt_sees?(e, $game_player.x, $game_player.y)
       end
     end
     # the family (only the leader's screen checks, so it counts once)
-    return unless @eg["phase"] == "escape" && @eg["leader"].to_s == @eg["me"].to_s && @eg_family
-    @eg_family.each do |_, ch|
-      @eg_soldiers.each do |e, _|
-        next if e.instance_variable_get(:@eg_off)
-        next unless egypt_sees?(e, ch.x, ch.y)
-        egypt_caught(e, true)
-        return
+    if @eg["phase"] == "escape" && @eg["leader"].to_s == @eg["me"].to_s && @eg_family
+      @eg_family.each do |_, ch|
+        @eg_soldiers.each do |e, _|
+          next if e.instance_variable_get(:@eg_off)
+          seen[[e, true]] = true if egypt_sees?(e, ch.x, ch.y)
+        end
       end
+    end
+    @eg_sus.delete_if { |k, _| !seen[k] }
+    seen.each_key do |k|
+      next if @eg_sus[k]
+      @eg_sus[k] = now
+      pbSEPlay("GUI sel cursor", 100, 60) rescue nil
+    end
+    beat = (@eg["beat"] || 0.7).to_f.clamp(0.2, 3)
+    hit = @eg_sus.find { |_, t| now - t >= beat }
+    return unless hit
+    @eg_sus.clear
+    egypt_caught(hit[0][0], hit[0][1])
+  end
+
+  # the yellow "?" over each soldier who has just noticed something
+  def self.update_sus_marks
+    @eg_sus_sp ||= {}
+    want = on_map? && $game_map.map_id == EGYPT_TOWN ? (@eg_sus || {}).keys.map(&:first).uniq : []
+    @eg_sus_sp.each { |e, sp| (sp.dispose rescue nil) unless want.include?(e) && !sp.disposed? && sp.viewport == Spriteset_Map.viewport }
+    @eg_sus_sp.delete_if { |_, sp| sp.disposed? }
+    want.each do |e|
+      sp = @eg_sus_sp[e]
+      unless sp
+        sp = Sprite.new(Spriteset_Map.viewport)
+        b = Bitmap.new(24, 32)
+        b.font.size = 28
+        b.font.bold = true
+        b.font.color = Color.new(60, 40, 0)
+        [[-2, 0], [2, 0], [0, -2], [0, 2]].each { |ox, oy| b.draw_text(ox, oy, 24, 32, "?", 1) }
+        b.font.color = Color.new(255, 214, 40)
+        b.draw_text(0, 0, 24, 32, "?", 1)
+        sp.bitmap = b
+        sp.z = 3488
+        @eg_sus_sp[e] = sp
+      end
+      sp.x = e.screen_x - 12
+      sp.y = e.screen_y - 70 + ((Graphics.frame_count / 6) % 2) * 2
     end
   end
 
@@ -2324,7 +2551,7 @@ module RTJMP
       (@mark_sprites || []).each { |sp, _| sp.dispose }
       seen = {}
       @mark_sprites = want.empty? ? [] : $game_map.events.values.filter_map do |e|
-        st = e.name.to_s =~ /\ATask:\s*(.+)/ ? $1.strip.sub(/\s*\(\d+\)\z/, "") : e.name.to_s =~ /\AMaze spot (\d+)/ ? (@maze_spots || {})[$1] : e.name.to_s =~ /\AFamily door (\d+)\z/ ? "door:#{$1}" : (e.name.to_s == "Well" ? "Draw water" : nil)
+        st = e.name.to_s =~ /\ATask:\s*(.+)/ ? $1.strip.sub(/\s*\(\d+\)\z/, "") : e.name.to_s =~ /\AMaze spot (\d+)/ ? (@maze_spots || {})[$1] : e.name.to_s =~ /\AHouse door (\d+)\z/ ? "door:#{$1}" : (e.name.to_s == "Well" ? "Draw water" : nil)
         next nil unless st && want.include?(st) && !seen[st]
         seen[st] = true
         sp = Sprite.new(Spriteset_Map.viewport)
@@ -2751,6 +2978,7 @@ module RTJMP
       Object.class_eval do
         alias_method :rtj_pbUseKeyItem, :pbUseKeyItem
         def pbUseKeyItem(*a)
+          return RTJMP.egypt_throw if RTJMP.egypt_can_throw?
           return if RTJMP.class_lobby?
           rtj_pbUseKeyItem(*a)
         end
