@@ -11,6 +11,7 @@ SET = {
     "arbel_forest":   ("left",   256, 192, 64, Image.NEAREST, 1.0),
     "nazareth_caves": ("center", 128,  96, 24, Image.BOX,     1.25),   # Britain: "more pixelated, less realistic"
     "nain_tombs":     ("center", 128,  96, 24, Image.BOX,     1.15),   # second tomb door painted out (original in orig/)
+    "zealot_hideout": (420,      128,  96, 40, Image.BOX,     1.3),    # tall picture: rows from y=420 (entrance + grass); holes painted out; 40 colors keeps the red cloth
 }
 for f in sorted(os.listdir(SRC)):
     if not f.endswith(".png"): continue
@@ -19,8 +20,15 @@ for f in sorted(os.listdir(SRC)):
     if w * 3 > h * 4:
         nw = h * 4 // 3; x = 0 if side == "left" else (w - nw) // 2; im = im.crop((x, 0, x + nw, h))
     elif w * 3 < h * 4:
-        nh = w * 3 // 4; y = (h - nh) // 2; im = im.crop((0, y, w, y + nh))
+        nh = w * 3 // 4; y = side if isinstance(side, int) else (h - nh) // 2; im = im.crop((0, y, w, y + nh))
     im = ImageEnhance.Color(im).enhance(sat)
-    small = im.resize((gw, gh), sample).quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+    small = im.resize((gw, gh), sample)
+    if n == "zealot_hideout":   # keep the rebels' red cloth red (averaging turns it brown)
+        px = small.load()
+        for yy in range(52, 68):        # only around the cloth on its stake
+            for xx in range(80, 96):
+                r, g, b = px[xx, yy]
+                if r - g > 28 and r - b > 22: px[xx, yy] = (min(255, int(r * 1.35)), int(g * 0.55), int(b * 0.55))
+    small = small.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
     small.resize((512, 384), Image.NEAREST).save(os.path.join(OUT, n + ".png"))
     print(n, f"{gw}x{gh} grid, {colors} colors")
