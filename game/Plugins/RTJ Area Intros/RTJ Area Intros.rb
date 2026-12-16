@@ -7,7 +7,8 @@
 module AreaIntro
   # map id => [picture, name, maps that count as already being there (coming from them shows nothing)]
   LIST = {
-    84 => ["arbel_forest", "Arbel Forest", [145, 146, 147]],
+    84  => ["arbel_forest",   "Arbel Forest",   [145, 146, 147]],
+    120 => ["nazareth_caves", "Nazareth Caves", [118, 119]],
   }
   HOLD = 100        # frames the picture stays up (a button press skips after the first 30)
 
