@@ -152,7 +152,12 @@ battle = [*say.("\\bAsa: You made it across the brine!", "\\bMost people end up 
 after = say.("\\bAsa: A woman from town came back from hearing that teacher.",
              "\\bHe told them, \"You are the salt of the earth.\"", "\\bSalt! Like he was talking to me.",
              "\\bHe said salt that loses its taste is good for nothing.", "\\bI can't stop thinking about it.")
-asa = with.(deep(hannah), pages: [page.(hp, gfx: ASA, dir: 2, list: battle), page.(hp, gfx: ASA, dir: 2, self_sw: "A", list: after)])
+# (anyone who beat Asa before he gave out the Good Rod gets it now)
+after = [cmd(111, 0, [12, "!$bag.has?(:GOODROD)"]),
+         *ind.(say.("\\bAsa: Wait! I never gave you my Good Rod.", "\\bSalt is no good without fish. Here!"), 1),
+         cmd(355, 1, ["pbReceiveItem(:GOODROD)"]),
+         cmd(0, 1, []), cmd(412, 0, []), *after]
+asa =with.(deep(hannah), pages: [page.(hp, gfx: ASA, dir: 2, list: battle), page.(hp, gfx: ASA, dir: 2, self_sw: "A", list: after)])
 add.(asa, "Master Asa", 56, 8)
 File.binwrite(format(File.join(D, "Map%03d.rxdata"), MAP), Marshal.dump(m))
 
