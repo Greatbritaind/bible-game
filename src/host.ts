@@ -1241,6 +1241,17 @@ $("fc-end").onclick = () => void fcFinish("Game over.");
 // ---------------------------------------------------------------- Wolves Among the Sheep
 // The game itself runs in wolfhost.ts; this is its panel on the teacher's page.
 let wolf: WolfHost | null = null;
+/** a "Remove" button on a player in a class game's list (a student who left class, etc.) */
+function kickBtn(name: string, kick: () => Promise<void>) {
+  const b = Object.assign(document.createElement("button"), { className: "kick", textContent: "🚪 Remove", title: `Take ${name} out of this game` });
+  b.onclick = (e) => {
+    e.stopPropagation();
+    if (!confirm(`Take ${name} out of this game? Their tasks won't be needed anymore, and they go back to the Bet Midrash.`)) return;
+    b.disabled = true;
+    void kick();
+  };
+  return b;
+}
 const hostDB: HostDB = {
   set: (p, v) => set(ref(db, p), v),
   get: async (p) => (await get(ref(db, p))).val(),
@@ -1296,7 +1307,10 @@ function wolfRender() {
     const r = w.roles[u];
     li.className = `${r ?? ""}${g.asleep[u] ? " asleep" : ""}`;
     const sc = w.scores[u];
-    li.textContent = `${r === "wolf" ? "🐺" : r === "sheep" ? "🐑" : "⏳"} ${w.nm(u)}${g.asleep[u] ? (g.asleep[u].body ? " 💤" : " 🚪") : ""}${sc ? ` · ✔ ${sc.r}/${sc.n}` : ""}`;
+    const out = !!g.kicked?.[u];
+    if (out) li.className += " kicked";
+    li.textContent = `${r === "wolf" ? "🐺" : r === "sheep" ? "🐑" : "⏳"} ${w.nm(u)}${out ? " · removed" : g.asleep[u] ? (g.asleep[u].body ? " 💤" : " 🚪") : ""}${sc ? ` · ✔ ${sc.r}/${sc.n}` : ""}`;
+    if (!out && g.state !== "done") li.append(kickBtn(w.nm(u), () => w.kick(u)));
     return li;
   }));
   $("wolf-log").replaceChildren(...w.log.map((x) => Object.assign(document.createElement("li"), { textContent: x })));
@@ -1414,7 +1428,9 @@ function fishRender() {
   $("fish-new").hidden = g.state !== "done";
   $("fish-board").replaceChildren(...g.board.map((r) => {
     const a = f.acts[r.u];
-    return Object.assign(document.createElement("li"), { textContent: `${r.n} · ${fmtMoney(r.e)} earned · ${SPOTS[r.spot]?.name ?? ""}${a ? ` · ✔ ${a.r}/${a.q}` : ""}` });
+    const li = Object.assign(document.createElement("li"), { textContent: `${r.n} · ${fmtMoney(r.e)} earned · ${SPOTS[r.spot]?.name ?? ""}${a ? ` · ✔ ${a.r}/${a.q}` : ""}` });
+    if (g.state !== "done") li.append(kickBtn(r.n, () => f.kick(r.u)));
+    return li;
   }));
   $("fish-missed").replaceChildren(...g.missed.map((m) => Object.assign(document.createElement("li"), { textContent: `${m.q} (missed ${m.w}×)` })));
 }
@@ -1509,7 +1525,9 @@ function egRender() {
     const mine = h.jobsOf(u);
     const done = mine.filter((j) => a?.done?.[j]).length;
     const where = g.jail[u] ? " 🔒" : g.safe[u] ? " 🛤️" : "";
-    return Object.assign(document.createElement("li"), { textContent: `${h.nm(u)}${where} · 📋 ${done}/${mine.length}${a?.help ? ` +${a.help}` : ""} · ✔ ${a?.r ?? 0}/${a?.q ?? 0}${u === g.leader && g.state === "escape" ? " · 🫏 leads" : ""}` });
+    const li = Object.assign(document.createElement("li"), { textContent: `${h.nm(u)}${where} · 📋 ${done}/${mine.length}${a?.help ? ` +${a.help}` : ""} · ✔ ${a?.r ?? 0}/${a?.q ?? 0}${u === g.leader && g.state === "escape" ? " · 🫏 leads" : ""}` });
+    if (g.state !== "done") li.append(kickBtn(h.nm(u), () => h.kick(u)));
+    return li;
   }));
   $("eg-log").replaceChildren(...h.log.map((x) => Object.assign(document.createElement("li"), { textContent: x })));
 }

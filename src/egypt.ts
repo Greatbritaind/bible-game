@@ -217,6 +217,8 @@ export interface EgyptGame {
   house: number;
   /** hand-off partners */
   pairs: Record<string, Pair>;
+  /** students the teacher took out of the game (left class, etc.): their jobs drop out, sent back */
+  kicked?: Record<string, boolean>;
   /** the teacher's chaos, and the soldiers' walk */
   fx: EgyptFx;
   pace: Pace | null;

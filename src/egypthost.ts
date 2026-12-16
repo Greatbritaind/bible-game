@@ -69,7 +69,7 @@ export class EgyptHost {
   stop() { this.stops.forEach((f) => f()); this.stops = []; this.timer(); }
 
   /** everyone in the game (a page that saved what they did) */
-  players = () => Object.keys(this.acts).filter((u) => this.acts[u]?.ok);
+  players = () => Object.keys(this.acts).filter((u) => this.acts[u]?.ok && !this.g.kicked?.[u]);
   /** ...and on the maps right now */
   present = () => this.players().filter((u) => this.spots[u] || this.db.now() - (this.lastSeen[u] ?? 0) < GONE_MS);
   private near(u: string, m: number, x: number, y: number, d: number) {
@@ -343,6 +343,25 @@ export class EgyptHost {
   async setAuto(on: boolean) {
     this.g.fx.auto = on;
     this.g.fx.next = this.db.now() + 15000;
+    await this.save(true);
+    this.onChange();
+  }
+
+  /** the teacher takes a student out (they left class...): their jobs come off the bar, they don't
+   *  count for the house or the road, a hand-off partner gets a regular job instead, and their page
+   *  sends them back */
+  async kick(u: string) {
+    const g = this.g;
+    if (g.state === "done" || g.kicked?.[u]) return;
+    g.kicked = { ...(g.kicked ?? {}), [u]: true };
+    const p = g.pairs[u];
+    if (p) { delete g.pairs[p.to]; delete g.pairs[u]; }
+    delete g.jail[u];
+    delete g.jailProg[u];
+    delete g.safe[u];
+    if (g.leader === u) g.leader = this.present().find((x) => !g.safe[x]) ?? "";
+    this.say(`🚪 ${this.nm(u)} was taken out of the game.`, false);
+    this.count();
     await this.save(true);
     this.onChange();
   }

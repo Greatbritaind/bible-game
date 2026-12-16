@@ -103,6 +103,8 @@ export interface FishGame {
   ends: number;
   /** the leaderboard (by money earned), worked out by the teacher's page */
   board: FishRow[];
+  /** students the teacher took out of the game: sent back, off the board */
+  kicked?: Record<string, boolean>;
   stats: { asked: number; right: number; caught: number; rare: { n: string; mon: string; price: number } | null };
   /** the questions missed most (question text, times missed) */
   missed: { q: string; w: number }[];

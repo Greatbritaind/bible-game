@@ -879,6 +879,9 @@ export class ClassPlay {
   }
   private wolvesState(v: Json | null) {
     this.wolfRaw = v;
+    // taken out by the teacher: this page leaves the game (back to the Bet Midrash)
+    const kicked = (v?.kicked && typeof v.kicked === "object" ? v.kicked : {}) as Record<string, boolean>;
+    if (v && kicked[this.uid]) v = null;
     const w: WolfGame | null = v && v.id ? {
       id: String(v.id),
       state: (["join", "play", "meeting", "vote", "result", "done"].includes(String(v.state)) ? v.state : "join") as WolfGame["state"],
@@ -888,7 +891,8 @@ export class ClassPlay {
       sealed: (v.sealed && typeof v.sealed === "object" ? v.sealed : {}) as Record<string, string>,
       names: (v.names && typeof v.names === "object" ? v.names : {}) as Record<string, string>,
       taken: (v.taken && typeof v.taken === "object" ? v.taken : {}) as Record<string, string>,
-      asleep: (v.asleep && typeof v.asleep === "object" ? v.asleep : {}) as WolfGame["asleep"],
+      asleep: { ...Object.fromEntries(Object.keys(kicked).map((u) => [u, { n: "", m: 0, x: 0, y: 0, s: "", body: false }])), ...(v.asleep && typeof v.asleep === "object" ? v.asleep : {}) } as WolfGame["asleep"],
+      kicked,
       fakes: (v.fakes && typeof v.fakes === "object" ? v.fakes : {}) as NonNullable<WolfGame["fakes"]>,
       snares: (v.snares && typeof v.snares === "object" ? v.snares : {}) as NonNullable<WolfGame["snares"]>,
       stuck: (v.stuck && typeof v.stuck === "object" ? v.stuck : {}) as NonNullable<WolfGame["stuck"]>,
@@ -989,6 +993,7 @@ export class ClassPlay {
   /** on the Bethlehem maps (this page's part of the game is on) */
   egyptOn = () => !!this.egyptIn;
   private egyptParse(v: Json | null) {
+    if (v && v.kicked && typeof v.kicked === "object" && (v.kicked as Json)[this.uid]) v = null;   // (taken out by the teacher)
     const o = (v?.opts ?? {}) as Json;
     const obj = <T>(x: unknown) => (x && typeof x === "object" ? x : {}) as T;
     const e: EgyptGame | null = v && v.id ? {
@@ -1011,6 +1016,7 @@ export class ClassPlay {
       leader: String(v.leader ?? ""),
       house: Number(v.house) | 0,
       pairs: obj<EgyptGame["pairs"]>(v.pairs),
+      kicked: obj<Record<string, boolean>>(v.kicked),
       fx: { speed: 1, sprint: 0, search: 0, cloud: 0, extra: false, auto: false, last: null, ...obj<Partial<EgyptGame["fx"]>>(v.fx) },
       noise: v.noise && typeof v.noise === "object" ? { id: Number((v.noise as Json).id) || 0, x: Number((v.noise as Json).x) | 0, y: Number((v.noise as Json).y) | 0 } : null,
       progress: Number(v.progress) || 0,
@@ -1077,6 +1083,7 @@ export class ClassPlay {
   private fishSeen: Record<string, number> = {};
   private fishBackTimer = 0;
   private fishState(v: Json | null) {
+    if (v && v.kicked && typeof v.kicked === "object" && (v.kicked as Json)[this.uid]) v = null;   // (taken out by the teacher)
     const o = (v?.opts ?? {}) as Json;
     const f: FishGame | null = v && v.id ? {
       id: String(v.id),

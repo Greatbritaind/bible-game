@@ -122,6 +122,8 @@ export type WolfPhase = "join" | "play" | "meeting" | "vote" | "result" | "done"
 export interface Sleeper { n: string; m: number; x: number; y: number; s: string; body: boolean }
 export interface WolfGame {
   id: string;
+  /** students the teacher took out of the game (left class, etc.): not counted, sent back */
+  kicked?: Record<string, boolean>;
   state: WolfPhase;
   map: number;
   qs: GCQ[];

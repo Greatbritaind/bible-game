@@ -123,7 +123,7 @@ export class WolfHost {
 
   // ---- who's where
   here = () => Object.keys(this.spots);
-  awake = (uid: string) => !!this.roles[uid] && !this.g.asleep[uid];
+  awake = (uid: string) => !!this.roles[uid] && !this.g.asleep[uid] && !this.g.kicked?.[uid];
   count(role: "sheep" | "wolf") { return Object.keys(this.roles).filter((u) => this.roles[u] === role && this.awake(u)).length; }
   private near(a: string, b: string, d: number) {
     const p = this.spots[a], q = this.spots[b];
@@ -154,7 +154,7 @@ export class WolfHost {
         }
       }
       if (g.state === "join") {
-        const ready = Object.keys(this.keys).filter((u) => this.spots[u] && this.g.names[u]);
+        const ready = Object.keys(this.keys).filter((u) => this.spots[u] && this.g.names[u] && !this.g.kicked?.[u]);
         const all = ready.length >= Math.max(3, this.o.expected());
         if (ready.length >= 3 && (now >= g.ends || (all && now >= g.ends - JOIN_MS + 5000))) await this.deal(ready);
         else if (now >= g.ends + 60000 && ready.length < 3) { this.say("Not enough students joined (it needs 3 or more)."); await this.finish(""); }
@@ -203,7 +203,7 @@ export class WolfHost {
 
   /** a student who joins mid-game is a sheep (their name: the one they asked for, if it's free) */
   private async lateSheep(u: string, asked: string) {
-    if (this.roles[u] || !this.keys[u]) return;
+    if (this.roles[u] || !this.keys[u] || this.g.kicked?.[u]) return;
     this.roles[u] = "sheep";
     const taken = (n: string) => Object.entries(this.g.names).some(([v, x]) => v !== u && x.toLowerCase() === n.toLowerCase());
     let n = cleanName(asked);
@@ -391,6 +391,21 @@ export class WolfHost {
   }
 
   // ---- the end
+  /** the teacher takes a student out (they left class...): a sheep's unfinished share of the work
+   *  comes off the bar, they can't vote or be voted for, and their page sends them back */
+  async kick(u: string) {
+    const g = this.g;
+    if (g.state === "done" || g.kicked?.[u]) return;
+    g.kicked = { ...(g.kicked ?? {}), [u]: true };
+    const s = this.seen[u];
+    if (this.roles[u] === "sheep" && g.tasksGoal) g.tasksGoal = Math.max(g.tasksDone, g.tasksGoal - Math.max(0, BAR_EACH - Math.min(BAR_EACH, s?.tasks.size ?? 0)));
+    delete this.votes[u];
+    this.say(`🚪 ${this.nm(u)} was taken out of the game.`);
+    await this.write();
+    if (g.state !== "join") await this.checkWin();
+    this.onChange();
+  }
+
   private async checkWin(): Promise<boolean> {
     const g = this.g;
     if (g.state === "join" || g.state === "done") return false;

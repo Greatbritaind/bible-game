@@ -42,6 +42,14 @@ export class FishHost {
   stop() { this.stops.forEach((f) => f()); this.stops = []; this.timer(); }
 
   nm = (u: string) => String(this.acts[u]?.n ?? "?");
+  /** the teacher takes a student out of the game: off the board, and their page sends them back */
+  async kick(u: string) {
+    if (this.g.state === "done" || this.g.kicked?.[u]) return;
+    this.g.kicked = { ...(this.g.kicked ?? {}), [u]: true };
+    this.work();
+    await this.write();
+    this.onChange();
+  }
 
   /** the leaderboard and class stats from everyone's saved games */
   private work() {
@@ -50,7 +58,7 @@ export class FishHost {
     let rare: FishGame["stats"]["rare"] = null;
     const missedBy: Record<number, number> = {};
     for (const [u, a] of Object.entries(this.acts)) {
-      if (!a || typeof a !== "object") continue;
+      if (!a || typeof a !== "object" || this.g.kicked?.[u]) continue;
       const spot = Math.max(0, SPOTS.findIndex((s) => s.map === Number(a.spot)));
       const best = a.best && typeof a.best === "object" ? a.best : null;
       rows.push({ u, n: String(a.n ?? "?").slice(0, 20), e: Number(a.earned) || 0, spot, best: best ? String(best.id) : "" });
