@@ -11,6 +11,7 @@ SET = {
     "arbel_forest":   ("left",   256, 192, 64, Image.NEAREST, 1.0),
     "nazareth_caves": ("center", 128,  96, 24, Image.BOX,     1.25),   # Britain: "more pixelated, less realistic"
     "nain_tombs":     ("center", 128,  96, 24, Image.BOX,     1.15),   # second tomb door painted out (original in orig/)
+    "tabor_trail":    ("center", 128,  96, 48, Image.BOX,     1.1),    # 48 colors keeps the white clouds and blue stream; flowers kept red below
     "zealot_hideout": (420,      128,  96, 40, Image.BOX,     1.3),    # tall picture: rows from y=420 (entrance + grass); holes painted out; 40 colors keeps the red cloth
 }
 FLIP = {"nazareth_caves"}   # mirrored left-right (Britain, Dec 15)
@@ -30,6 +31,12 @@ for f in sorted(os.listdir(SRC)):
             for xx in range(80, 96):
                 r, g, b = px[xx, yy]
                 if r - g > 28 and r - b > 22: px[xx, yy] = (min(255, int(r * 1.35)), int(g * 0.55), int(b * 0.55))
+    if n == "tabor_trail":       # the red wildflowers turn brown when averaged: push them back to red
+        px = small.load()
+        for yy in range(gh):
+            for xx in range(gw):
+                r, g, b = px[xx, yy]
+                if r > 120 and g < r * 0.56 and b < r * 0.5: px[xx, yy] = (min(255, int(r * 1.3)), int(g * 0.6), int(b * 0.5))   # flowers, not brown trunks
     small = small.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
     if n in FLIP: small = small.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     small.resize((512, 384), Image.NEAREST).save(os.path.join(OUT, n + ".png"))

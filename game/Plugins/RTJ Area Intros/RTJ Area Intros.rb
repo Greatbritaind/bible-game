@@ -10,6 +10,7 @@ module AreaIntro
     84  => ["arbel_forest",   "Arbel Forest",   [145, 146, 147]],
     120 => ["nazareth_caves", "Nazareth Caves", [118, 119]],
     132 => ["nain_tombs",     "Nain Tombs",     []],
+    134 => ["tabor_trail",    "Tabor Trail",    []],   # from Nain (Route 2 joins it by walking, no intro)
     145 => ["zealot_hideout", "Zealot Hideout", [146, 147]],
   }
   HOLD = 100        # frames the picture stays up (a button press skips after the first 30)
