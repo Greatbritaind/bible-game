@@ -970,7 +970,11 @@ export class ClassPlay {
   onEgyptTask: (station: string) => void = () => this.gcClosed(false);
   onEgyptJail: () => void = () => this.gcClosed(false);
   /** a soldier just saw me (the game shows the "!") */
-  onEgyptCaught: () => void = () => {};
+  onEgyptCaught: (family: boolean) => void = () => {};
+  /** the action button facing a classmate (a hand-off; the card closes with gcClosed) */
+  onEgyptMeet: (target: string) => void = () => this.gcClosed(false);
+  /** a short note from the game (a shut door...): shown as a toast, never a message box */
+  onEgyptSay: (text: string) => void = () => {};
   /** what the action button would do here (for the prompt box) */
   egyptNear = "";
   onEgyptNear: () => void = () => {};
@@ -995,9 +999,12 @@ export class ClassPlay {
       names: obj<Record<string, string>>(v.names),
       looks: obj<Record<string, string>>(v.looks),
       jail: obj<Record<string, number>>(v.jail),
+      jailProg: obj<Record<string, number>>(v.jailProg),
       back: obj<Record<string, number>>(v.back),
       safe: obj<Record<string, boolean>>(v.safe),
       leader: String(v.leader ?? ""),
+      house: Number(v.house) | 0,
+      pairs: obj<EgyptGame["pairs"]>(v.pairs),
       points: Number(v.points) || 0,
       jobsDone: Number(v.jobsDone) | 0,
       jobsGoal: Number(v.jobsGoal) | 0,
@@ -1195,7 +1202,9 @@ export class ClassPlay {
     if (k === "fish_arrive") { this.onFishArrive(Number(m.map) | 0); return; }
     if (k === "egypt_task") { this.onEgyptTask(String(m.station ?? "").slice(0, 60)); return; }
     if (k === "egypt_jail") { this.onEgyptJail(); return; }
-    if (k === "egypt_caught") { this.onEgyptCaught(); return; }
+    if (k === "egypt_caught") { this.onEgyptCaught(m.family === true); return; }
+    if (k === "egypt_meet") { this.onEgyptMeet(String(m.target ?? "")); return; }
+    if (k === "egypt_say") { this.onEgyptSay(String(m.text ?? "").slice(0, 200)); return; }
     if (k === "egypt_near") { this.egyptNear = String(m.what ?? ""); this.onEgyptNear(); return; }
     if (k === "locker_open") { this.onLockerOpen(); return; }
     if (k === "locker") {

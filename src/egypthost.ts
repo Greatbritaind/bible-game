@@ -4,7 +4,7 @@
 import { every } from "./ticker";
 import type { GCQuestion as GCQ } from "./mp";
 import type { HostDB } from "./wolfhost";
-import { COUNTDOWN_MS, EGYPT_HOUSE, EGYPT_MAPS, EGYPT_TOWN, EXIT, HELP_MAX, JAIL_DOOR, JAIL_MAX_MS, START_POINTS, jobsFor, type EgyptActs, type EgyptGame, type EgyptOpts } from "./egypt";
+import { COUNTDOWN_MS, EGYPT_HOUSE, EGYPT_MAPS, EGYPT_TOWN, EXIT, HELP_MAX, HOUSES, ITEMS, JAIL_DOOR, START_POINTS, myJobs, type EgyptActs, type EgyptGame, type EgyptOpts } from "./egypt";
 
 type Spot = { m?: number; x?: number; y?: number; s?: string; n?: string; t?: number };
 const JOIN_MS = 45000;      // the longest the class waits on the character screen
@@ -17,7 +17,7 @@ export class EgyptHost {
   log: string[] = [];
   private byMap: Record<number, Record<string, Spot>> = {};
   private lastSeen: Record<string, number> = {};
-  private seen: Record<string, { caught: number; rescue: number }> = {};
+  private seen: Record<string, { caught: number; rescue: number; breakout: number; family: number }> = {};
   private stops: (() => void)[] = [];
   private timer: () => void = () => {};
   private sent = "";
@@ -26,17 +26,17 @@ export class EgyptHost {
   constructor(private db: HostDB, private code: string, qs: GCQ[], opts: EgyptOpts, private expected: () => number = () => 0) {
     const now = db.now();
     this.g = {
-      id: now.toString(36), state: "join", qs, opts, starts: now + JOIN_MS, ends: 0, names: {}, looks: {}, jail: {}, back: {}, safe: {},
-      leader: "", points: START_POINTS, jobsDone: 0, jobsGoal: 0, inHouse: 0, here: 0, caught: 0, winner: "", news: [],
+      id: now.toString(36), state: "join", qs, opts, starts: now + JOIN_MS, ends: 0, names: {}, looks: {}, jail: {}, jailProg: {}, back: {}, safe: {},
+      leader: "", house: Math.floor(Math.random() * HOUSES), pairs: {}, points: START_POINTS, jobsDone: 0, jobsGoal: 0, inHouse: 0, here: 0, caught: 0, winner: "", news: [],
     };
   }
   /** the teacher's page was reopened during a game: carry on (what everyone already did counts as seen) */
   static async resume(db: HostDB, code: string, saved: EgyptGame): Promise<EgyptHost> {
     const h = new EgyptHost(db, code, saved.qs ?? [], saved.opts);
     const { k: _k, t: _t, dur: _d, ...g } = saved as EgyptGame & { k?: string; t?: number; dur?: number };
-    h.g = { ...h.g, ...g, names: g.names ?? {}, looks: g.looks ?? {}, jail: g.jail ?? {}, back: g.back ?? {}, safe: g.safe ?? {}, news: Array.isArray(g.news) ? g.news : [] };
+    h.g = { ...h.g, ...g, names: g.names ?? {}, looks: g.looks ?? {}, jail: g.jail ?? {}, jailProg: g.jailProg ?? {}, pairs: g.pairs ?? {}, back: g.back ?? {}, safe: g.safe ?? {}, news: Array.isArray(g.news) ? g.news : [] };
     const acts = ((await db.get(`sessions/${code}/answers/ea_${h.g.id}`)) ?? {}) as Record<string, EgyptActs>;
-    for (const [u, a] of Object.entries(acts)) h.seen[u] = { caught: Number(a?.caught?.seq) | 0, rescue: Number(a?.rescue?.seq) | 0 };
+    for (const [u, a] of Object.entries(acts)) h.seen[u] = { caught: Number(a?.caught?.seq) | 0, rescue: Number(a?.rescue?.seq) | 0, breakout: Number(a?.breakout?.seq) | 0, family: Number(a?.family?.seq) | 0 };
     h.say("(The teacher's page was reopened: the game picked back up.)");
     return h;
   }
@@ -73,7 +73,20 @@ export class EgyptHost {
     const p = this.spots[u];
     return !!p && Number(p.m) === m && Math.abs(Number(p.x) - x) + Math.abs(Number(p.y) - y) <= d;
   }
-  jobsOf = (u: string) => jobsFor(this.g.id, u, this.g.opts.each);
+  jobsOf = (u: string) => myJobs(this.g, u);
+  /** hand-off partners: pairs of students (each pair gets an item to pass); a late joiner is paired
+   *  with whoever is left over */
+  private pairUp() {
+    const g = this.g;
+    if (g.opts.each < 2) return;
+    const free = this.players().filter((u) => !g.pairs[u]).sort(() => Math.random() - 0.5);
+    while (free.length >= 2) {
+      const a = free.pop()!, b = free.pop()!;
+      const item = Math.floor(Math.random() * ITEMS.length);
+      g.pairs[a] = { to: b, item, give: true };
+      g.pairs[b] = { to: a, item, give: false };
+    }
+  }
 
   // ---- what the students did
   private onActs(all: Record<string, EgyptActs>) {
@@ -84,7 +97,18 @@ export class EgyptHost {
       if (!a?.ok) continue;
       if (a.n && g.names[u] !== String(a.n).slice(0, 20)) g.names[u] = String(a.n).slice(0, 20);
       if (typeof a.look === "string" && g.looks[u] !== a.look) g.looks[u] = a.look.slice(0, 64);
-      const s = (this.seen[u] ??= { caught: 0, rescue: 0 });
+      const s = (this.seen[u] ??= { caught: 0, rescue: 0, breakout: 0, family: 0 });
+      // the family was seen (on the leader's screen): back to the house, and points lost
+      const f = Number(a.family?.seq) | 0;
+      if (f > s.family) {
+        s.family = f;
+        if (g.state === "escape" && now >= g.starts && u === g.leader && !g.safe[u]) {
+          g.back[u] = (g.back[u] ?? 0) + 1;
+          g.caught++;
+          g.points = Math.max(0, g.points - g.opts.penalty);
+          this.say(`🚨 A soldier saw the family! Back to the house. −${g.opts.penalty} points`);
+        }
+      }
       // spotted by a soldier
       const c = Number(a.caught?.seq) | 0;
       if (c > s.caught) {
@@ -101,15 +125,30 @@ export class EgyptHost {
           this.say(`🚨 A soldier saw ${this.nm(u)}! Back to the house. −${g.opts.penalty} points`);
         }
       }
-      // picked the jail's lock (a right answer at the gate): everyone inside is free
+      // 3 right answers at the gate: one friend out, picked at random (no favorites)
       const r = Number(a.rescue?.seq) | 0;
       if (r > s.rescue) {
+        const n = r - s.rescue;
         s.rescue = r;
-        const inside = Object.keys(g.jail);
-        if (inside.length && !g.jail[u] && g.state !== "done" && this.near(u, EGYPT_TOWN, JAIL_DOOR[0], JAIL_DOOR[1], 3)) {
-          g.jail = {};
-          this.say(`🔓 ${this.nm(u)} opened the jail! Free: ${inside.map(this.nm).join(", ")}`);
+        for (let i = 0; i < n; i++) {
+          const inside = Object.keys(g.jail);
+          if (!inside.length || g.jail[u] || g.state === "done" || !this.near(u, EGYPT_TOWN, JAIL_DOOR[0], JAIL_DOOR[1], 3)) break;
+          const out = inside[Math.floor(Math.random() * inside.length)];
+          delete g.jail[out];
+          delete g.jailProg[out];
+          this.say(`🔓 ${this.nm(u)} picked the lock! ${this.nm(out)} is free.`);
         }
+      }
+      // 30 right answers from inside: broke out
+      const b = Number(a.breakout?.seq) | 0;
+      if (b > s.breakout) {
+        s.breakout = b;
+        if (g.jail[u]) { delete g.jail[u]; delete g.jailProg[u]; this.say(`💪 ${this.nm(u)} broke out of jail!`); }
+      }
+      // how close each one inside is to breaking out (the projector shows it)
+      if (g.jail[u]) {
+        const p = Number(a.breakFor) === g.jail[u] ? Number(a.breakR) | 0 : 0;
+        if ((g.jailProg[u] ?? 0) !== p) g.jailProg[u] = p;
       }
     }
     this.count();
@@ -150,6 +189,7 @@ export class EgyptHost {
       const all = ready.length > 0 && ready.length >= Math.max(1, this.expected(), this.players().length);
       if (ready.length && (now >= g.starts || all)) {
         g.state = "jobs";
+        this.pairUp();
         g.starts = now + COUNTDOWN_MS;
         g.ends = g.starts + g.opts.min * 60000;
         this.say(`🌙 The night begins. ${this.players().length} students. Do your jobs without being seen!`);
@@ -160,8 +200,7 @@ export class EgyptHost {
       }
     } else {
       if (now >= g.ends) { await this.finish("time"); return; }
-      // the guard falls asleep: nobody stays in jail forever
-      for (const [u, t] of Object.entries(g.jail)) if (now - t >= JAIL_MAX_MS) { delete g.jail[u]; this.say(`💤 The guard fell asleep. ${this.nm(u)} slipped out of jail!`); }
+      if (g.state === "jobs") this.pairUp();
       this.count();
       const here = this.present();
       const inHouse = here.filter((u) => Number(this.spots[u]?.m) === EGYPT_HOUSE);
@@ -170,10 +209,12 @@ export class EgyptHost {
       if (g.state === "jobs" && g.jobsDone >= g.jobsGoal && this.players().length) {
         g.state = "gather";
         g.jail = {};
-        this.say("✅ The family is ready! Everyone go to the family's house (top left).");
+        g.jailProg = {};
+        this.say("✅ The family is ready! Find their house: look for the ❗ over the door. Everyone inside!");
       } else if (g.state === "gather" && here.length && inHouse.length >= here.length) {
         g.state = "escape";
         g.jail = {};
+        g.jailProg = {};
         g.leader = here[Math.floor(Math.random() * here.length)];
         g.starts = now + COUNTDOWN_MS;
         this.say(`🏃 Time to go! ${this.nm(g.leader)} leads the family. Take them down the road to the south!`);
@@ -223,6 +264,7 @@ export class EgyptHost {
   async freeAll() {
     if (!Object.keys(this.g.jail).length) return;
     this.g.jail = {};
+    this.g.jailProg = {};
     this.say("🔓 Your teacher opened the jail.");
     await this.save(true);
     this.onChange();

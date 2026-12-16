@@ -8,7 +8,7 @@
 # houses, well and market tents, sand streets, a log-fence jail yard, a donkey pen, trees all around
 # and the road out at the bottom.
 # Events the game looks for by name (src/ruby/multiplayer.rb, "Escape to Egypt"):
-#   "Start" (lobby), "Escape start" (outside the family's door), "Jail" (inside the jail yard),
+#   "Start" (lobby), "Family door N" + "Escape start N" (7 houses: one is the family's each game), "Jail" (inside the jail yard),
 #   "Jail out", "Jail door" (RTJMP.egypt_jail), "Family door" (RTJMP.egypt_door),
 #   "Task: <job>" (RTJMP.egypt_task), "Torch N" (N tiles of light),
 #   "Soldier N|x,y x,y ..." (Herod's soldiers: the patrol path, a loop through those corners)
@@ -169,11 +169,16 @@ g[38, 33, 2] = GOODS
 fix_autos(g, 0)
 
 # events
-ev["Start"] = [22, 20]
-ev["Escape start"] = [7, 8]
-ev["Family door"] = [7, 7, nil, script: "RTJMP.egypt_door"]
+ev["Start"] = [19, 14]     # (off the streets: no soldier walks by)
+# the family's house: a different one each game (the teacher's page picks; src/egypt.ts HOUSES has
+# the same list). Each has its door and the spot outside it where the escape starts.
+FAMILY_DOORS = [[7, 7], [16, 9], [36, 9], [6, 17], [36, 25], [6, 26], [27, 26]]
+FAMILY_DOORS.each_with_index do |(x, y), i|
+  ev["Family door #{i}"] = [x, y, nil, script: "RTJMP.egypt_door(#{i})"]
+  ev["Escape start #{i}"] = [x, y + 1]
+end
 ev["Jail"] = [32, 15]
-ev["Jail out"] = [32, 20]
+ev["Jail out"] = [25, 22]  # (off the streets too)
 ev["Jail door"] = [32, 18, nil, script: "RTJMP.egypt_jail", tile: FENCE[:h]]
 TASKS = {
   "Fill the waterskins" => [[16, 17], [17, 17], [18, 17]],   # (the well's front)
@@ -228,7 +233,7 @@ def mk_event(id, name, x, y, sprite = nil, o = {})
     setv(pg, list: list + [cmd(0, 0, [])])
   end
   setv(pg, list: [cmd(355, 0, [o[:script]]), cmd(0, 0, [])]) if o[:script]
-  setv(pg, trigger: 1) if o[:touch]
+  setv(pg, trigger: 1, through: false) if o[:touch]   # (bumping into the doormat's edge works, like the house's own exit)
   # task spots on the ground (a tent's front, the well) are touched from beside them; ones on a
   # prop (the goods, the jug) block it
   setv(pg, through: false) if o[:job] && (sprite || [[29, 27], [38, 33], [39, 33], [18, 27]].include?([x, y]))

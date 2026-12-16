@@ -82,3 +82,5 @@ html, body { margin: 0; height: 100%; background: #1b2347; color: #fff8e6; font-
 .pj-eg-skin { display: block; width: 80px; height: 120px; image-rendering: pixelated; background-repeat: no-repeat; }
 .pj-jail-empty { margin: auto; font-size: clamp(18px, 2vw, 32px); color: #c9c0b4; }
 .pj-jail-note { margin: 1.4vh 0 0; font-size: clamp(15px, 1.6vw, 26px); font-weight: 700; color: #fff8e6; }
+.pj-jail-prog { font-size: clamp(12px, 1.2vw, 20px); font-weight: 700; color: #f2b33d; background: rgba(0,0,0,.6); padding: 1px 6px; border-radius: 6px; position: relative; z-index: 1; }
+.pj-jail-kid span { position: relative; z-index: 1; }

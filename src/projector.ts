@@ -249,6 +249,7 @@ function renderEgypt(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
   const names: Record<string, string> = g.names ?? {};
   const looks: Record<string, string> = g.looks ?? {};
   const jail: Record<string, number> = g.jail ?? {};
+  const prog: Record<string, number> = g.jailProg ?? {};
   const safe: Record<string, boolean> = g.safe ?? {};
   const t = now();
   if (g.state === "join") {
@@ -302,13 +303,13 @@ function renderEgypt(body: HTMLElement, title: HTMLElement, time: HTMLElement) {
   const who = Object.keys(jail).sort((a, b) => Number(jail[a]) - Number(jail[b]));
   for (const u of who) {
     const d = el("div", "pj-jail-kid");
-    d.append(skinPic(String(looks[u] ?? "")), el("span", "", String(names[u] ?? "?")));
+    d.append(skinPic(String(looks[u] ?? "")), el("span", "", String(names[u] ?? "?")), el("small", "pj-jail-prog", `💪 ${Number(prog[u]) || 0}/30`));
     inside.append(d);
   }
   if (!who.length) inside.append(el("p", "pj-jail-empty", g.state === "jobs" ? "Empty! Keep it that way." : "Empty"));
   inside.append(el("div", "pj-jail-bars"));
   cell.append(inside);
-  if (who.length) cell.append(el("p", "pj-jail-note", "Answer a question at the jail gate to set them free!"));
+  if (who.length) cell.append(el("p", "pj-jail-note", "Friends: 3 right answers at the gate frees one (random). Inside: 30 right answers to break out!"));
   const grid = el("div", "pj-eg");
   grid.append(left2, cell);
   body.replaceChildren(grid);
@@ -431,7 +432,7 @@ if (demo) {
   }
   if (demo === "egypt") {
     egypt = { id: "d", state: "jobs", names: { a: "Zena", b: "Eli", c: "Miriam", d: "Gad", e: "Levi" }, looks: { a: "NPC Tirzah", b: "Trainer_SHEPHERD", c: "NPC Miriam" },
-      jail: { b: t - 20000, c: t - 5000 }, safe: {}, jobsDone: 9, jobsGoal: 15, points: 100, starts: t - 60000, ends: t + 540000, here: 5, inHouse: 0,
+      jail: { b: t - 20000, c: t - 5000 }, jailProg: { b: 12, c: 3 }, safe: {}, jobsDone: 9, jobsGoal: 15, points: 100, starts: t - 60000, ends: t + 540000, here: 5, inHouse: 0,
       news: [[t, "🚨 A soldier caught Miriam! (jail)"], [t - 15000, "🚨 A soldier caught Eli! (jail)"], [t - 60000, "🌙 The night begins. 5 students. Do your jobs without being seen!"]], t };
   }
   if (demo === "corners") {

@@ -6,8 +6,8 @@
 //    up to takes you to the jail yard.
 //  - 1. Jobs: each student has a few jobs around town to get the family ready (fill the waterskins,
 //    buy bread...). A job is a review question: answer it right to do it. The class bar fills up.
-//    Anyone in jail waits for a friend: answer a question at the jail gate to pick the lock and free
-//    everyone inside.
+//    Jail (Britain, Dec 15): a friend at the gate frees one person (picked at random, no favorites)
+//    for every 3 right answers; someone inside can break out alone with 30 right answers at the gate.
 //  - 2. When the bar is full, everyone meets in the family's house (map 169).
 //  - 3. When everyone is inside, the escape: the family follows one student (the leader) and the
 //    whole class walks them out the south road. Anyone spotted now goes back to the family's door
@@ -39,6 +39,27 @@ export const JOBS: { name: string; e: string; place: string }[] = [
   { name: "Hide the gifts", e: "🎁", place: "the jar by the south houses" },
 ];
 export const jobInfo = (name: string) => JOBS.find((j) => j.name === name);
+/** the hand-off job (Britain, Dec 15): two classmates meet up; each answers a question to pass the
+ *  item (each one's own job is done when they answer right next to the other) */
+export const HANDOFF = "handoff";
+export const ITEMS: { e: string; name: string }[] = [
+  { e: "🍞", name: "the bread" }, { e: "💧", name: "a waterskin" }, { e: "🧺", name: "a blanket" },
+  { e: "🪔", name: "the lamp" }, { e: "🌴", name: "the figs" }, { e: "👡", name: "the sandals" },
+];
+export interface Pair { to: string; item: number; give: boolean }
+/** this student's jobs in this game: the jobs around town, and the hand-off if they have a partner */
+export function myJobs(g: { id: string; opts: { each: number }; pairs?: Record<string, Pair> }, uid: string): string[] {
+  const p = g.pairs?.[uid];
+  const n = Math.max(1, g.opts.each - (p ? 1 : 0));
+  return p ? [...jobsFor(g.id, uid, n), HANDOFF] : jobsFor(g.id, uid, n);
+}
+/** the hand-off job's words ("Give the bread to Zena" / "Get the bread from Eli") */
+export function handoffText(p: Pair, name: string) {
+  const it = ITEMS[p.item % ITEMS.length];
+  return `${it.e} ${p.give ? `Give ${it.name} to ${name}` : `Get ${it.name} from ${name}`}`;
+}
+/** the family's house: one of these doors, a different one each game (tools/rmxp/egypt_town.rb) */
+export const HOUSES = 7;
 /** this student's jobs (the same on every screen) */
 export function jobsFor(gameId: string, uid: string, n: number): string[] {
   let seed = 11;
@@ -50,16 +71,18 @@ export function jobsFor(gameId: string, uid: string, n: number): string[] {
 export const HELP_MAX = 4;
 /** the countdown before the soldiers start walking */
 export const COUNTDOWN_MS = 5000;
-/** nobody stays in jail longer than this (the guard falls asleep), so the game never gets stuck */
-export const JAIL_MAX_MS = 90000;
+/** right answers at the gate to let one friend out (picked at random), and to break out alone */
+export const RESCUE_RIGHT = 3;
+export const BREAKOUT_RIGHT = 30;
 /** the coins for getting the family out (each student) */
 export const WIN_COINS = 20;
 
-/** how hard the soldiers are: how far they see (tiles), how fast they walk (ms a step) */
-export const LEVELS: Record<string, { range: number; tick: number; name: string }> = {
-  easy: { range: 3, tick: 600, name: "Easy" },
-  normal: { range: 4, tick: 450, name: "Normal" },
-  hard: { range: 5, tick: 340, name: "Hard" },
+/** how hard the soldiers are: how far they see ahead (tiles, 3 wide), the light around them (tiles:
+ *  anyone in it is seen), how fast they walk (ms a step) */
+export const LEVELS: Record<string, { range: number; near: number; tick: number; name: string }> = {
+  easy: { range: 5, near: 2, tick: 600, name: "Easy" },
+  normal: { range: 6, near: 2.5, tick: 450, name: "Normal" },
+  hard: { range: 7, near: 3, tick: 340, name: "Hard" },
 };
 export const level = (k: string) => LEVELS[k] ?? LEVELS.normal;
 /** how far each student sees in the dark (tiles) */
@@ -96,12 +119,18 @@ export interface EgyptGame {
   looks: Record<string, string>;
   /** in jail since */
   jail: Record<string, number>;
+  /** right answers toward breaking out (only for those in jail) */
+  jailProg: Record<string, number>;
   /** times each one was sent back to the family's door (on the way out) */
   back: Record<string, number>;
   /** out the south road */
   safe: Record<string, boolean>;
   /** the student the family follows */
   leader: string;
+  /** the family's house this game (0..HOUSES-1) */
+  house: number;
+  /** hand-off partners */
+  pairs: Record<string, Pair>;
   points: number;
   jobsDone: number;
   jobsGoal: number;
@@ -126,10 +155,19 @@ export interface EgyptActs {
   /** helping jobs after their own */
   help: number;
   caught: { seq: number };
+  /** the leader's screen saw a soldier spot the family */
+  family: { seq: number };
+  /** every RESCUE_RIGHT right answers at the gate: one more (lets one friend out) */
   rescue: { seq: number };
+  /** right answers at the gate toward the next friend let out */
+  lock: number;
+  /** in jail: right answers toward breaking out, for the stay that began then (jail time) */
+  breakR: number;
+  breakFor: number;
+  breakout: { seq: number };
   /** questions answered right / answered, and missed (question number -> times) */
   r: number;
   q: number;
   miss: Record<string, number>;
 }
-export const emptyActs = (n: string): EgyptActs => ({ ok: true, n, look: "", ready: false, done: {}, help: 0, caught: { seq: 0 }, rescue: { seq: 0 }, r: 0, q: 0, miss: {} });
+export const emptyActs = (n: string): EgyptActs => ({ ok: true, n, look: "", ready: false, done: {}, help: 0, caught: { seq: 0 }, family: { seq: 0 }, rescue: { seq: 0 }, lock: 0, breakR: 0, breakFor: 0, breakout: { seq: 0 }, r: 0, q: 0, miss: {} });

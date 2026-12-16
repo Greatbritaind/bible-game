@@ -187,7 +187,10 @@ module RTJMP
     if @active && Input.trigger?(Input::USE) && @fish_on && fish_here? && !@fish_near.to_s.empty? && safe? && !@rod_out
       fish_use(@fish_near)
     elsif @active && Input.trigger?(Input::USE) && (safe? || (@wolf_on && wolf_here? && !@busy && RTJAutoSave.safe?(true)))
-      @wolf_on && wolf_here? ? wolf_action : talk_to_classmate
+      if @eg_on && egypt_here? then egypt_meet
+      elsif @wolf_on && wolf_here? then wolf_action
+      else talk_to_classmate
+      end
     end
   rescue StandardError => e
     puts "[mp] #{e.class}: #{e.message} #{e.backtrace&.first}" if $__debug
@@ -550,7 +553,11 @@ module RTJMP
       @queue.reject! { |q| q["k"] == "hold" || q["k"] == "free" }
       @queue << (m["k"] == "free" && waiting ? waiting.merge("free" => true) : m)
     when "gc_closed"
-      if @in_card
+      if @eg_card && !@in_card
+        # an Escape to Egypt card closed (the game kept going behind it): free to walk again
+        @eg_card = nil
+        @eg_safe_until = [@eg_safe_until.to_f, now + 2].max
+      elsif @in_card
         @gc_closed = m
       else
         # a class game card that opened by itself (Feed the 5,000, Boats) closed: its coins
@@ -1255,7 +1262,14 @@ module RTJMP
   # can't walk: the page says so (countdown, safe at the gate), or just spotted (waiting for the jail)
   def self.egypt_frozen?
     return false unless @eg_on && on_map? && egypt_here?
-    (@eg && (@eg["frozen"] || @eg["safe"])) || (@eg_hold_until && now < @eg_hold_until)
+    (@eg && (@eg["frozen"] || @eg["safe"])) || (@eg_hold_until && now < @eg_hold_until) || egypt_carding?
+  end
+  # a question card is up on the page: the game keeps going behind it (everyone keeps moving), only
+  # this player stands still (and no soldier spots them while they read)
+  def self.egypt_carding? = !@eg_card.nil? && now - @eg_card < 180
+  def self.egypt_card(msg)
+    @eg_card = now
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump(msg))
   end
 
   def self.egypt_state(m)
@@ -1278,12 +1292,13 @@ module RTJMP
     # the way out: everyone from the house to the family's door
     if m["phase"] == "escape" && was["phase"] != "escape"
       @eg_trail = nil
-      @queue << { "k" => "egypt_move", "to" => "Escape start" }
+      @queue << { "k" => "egypt_move", "to" => "Escape start #{m["house"].to_i}" }
     end
     # spotted on the way out: back to the family's door
     if m["back"].to_i > @eg_back.to_i
       @eg_back = m["back"].to_i
-      @queue << { "k" => "egypt_move", "to" => "Escape start" }
+      @eg_trail = nil
+      @queue << { "k" => "egypt_move", "to" => "Escape start #{m["house"].to_i}" }
     end
   end
 
@@ -1299,6 +1314,7 @@ module RTJMP
     end
     pbSEPlay("GUI sel decision") rescue nil
     x, y = wolf_spot(EGYPT_TOWN, "Start")
+    @eg_safe_until = now + 6   # (just arrived: a moment before a soldier can spot them)
     teleport(EGYPT_TOWN, x, y, 2)
   end
 
@@ -1318,6 +1334,7 @@ module RTJMP
     @eg_hold_until = nil
     @eg_trail = nil
     @eg_near = ""
+    @eg_card = nil
   end
 
   # to one of the town's spots ("Jail", "Jail out", "Escape start"): a few seconds nobody can spot them
@@ -1345,30 +1362,46 @@ module RTJMP
   end
 
   # ---- the map's events (tools/rmxp/egypt_town.rb)
+  # a short note on the page (a toast that goes away by itself): no message boxes in this game
+  def self.egypt_say(text)
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "egypt_say", "text" => text }))
+  end
   def self.egypt_task(name)
-    return pbMessage(_INTL("A quiet corner of Bethlehem.")) unless @active && @eg_on && egypt_here?
-    open_card({ "k" => "egypt_task", "station" => name.to_s })
+    return unless @active && @eg_on && egypt_here? && !egypt_carding?
+    egypt_card({ "k" => "egypt_task", "station" => name.to_s })
   end
   def self.egypt_jail
-    return pbMessage(_INTL("The jail gate is locked.")) unless @active && @eg_on && egypt_here?
-    open_card({ "k" => "egypt_jail" })
+    return unless @active && @eg_on && egypt_here? && !egypt_carding?
+    egypt_card({ "k" => "egypt_jail" })
   end
-  # the family's front door: open once the jobs are done
-  def self.egypt_door
+  # the action button facing a classmate: a hand-off (the page decides)
+  def self.egypt_meet
+    return if egypt_carding? || egypt_frozen?
+    d = $game_player.direction
+    fx = $game_player.x + (d == 6 ? 1 : d == 4 ? -1 : 0)
+    fy = $game_player.y + (d == 2 ? 1 : d == 8 ? -1 : 0)
+    gh = @ghosts.values.find { |g| g.x == fx && g.y == fy }
+    egypt_card({ "k" => "egypt_meet", "target" => gh.uid.to_s }) if gh
+  end
+  # a house door (one of them is the family's this game): open once the jobs are done
+  def self.egypt_door(n = 0)
+    unless @eg && n.to_i == @eg["house"].to_i
+      return egypt_say(egypt_phase == "gather" ? "Nobody's home. Find the family's house: look for the ❗ over the door!" : "Nobody answers. Someone's asleep in there.")
+    end
     case egypt_phase
     when "gather"
       pbSEPlay("Door enter") rescue nil
       x, y = wolf_spot(EGYPT_HOUSE, "House in")
       teleport(EGYPT_HOUSE, x, y, 8)
-    when "escape" then pbMessage(_INTL("Go! Take the family down the road\nout of town, to the south!"))
-    else pbMessage(_INTL("The door is shut.\nFinish your jobs first!"))
+    when "escape" then egypt_say("Go! Take the family down the road out of town, to the south!")
+    else egypt_say("The door is shut. Finish your jobs first!")
     end
   end
   def self.egypt_out
     if egypt_phase == "gather"
-      pbMessage(_INTL("Stay here with the family.\nWait for everyone to come."))
+      egypt_say("Stay here with the family. Wait for everyone to come.")
     else
-      x, y = wolf_spot(EGYPT_TOWN, "Escape start")
+      x, y = wolf_spot(EGYPT_TOWN, "Escape start #{@eg ? @eg["house"].to_i : 0}")
       teleport(EGYPT_TOWN, x, y, 2)
     end
   end
@@ -1379,12 +1412,14 @@ module RTJMP
     d = $game_player.direction
     fx = $game_player.x + (d == 6 ? 1 : d == 4 ? -1 : 0)
     fy = $game_player.y + (d == 2 ? 1 : d == 8 ? -1 : 0)
+    gh = @ghosts.values.find { |g| g.x == fx && g.y == fy }
+    return "player:#{gh.uid}" if gh
     $game_map.events.each_value do |e|
       next unless e.x == fx && e.y == fy
       n = e.name.to_s.strip
       return "task:#{$1.sub(/\s*\(\d+\)\z/, "")}" if n =~ /\ATask: (.+)\z/
       return "jail" if n == "Jail door"
-      return "door" if n == "Family door"
+      return "door:#{$1}" if n =~ /\AFamily door (\d+)\z/
       return "out" if n == "House exit"
     end
     ""
@@ -1458,42 +1493,55 @@ module RTJMP
     update_alert
   end
 
-  # does a soldier see the player? (only while the game is on and they're out and about)
+  # does a soldier see the player (or, on the leader's screen, the family)? Three tiles wide straight
+  # ahead (walls and houses block it), and anyone in the light of his torch, walls or not.
   def self.egypt_spot_check
     return unless @eg && %w[jobs gather escape].include?(@eg["phase"].to_s)
     return if @eg["jailed"] || @eg["safe"] || @eg["frozen"] || egypt_frozen?
     return if @in_card || @busy || (@eg_safe_until && now < @eg_safe_until)
     return if ($game_system.map_interpreter.running? rescue false) || $game_temp.message_window_showing
-    range = @eg["range"].to_i.clamp(1, 8)
-    px, py = $game_player.x, $game_player.y
     @eg_soldiers.each do |e, _|
-      dx = e.direction == 6 ? 1 : e.direction == 4 ? -1 : 0
-      dy = e.direction == 2 ? 1 : e.direction == 8 ? -1 : 0
-      seen = (px - e.x).abs + (py - e.y).abs <= 1
-      unless seen
-        (1..range).each do |k|
-          tx, ty = e.x + dx * k, e.y + dy * k
-          if tx == px && ty == py
-            seen = true
-            break
-          end
-          break unless $game_map.valid?(tx, ty) && ($game_map.passable?(tx, ty, 0) rescue true)
-        end
+      if egypt_sees?(e, $game_player.x, $game_player.y)
+        egypt_caught(e)
+        return
       end
-      next unless seen
-      egypt_caught(e)
-      return
+    end
+    # the family (only the leader's screen checks, so it counts once)
+    return unless @eg["phase"] == "escape" && @eg["leader"].to_s == @eg["me"].to_s && @eg_family
+    @eg_family.each do |_, ch|
+      @eg_soldiers.each do |e, _|
+        next unless egypt_sees?(e, ch.x, ch.y)
+        egypt_caught(e, true)
+        return
+      end
     end
   end
 
-  def self.egypt_caught(e)
+  def self.egypt_sees?(e, px, py)
+    near = (@eg["near"] || 2.5).to_f.clamp(1, 5)
+    return true if Math.hypot(px - e.x, py - e.y) <= near
+    range = @eg["range"].to_i.clamp(1, 10)
+    dx = e.direction == 6 ? 1 : e.direction == 4 ? -1 : 0
+    dy = e.direction == 2 ? 1 : e.direction == 8 ? -1 : 0
+    (-1..1).each do |side|
+      sx, sy = dy != 0 ? side : 0, dx != 0 ? side : 0   # (the lanes beside the middle one)
+      (1..range).each do |k|
+        tx, ty = e.x + dx * k + sx, e.y + dy * k + sy
+        return true if tx == px && ty == py
+        break unless $game_map.valid?(tx, ty) && ($game_map.passable?(tx, ty, 0) rescue true)
+      end
+    end
+    false
+  end
+
+  def self.egypt_caught(e, family = false)
     @eg_hold_until = now + 4
     @eg_safe_until = now + 6
     e.turn_toward_player rescue nil
     @eg_alert = [e, 70]
     $game_screen.start_flash(Color.new(255, 70, 50, 150), 14) rescue nil
     pbSEPlay("GUI sel buzzer") rescue nil
-    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "egypt_caught", "by" => e.name.to_s[/\ASoldier \d+/].to_s }))
+    RGSSRuntime.call(:mp_cmd, RTJTrade::JSON_LITE.dump({ "k" => "egypt_caught", "family" => family, "by" => e.name.to_s[/\ASoldier \d+/].to_s }))
   end
 
   # the red "!" over the soldier who saw them
@@ -2203,7 +2251,9 @@ module RTJMP
     end
     (@torches || []).each { |e, n| out << [e.screen_x, e.screen_y - 16, n * 32 + 16] }
     # Escape to Egypt: Herod's soldiers carry torches (seen from far off)
-    (@eg_soldiers || []).each { |e, _| out << [e.screen_x, e.screen_y - 16, 2 * 32 + 16] } if @eg_on && $game_map.map_id == EGYPT_TOWN
+    # (as far as they see all around: anyone in the light is seen)
+    tr = ((@eg && @eg["near"] ? @eg["near"].to_f : 2.5) * 32 + 16).round
+    (@eg_soldiers || []).each { |e, _| out << [e.screen_x, e.screen_y - 16, tr] } if @eg_on && $game_map.map_id == EGYPT_TOWN
     out
   end
 
@@ -2241,7 +2291,7 @@ module RTJMP
       (@mark_sprites || []).each { |sp, _| sp.dispose }
       seen = {}
       @mark_sprites = want.empty? ? [] : $game_map.events.values.filter_map do |e|
-        st = e.name.to_s =~ /\ATask:\s*(.+)/ ? $1.strip.sub(/\s*\(\d+\)\z/, "") : e.name.to_s =~ /\AMaze spot (\d+)/ ? (@maze_spots || {})[$1] : (e.name.to_s == "Well" ? "Draw water" : nil)
+        st = e.name.to_s =~ /\ATask:\s*(.+)/ ? $1.strip.sub(/\s*\(\d+\)\z/, "") : e.name.to_s =~ /\AMaze spot (\d+)/ ? (@maze_spots || {})[$1] : e.name.to_s =~ /\AFamily door (\d+)\z/ ? "door:#{$1}" : (e.name.to_s == "Well" ? "Draw water" : nil)
         next nil unless st && want.include?(st) && !seen[st]
         seen[st] = true
         sp = Sprite.new(Spriteset_Map.viewport)
@@ -2371,7 +2421,7 @@ module RTJMP
   # free: joining a class that was already let go: start in the Game Corner with the door open
   def self.run_hold(free = false)
     # in a Four Corners or Wolves game (a late joiner is sent straight in): they go back to the Game Corner after it
-    if $game_map.map_id == FC_MAP || (@wolf_on && wolf_here?) || (@fish_on && fish_here?)
+    if $game_map.map_id == FC_MAP || (@wolf_on && wolf_here?) || (@fish_on && fish_here?) || (@eg_on && egypt_here?)
       self.gc_return ||= GC_OUTSIDE
       self.gc_released = free
       return
