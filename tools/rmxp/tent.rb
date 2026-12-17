@@ -11,7 +11,8 @@ tss.each do |ts|
   next unless ts && iv(ts, :tileset_name) == "Outside"
   { passages: nil, priorities: nil, terrain_tags: nil }.each_key do |k|
     t = iv(ts, k); a = t.d[20..].unpack("s<*")
-    a += [0] * (n - a.size) if a.size < n
+    next if a.size >= n   # (already there: keep Britain's own walk / on-top settings from the editor)
+    a += [0] * (n - a.size)
     ROWS.times { |r| COLS.times { |c| a[384 + (ROW + r) * 8 + c] = (k == :passages ? 15 : 0) } }
     t.d = [1, a.size, 1, 1, a.size].pack("l<5") + a.pack("s<*")
   end
