@@ -1,0 +1,88 @@
+# Route 7 quarry: working Pokémon and the quarry boss (build sheet, Dec 17).
+#   Machoke carry blocks between the cliff face and the stone sled, Tauros waits harnessed to the sled,
+#   Numel paces in front of the kilns, and the quarry boss watches by the sled.
+#   A spot left nil isn't built yet (waiting for Britain to paint/mark it).
+# Usage: ruby tools/rmxp/route7_quarry.rb game      (re-runnable: replaces the events it makes; run after route7_kilns.rb)
+require_relative "stubs"
+D = "game/Data"; MAP = 170; SW_KILNS = 95
+
+# ---- where things go (x, y)
+NUMEL = [24, 55]          # in front of the kilns (off the chute paths, which are above them); paces 2 left and back
+CLIFF = nil               # the tile in front of the cliff face where Machoke picks up blocks
+SLED = nil                # the tile the Machoke walk back to (beside the sled); the Machoke path runs straight up to CLIFF
+TAUROS = nil              # in front of the sled, [x, y, facing]
+BOSS = nil                # near the sled, [x, y, facing]
+
+def set(o, h) = h.each { |k, v| o.instance_variable_set(:"@#{k}", v) } && o
+def dup(o) = Marshal.load(Marshal.dump(o))
+def mapfile(id) = File.join(D, format("Map%03d.rxdata", id))
+def load_map(id) = Marshal.load(File.binread(mapfile(id)))
+$tmpl_event = iv(load_map(156), :events).values.find { |e| iv(e, :name) == "Seal House sign" }
+$cmd0 = iv(iv($tmpl_event, :pages)[0], :list)[0]
+$mv0 = iv(iv(iv($tmpl_event, :pages)[0], :move_route), :list).last
+def cmd(code, ind, prm) = set(dup($cmd0), code: code, indent: ind, parameters: prm)
+def scr(s, i = 0) = cmd(355, i, [s])
+def boxes(lines) = lines.flat_map { |l| l.split(/\s*▸\s*/) }
+def talk(name, *lines) = boxes(lines).each_with_index.map { |t, n| cmd(101, 0, [n == 0 ? "\\b#{name}: #{t}" : "\\b#{t}"]) }
+def narr(*lines) = boxes(lines).map { |t| cmd(101, 0, [t]) }
+def cry(sp, *lines) = [scr("Pokemon.play_cry(:#{sp})"), *narr(*lines)]
+MV = { down: 1, left: 2, right: 3, up: 4, wait: 15, turn_down: 16, turn_left: 17, turn_right: 18, turn_up: 19 }
+def mv(k, *prm) = set(dup($mv0), code: MV[k], parameters: prm)
+def route(*steps) = steps.flat_map { |k, n| %i[wait].include?(k) ? [mv(k, n)] : [mv(k)] * (n || 1) } + [dup($mv0)]
+
+DIRS = { down: 2, left: 4, right: 6, up: 8 }
+def page(list, char: "", dir: :down, sw: nil, moves: nil, speed: 3, freq: 3, step: false, fix: false)
+  pg = dup(iv($tmpl_event, :pages)[0])
+  c = iv(pg, :condition)
+  set(c, switch1_valid: !!sw, switch2_valid: false, variable_valid: false, self_switch_valid: false)
+  set(c, switch1_id: sw) if sw
+  set(iv(pg, :graphic), character_name: char, character_hue: 0, direction: DIRS[dir], pattern: 0, tile_id: 0, opacity: 255, blend_type: 0)
+  mr = iv(pg, :move_route); set(mr, repeat: true, skippable: true, list: moves || [dup($mv0)])
+  set(pg, move_type: moves ? 3 : 0, move_speed: speed, move_frequency: freq, walk_anime: true, step_anime: step,
+          direction_fix: fix, through: false, always_on_top: false, trigger: 0, list: list + [cmd(0, 0, [])])
+end
+
+m = load_map(MAP)
+evs = iv(m, :events)
+# (an event keeps its id when rebuilt, so saved self switches still point at it)
+old_ids = evs.select { |_, e| iv(e, :name) =~ /\A(Machoke \d|Tauros|Numel|Quarry boss)\z/ }.to_h { |id, e| [iv(e, :name), id] }
+evs.delete_if { |_, e| iv(e, :name) =~ /\A(Machoke \d|Tauros|Numel|Quarry boss)\z/ }
+add = ->(name, x, y, pages) { id = old_ids[name] || ((evs.keys + old_ids.values).max || 0) + 1; evs[id] = set(dup($tmpl_event), id: id, name: name, x: x, y: y, pages: pages); id }
+built = []
+
+if NUMEL
+  pace = route([:left, 2], [:wait, 40], [:turn_up], [:wait, 40], [:right, 2], [:wait, 40], [:turn_up], [:wait, 40])
+  cold = cry(:NUMEL, "Numel is curled up by the cold kilns. ▸ It's waiting for a fire.")
+  warm = cry(:NUMEL, "Numel is warming itself by the kiln. ▸ The fire inside its hump never goes out.")
+  add.("Numel", *NUMEL, [page(cold, char: "Followers/NUMEL", dir: :up, moves: pace, speed: 2, freq: 3, step: true),
+                         page(warm, char: "Followers/NUMEL", dir: :up, sw: SW_KILNS, moves: deep = pace.map { |c| dup(c) }, speed: 2, freq: 3, step: true)])
+  built << "Numel #{NUMEL.join(",")}"
+end
+
+if CLIFF && SLED
+  n = SLED[1] - CLIFF[1]
+  carry = cry(:MACHOKE, "Machoke is carrying a block ▸ bigger than you are!")
+  walk = route([:up, n], [:wait, 30], [:turn_down], [:down, n], [:wait, 30], [:turn_up])
+  add.("Machoke 1", *SLED, [page(carry, char: "Followers/MACHOKE", dir: :up, moves: walk, speed: 3, freq: 4)])
+  # the second one starts at the cliff face, going the other way (so they don't move in step)
+  walk2 = route([:down, n], [:wait, 30], [:turn_up], [:up, n], [:wait, 30], [:turn_down])
+  add.("Machoke 2", *CLIFF, [page(carry, char: "Followers/MACHOKE", dir: :down, moves: walk2, speed: 3, freq: 4)])
+  built << "Machoke #{CLIFF.join(",")} <-> #{SLED.join(",")}"
+end
+if TAUROS
+  add.("Tauros", TAUROS[0], TAUROS[1], [page(cry(:TAUROS, "Tauros is harnessed to the stone sled. ▸ It's waiting for the load."),
+                                             char: "Followers/TAUROS", dir: TAUROS[2], step: true, fix: true)])
+  built << "Tauros #{TAUROS.first(2).join(",")}"
+end
+if BOSS
+  add.("Quarry boss", BOSS[0], BOSS[1], [page(talk("Quarry boss", "Herod wants his palace done by spring. ▸ We cut stone from sunup to sundown.",
+                                                     "See those wedges in the rock? ▸ We pound them in, then pour water on them.",
+                                                     "The wood swells, and the stone cracks loose. ▸ Machoke does the carrying.",
+                                                     "Half the men here didn't choose this work. ▸ Herod's men brought them from all over Galilee."),
+                                                char: "Man 2", dir: BOSS[2])])
+  built << "Quarry boss #{BOSS.first(2).join(",")}"
+end
+File.binwrite(mapfile(MAP), Marshal.dump(m))
+sf = File.join(D, "System.rxdata"); sys = Marshal.load(File.binread(sf))
+set(sys, magic_number: iv(sys, :magic_number) + 1); File.binwrite(sf, Marshal.dump(sys))
+puts "Route 7 quarry: #{built.join("; ")}"

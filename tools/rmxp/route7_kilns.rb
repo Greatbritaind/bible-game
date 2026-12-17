@@ -49,8 +49,10 @@ end
 
 m = load_map(MAP)
 evs = iv(m, :events)
+# (an event keeps its id when rebuilt, so saved self switches still point at it)
+old_ids = evs.select { |_, e| iv(e, :name) =~ /\AKiln (fire|chute) \d\z|\AKiln Master\z/ }.to_h { |id, e| [iv(e, :name), id] }
 evs.delete_if { |_, e| iv(e, :name) =~ /\AKiln (fire|chute) \d\z|\AKiln Master\z/ }
-add = ->(name, x, y, pages) { id = (evs.keys.max || 0) + 1; evs[id] = set(dup($tmpl_event), id: id, name: name, x: x, y: y, pages: pages); id }
+add = ->(name, x, y, pages) { id = old_ids[name] || ((evs.keys + old_ids.values).max || 0) + 1; evs[id] = set(dup($tmpl_event), id: id, name: name, x: x, y: y, pages: pages); id }
 
 # ---- the fires (nothing until lit)
 fire = KILNS.to_h { |n, x| [n, add.("Kiln fire #{n}", x, FIRE_Y, [page([]), page([], char: "Kiln_fire", ss: "A", step: true, fix: true, through: true)])] }
@@ -103,7 +105,8 @@ p2 = iff(0, "$game_switches[#{SW_KILNS}]",
                      ->(j) { talk(j, NAME, "Still stuck? All right, here's a hint.", *hint) },
                      ->(j) { talk(j, NAME, "Still cold? Keep trying! ▸ Watch which fires catch.") }) })
 p3 = talk(0, NAME, "Those fires will burn for days. ▸ Thanks to you, the builders get their lime.",
-          "The teacher came by here once. ▸ He said a wise man builds his house on rock.")
+          "The teacher came by here once. ▸ He said a wise man builds his house on rock.",
+          "My Numel keeps the coals hot all night. ▸ Better than any bellows.")
 add.(NAME, *MASTER, [page(p1, char: "trainer_HIKER"), page(p2, char: "trainer_HIKER", ss: "A"), page(p3, char: "trainer_HIKER", ss: "B")])
 File.binwrite(mapfile(MAP), Marshal.dump(m))
 
