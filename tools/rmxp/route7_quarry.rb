@@ -9,10 +9,10 @@ D = "game/Data"; MAP = 170; SW_KILNS = 95
 # ---- where things go (x, y)
 NUMEL = [24, 55]          # in front of the kilns (off the chute paths, which are above them); paces 2 left and back
 # The Machoke walk straight up and down a column, from the cliff face (top) to the sled (bottom).
-# Claude's picks (Britain will paint around them): the north wall of the big pit, east side, beside the
-# stairs; the sled 2 tiles wide at (19-20, 26), Tauros in front of it facing south (toward Tiberias).
-MACHOKES = [[20, 21, 25, :bottom], [19, 21, 25, :top]]   # [x, top y (at the cliff face), bottom y (at the sled), starts at]
-TAUROS = [20, 27, :down]  # in front of the sled, [x, y, facing]
+# The big pit, east side, beside the stairs: Britain's boulders at the cliff face (18-20, 20-21), her cart
+# with a boulder on it at (19-20, 28), two Tauros side by side in front of it facing south (toward Tiberias).
+MACHOKES = [[20, 22, 27, :bottom], [19, 22, 27, :top]]   # [x, top y (at the cliff face), bottom y (at the cart), starts at]
+TAUROS = [[20, 29, :down], [19, 29, :down]]   # in front of the cart, [x, y, facing]
 BOSS = [18, 24, :right]   # near the sled, watching the Machoke, [x, y, facing]
 
 def set(o, h) = h.each { |k, v| o.instance_variable_set(:"@#{k}", v) } && o
@@ -47,8 +47,8 @@ end
 m = load_map(MAP)
 evs = iv(m, :events)
 # (an event keeps its id when rebuilt, so saved self switches still point at it)
-old_ids = evs.select { |_, e| iv(e, :name) =~ /\A(Machoke \d|Tauros|Numel|Quarry boss)\z/ }.to_h { |id, e| [iv(e, :name), id] }
-evs.delete_if { |_, e| iv(e, :name) =~ /\A(Machoke \d|Tauros|Numel|Quarry boss)\z/ }
+old_ids = evs.select { |_, e| iv(e, :name) =~ /\A(Machoke \d|Tauros( \d)?|Numel|Quarry boss)\z/ }.to_h { |id, e| [iv(e, :name), id] }
+evs.delete_if { |_, e| iv(e, :name) =~ /\A(Machoke \d|Tauros( \d)?|Numel|Quarry boss)\z/ }
 add = ->(name, x, y, pages) { id = old_ids[name] || ((evs.keys + old_ids.values).max || 0) + 1; evs[id] = set(dup($tmpl_event), id: id, name: name, x: x, y: y, pages: pages); id }
 built = []
 
@@ -71,10 +71,10 @@ MACHOKES.each_with_index do |(x, top, bottom, start), i|
        [page(carry, char: "Followers/MACHOKE", dir: start == :bottom ? :up : :down, moves: walk, speed: 3, freq: 4)])
   built << "Machoke #{i + 1} #{x},#{top}-#{bottom}"
 end
-if TAUROS
-  add.("Tauros", TAUROS[0], TAUROS[1], [page(cry(:TAUROS, "Tauros is harnessed to the stone sled. ▸ It's waiting for the load."),
-                                             char: "Followers/TAUROS", dir: TAUROS[2], step: true, fix: true)])
-  built << "Tauros #{TAUROS.first(2).join(",")}"
+TAUROS.each_with_index do |(x, y, dir), i|
+  add.("Tauros #{i + 1}", x, y, [page(cry(:TAUROS, "Tauros is harnessed to the stone cart. ▸ It's waiting for the load."),
+                                      char: "Followers/TAUROS", dir: dir, step: true, fix: true)])
+  built << "Tauros #{i + 1} #{x},#{y}"
 end
 if BOSS
   add.("Quarry boss", BOSS[0], BOSS[1], [page(talk("Quarry boss", "Herod wants his palace done by spring. ▸ We cut stone from sunup to sundown.",
