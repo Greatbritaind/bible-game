@@ -14,7 +14,7 @@ D = "game/Data"; P = "game/PBS"; MAP = 170
 V_KILN = 40; V_TALKS = 41; SW_KILNS = 95
 KILNS = { 1 => 20, 2 => 23, 3 => 26 }   # kiln number (left to right) => its middle column
 ORDER = [2, 3, 1]
-CHUTE_Y = 49; FIRE_Y = 54; MASTER = [24, 45]
+CHUTE_Y = 51; FIRE_Y = 54; MASTER = [24, 45]
 
 def set(o, h) = h.each { |k, v| o.instance_variable_set(:"@#{k}", v) } && o
 def dup(o) = Marshal.load(Marshal.dump(o))
@@ -56,7 +56,7 @@ add = ->(name, x, y, pages) { id = (evs.keys.max || 0) + 1; evs[id] = set(dup($t
 fire = KILNS.to_h { |n, x| [n, add.("Kiln fire #{n}", x, FIRE_Y, [page([]), page([], char: "Kiln_fire", ss: "A", step: true, fix: true, through: true)])] }
 all_out = fire.values.map { |e| "$game_self_switches[[#{MAP}, #{e}, \"A\"]] = false" }.join("; ")
 
-# ---- the chutes (on the cliff just below the bottom of each notch; face down and press the button)
+# ---- the chutes (just below the bottom of each notch, right above the kiln; face down and press the button)
 KILNS.each do |n, x|
   lit = "$game_self_switches[[#{MAP}, #{fire[n]}, \"A\"]]"
   right = ->(i) {
