@@ -507,3 +507,7 @@ GoodRod
     45,POLIWAG,18,22
     30,LOTAD,18,22
     25,SURSKIT,18,22
+#-------------------------------
+[170] # Route 7
+RockSmash,50
+    100,GRAVELER,27,29
