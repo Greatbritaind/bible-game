@@ -1,5 +1,6 @@
 # Workers' camp tent (Britain, Dec 17): a canvas tent, 7 x 5 tiles, in Outside rows 682-686, cols 0-6.
-# Her picture doubled to the tileset's pixel size (so its door is one tile wide), bottom-aligned, with the
+# Her picture recolored to the game's warmer browns with a dark outline (#2c1a0e), doubled to the tileset's
+# pixel size (so its door is one tile wide), bottom-aligned, with the
 # door in the middle column (3). All 35 tiles are solid. Paint it on layer 2. Re-runnable (tables only; the
 # picture was pasted into Graphics/Tilesets/Outside.png).
 require_relative "stubs"
