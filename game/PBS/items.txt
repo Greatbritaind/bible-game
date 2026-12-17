@@ -6643,3 +6643,11 @@ Pocket = 8
 Price = 0
 Flags = KeyItem
 Description = Bread, oil and salted fish, packed for the teacher's group.
+#-------------------------------
+[COALBAG]
+Name = Bag of Coal
+NamePlural = Bags of Coal
+Pocket = 8
+Price = 0
+Flags = KeyItem
+Description = Coal from the Kiln Master. Drop it down a kiln's chute to start the fire.
