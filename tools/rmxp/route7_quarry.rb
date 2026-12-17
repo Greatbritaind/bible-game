@@ -8,10 +8,12 @@ D = "game/Data"; MAP = 170; SW_KILNS = 95
 
 # ---- where things go (x, y)
 NUMEL = [24, 55]          # in front of the kilns (off the chute paths, which are above them); paces 2 left and back
-CLIFF = nil               # the tile in front of the cliff face where Machoke picks up blocks
-SLED = nil                # the tile the Machoke walk back to (beside the sled); the Machoke path runs straight up to CLIFF
-TAUROS = nil              # in front of the sled, [x, y, facing]
-BOSS = nil                # near the sled, [x, y, facing]
+# The Machoke walk straight up and down a column, from the cliff face (top) to the sled (bottom).
+# Claude's picks (Britain will paint around them): the north wall of the big pit, east side, beside the
+# stairs; the sled 2 tiles wide at (19-20, 26), Tauros in front of it facing south (toward Tiberias).
+MACHOKES = [[20, 21, 25, :bottom], [19, 21, 25, :top]]   # [x, top y (at the cliff face), bottom y (at the sled), starts at]
+TAUROS = [20, 27, :down]  # in front of the sled, [x, y, facing]
+BOSS = [18, 24, :right]   # near the sled, watching the Machoke, [x, y, facing]
 
 def set(o, h) = h.each { |k, v| o.instance_variable_set(:"@#{k}", v) } && o
 def dup(o) = Marshal.load(Marshal.dump(o))
@@ -59,15 +61,15 @@ if NUMEL
   built << "Numel #{NUMEL.join(",")}"
 end
 
-if CLIFF && SLED
-  n = SLED[1] - CLIFF[1]
+MACHOKES.each_with_index do |(x, top, bottom, start), i|
+  n = bottom - top
   carry = cry(:MACHOKE, "Machoke is carrying a block ▸ bigger than you are!")
-  walk = route([:up, n], [:wait, 30], [:turn_down], [:down, n], [:wait, 30], [:turn_up])
-  add.("Machoke 1", *SLED, [page(carry, char: "Followers/MACHOKE", dir: :up, moves: walk, speed: 3, freq: 4)])
-  # the second one starts at the cliff face, going the other way (so they don't move in step)
-  walk2 = route([:down, n], [:wait, 30], [:turn_up], [:up, n], [:wait, 30], [:turn_down])
-  add.("Machoke 2", *CLIFF, [page(carry, char: "Followers/MACHOKE", dir: :down, moves: walk2, speed: 3, freq: 4)])
-  built << "Machoke #{CLIFF.join(",")} <-> #{SLED.join(",")}"
+  # (they start at opposite ends, so they don't move in step)
+  walk = start == :bottom ? route([:up, n], [:wait, 30], [:turn_down], [:down, n], [:wait, 30], [:turn_up])
+                          : route([:down, n], [:wait, 30], [:turn_up], [:up, n], [:wait, 30], [:turn_down])
+  add.("Machoke #{i + 1}", x, start == :bottom ? bottom : top,
+       [page(carry, char: "Followers/MACHOKE", dir: start == :bottom ? :up : :down, moves: walk, speed: 3, freq: 4)])
+  built << "Machoke #{i + 1} #{x},#{top}-#{bottom}"
 end
 if TAUROS
   add.("Tauros", TAUROS[0], TAUROS[1], [page(cry(:TAUROS, "Tauros is harnessed to the stone sled. ▸ It's waiting for the load."),
