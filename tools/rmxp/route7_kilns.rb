@@ -85,29 +85,51 @@ KILNS.each do |n, x|
   add.("Kiln chute #{n}", x, CHUTE_Y, [page(list)])
 end
 
-# ---- the Kiln Master
+# ---- the Kiln Master (one page; self switch A = gave the coal, B = gave the prize)
+#   "Whitewash the Graves" (tools/rmxp/route7_graves.rb): while that quest is on (switch 96 on, 97 off) he
+#   mentions the lime, and once the kilns are lit he hands over the Lime Bucket.
 NAME = "Kiln Master"
+SW_GRAVES = 96; SW_GRAVES_DONE = 97
+QUEST = "$game_switches[#{SW_GRAVES}] && !$game_switches[#{SW_GRAVES_DONE}]"
+say = ->(i, named, *lines) { named ? talk(i, NAME, *lines) : more(i, *lines) }
 hint = ["Start in the middle. ▸ Next, the side where the sun comes up. ▸ Last, the side where the sun goes down."]
-p1 = talk(0, NAME, "Welcome to the quarry! ▸ We bake limestone in these kilns.",
-          "The heat turns it into lime. ▸ Builders mix lime into plaster.",
-          "But my fires keep going out. ▸ There's a trick to starting them.", "Here, take this bag of coal.") +
-     [scr("pbReceiveItem(:COALBAG)")] +
-     more(0, "Walk down to the ledges above the kilns. ▸ Drop the coal down the chutes.",
-          "But the order matters! ▸ One wrong kiln, and every fire goes out.",
-          "Figure out the trick. ▸ Light all three, and I'll give you a prize!") +
-     [cmd(123, 0, ["A", 0])]
-p2 = iff(0, "$game_switches[#{SW_KILNS}]",
-         ->(i) { talk(i, NAME, "You did it! Listen to them roar! ▸ Here's your prize, just like I promised.") +
-                 [scr("pbReceiveItem(:FIRESTONE)", i)] +
-                 more(i, "A Fire Stone can make some Pokémon evolve. ▸ Use it well!") + [cmd(123, i, ["B", 0])] },
-         ->(i) { [cmd(122, i, [V_TALKS, V_TALKS, 1, 0, 1])] +   # (one more time asked)
-                 iff(i, "$game_variables[#{V_TALKS}] >= 2",
-                     ->(j) { talk(j, NAME, "Still stuck? All right, here's a hint.", *hint) },
-                     ->(j) { talk(j, NAME, "Still cold? Keep trying! ▸ Watch which fires catch.") }) })
-p3 = talk(0, NAME, "Those fires will burn for days. ▸ Thanks to you, the builders get their lime.",
-          "The teacher came by here once. ▸ He said a wise man builds his house on rock.",
-          "My Numel keeps the coals hot all night. ▸ Better than any bellows.")
-add.(NAME, *MASTER, [page(p1, char: "trainer_HIKER"), page(p2, char: "trainer_HIKER", ss: "A"), page(p3, char: "trainer_HIKER", ss: "B")])
+# (for the graves: cold kilns first)
+cold = ->(i, rest) { iff(i, QUEST, ->(j) { talk(j, NAME, "Lime? My kilns are cold! ▸ Help me light them, and I'll give you all you want.") + rest.(j, false) },
+                                   ->(j) { rest.(j, true) }) }
+first = ->(i, named) {
+  say.(i, named, "Welcome to the quarry! ▸ We bake limestone in these kilns.",
+       "The heat turns it into lime. ▸ Builders mix lime into plaster.",
+       "But my fires keep going out. ▸ There's a trick to starting them.", "Here, take this bag of coal.") +
+    [scr("pbReceiveItem(:COALBAG)", i)] +
+    more(i, "Walk down to the ledges above the kilns. ▸ Drop the coal down the chutes.",
+         "But the order matters! ▸ One wrong kiln, and every fire goes out.",
+         "Figure out the trick. ▸ Light all three, and I'll give you a prize!") +
+    [cmd(123, i, ["A", 0])] }
+stuck = ->(i, named) {
+  [cmd(122, i, [V_TALKS, V_TALKS, 1, 0, 1])] +   # (one more time asked; the hint from the 2nd time back)
+    iff(i, "$game_variables[#{V_TALKS}] >= 2",
+        ->(j) { say.(j, named, "Still stuck? All right, here's a hint.", *hint) },
+        ->(j) { say.(j, named, "Still cold? Keep trying! ▸ Watch which fires catch.") }) }
+bucket = ->(i, named) {
+  iff(i, "!$bag.has?(:LIMEBUCKET)",
+      ->(j) { say.(j, named, "For the graves by the road? ▸ Good. Someone should mark them.", "Here. Fresh lime, still warm.") +
+              [scr("pbReceiveItem(:LIMEBUCKET)", j)] },
+      ->(j) { say.(j, named, "That's plenty of lime. ▸ Paint those graves!") }) }
+prize = ->(i) {
+  talk(i, NAME, "You did it! Listen to them roar! ▸ Here's your prize, just like I promised.") +
+    [scr("pbReceiveItem(:FIRESTONE)", i)] +
+    more(i, "A Fire Stone can make some Pokémon evolve. ▸ Use it well!") + [cmd(123, i, ["B", 0])] +
+    iff(i, QUEST, ->(j) { bucket.(j, false) }) }
+after = ->(i) {
+  iff(i, QUEST, ->(j) { bucket.(j, true) },
+      ->(j) { talk(j, NAME, "Those fires will burn for days. ▸ Thanks to you, the builders get their lime.",
+                   "The teacher came by here once. ▸ He said a wise man builds his house on rock.",
+                   "My Numel keeps the coals hot all night. ▸ Better than any bellows.") }) }
+master = [cmd(111, 0, [2, "A", 1])] + cold.(1, first) + [cmd(0, 1, []), cmd(411, 0, [])] +   # (self switch A off)
+         iff(1, "!$game_switches[#{SW_KILNS}]", ->(i) { cold.(i, stuck) },
+             ->(i) { [cmd(111, i, [2, "B", 1]), *prize.(i + 1), cmd(0, i + 1, []), cmd(411, i, []), *after.(i + 1), cmd(0, i + 1, []), cmd(412, i, [])] }) +
+         [cmd(0, 1, []), cmd(412, 0, [])]
+add.(NAME, *MASTER, [page(master, char: "trainer_HIKER")])
 File.binwrite(mapfile(MAP), Marshal.dump(m))
 
 # ---- names for the variable and switch

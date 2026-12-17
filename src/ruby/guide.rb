@@ -95,6 +95,13 @@ module RTJGuide
         { text: "Bring them back to Mary's servant.", done: -> { $game_variables[39] >= 2 } },
         { text: "Take Mary's Parcel to Joanna in Tiberias.", done: -> { $game_variables[39] >= 3 } },  # Chuza takes it (Tiberias, not built yet)
       ] },
+    { title: "Whitewash the Graves", type: :side, built: true,
+      appears: -> { $game_switches[96] },  # "Graves quest started" (the old man by the graves on Route 7)
+      steps: [
+        { text: "Get lime from the Kiln Master in the quarry.", done: -> { $bag.has?(:LIMEBUCKET) || $game_variables[42] >= 3 || $game_switches[97] } },
+        { text: "Paint the three graves by the road.", done: -> { $game_variables[42] >= 3 } },
+        { text: "Tell the old man.", done: -> { $game_switches[97] } },
+      ] },
     { title: "The Witness Case", type: :side, built: true,
       appears: -> { $game_switches[70] },  # "Witness Case started"
       steps: [

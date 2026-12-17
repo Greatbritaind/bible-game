@@ -6651,3 +6651,11 @@ Pocket = 8
 Price = 0
 Flags = KeyItem
 Description = Coal from the Kiln Master. Drop it down a kiln's chute to start the fire.
+#-------------------------------
+[LIMEBUCKET]
+Name = Lime Bucket
+NamePlural = Lime Buckets
+Pocket = 8
+Price = 0
+Flags = KeyItem
+Description = A bucket of white lime from the kilns. Used to paint graves so no one steps on them.

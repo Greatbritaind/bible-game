@@ -58,8 +58,10 @@ def ev_of(map, id) = dup(iv(load_map(map), :events)[id])
 m = load_map(MAP)
 evs = iv(m, :events)
 NAMES = /\A(Machop \d|Rhyhorn|Mudbray|Architect|Architect's plans|Stonecutter|SmashRock|HiddenItem)\z/
-old_ids = evs.select { |_, e| iv(e, :name) =~ NAMES }.to_h { |id, e| [iv(e, :name), id] }
-evs.delete_if { |_, e| iv(e, :name) =~ NAMES }
+# (SmashRock / HiddenItem: only the ones at this script's spots; Britain has her own copies elsewhere)
+mine = ->(e) { iv(e, :name) =~ NAMES && (iv(e, :name) !~ /\A(SmashRock|HiddenItem)\z/ || [SMASH, HIDDEN].include?([iv(e, :x), iv(e, :y)])) }
+old_ids = evs.select { |_, e| mine.(e) }.to_h { |id, e| [iv(e, :name), id] }
+evs.delete_if { |_, e| mine.(e) }
 add = ->(name, x, y, pages) { id = old_ids[name] || ((evs.keys + old_ids.values).max || 0) + 1; evs[id] = set(dup($tmpl_event), id: id, name: name, x: x, y: y, pages: pages); id }
 put = ->(name, x, y, e) { id = old_ids[name] || ((evs.keys + old_ids.values).max || 0) + 1; evs[id] = set(e, id: id, name: name, x: x, y: y); id }
 
