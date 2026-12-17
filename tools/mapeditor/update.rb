@@ -11,6 +11,7 @@
 # Skips sends already applied (state.json "applied") and ones on hold (state.json "held": old Magdala /
 # Tabor Trail sends waiting for Britain to say whether she still wants them).
 require "json"; require "open3"; require "fileutils"
+Encoding.default_external = Encoding::UTF_8; Encoding.default_internal = Encoding::UTF_8
 ROOT = File.expand_path("../..", __dir__); Dir.chdir(ROOT)
 OUT = "/home/claude/work/editor_out"
 state = JSON.parse(File.read("tools/mapeditor/state.json"))
@@ -18,8 +19,11 @@ skip = (state["applied"] || []) + (state["held"] || [])
 docs = File.readlines(ARGV[0] || abort("usage: update.rb <sends dump>")).filter_map { |l| JSON.parse(l) rescue nil }
 todo = docs.select { |d| d.dig("data", "status") == "sent" && !skip.include?(d["id"]) }.sort_by { |d| d["updatedAt"] }
 sh = ->(cmd) { out, st = Open3.capture2e(cmd); abort("FAILED: #{cmd}\n#{out}") unless st.success?; out }
-if todo.empty?
-  puts "NOTHING NEW (#{docs.size} sends marked sent: all applied or on hold)"
+# (applied earlier but never marked done, e.g. a run that stopped half way: mark them now too)
+stale = docs.select { |d| d.dig("data", "status") == "sent" && (state["applied"] || []).include?(d["id"]) }
+dirty = !`git status --porcelain game tools`.strip.empty?
+if todo.empty? && stale.empty? && !dirty
+  puts "NOTHING NEW (#{docs.size} sends marked sent: all on hold)"
   exit
 end
 FileUtils.mkdir_p("/tmp/sends_up")
@@ -32,7 +36,7 @@ end
 before = sh.("git rev-parse HEAD").strip
 sh.("git fetch -q && git merge -q --no-edit origin/main")
 sh.("git add -A game tools src host.html")
-msg = "Map editor sends: " + todo.map { |d| d["data"]["summary"].to_s.lines.first.strip }.join("; ")[0, 400]
+msg = "Map editor sends: " + (todo + stale).map { |d| d["data"]["summary"].to_s.lines.first.strip }.join("; ")[0, 400]
 sh.("git commit -q -F - <<'MSG'\n#{msg}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_015yFPQnTH1gcZGyLoD9jsTD\nMSG")
 sh.("git push -q origin nazareth && git checkout -q main && git merge -q --ff-only nazareth && git push -q && git checkout -q nazareth")
 # the editor's data
@@ -45,5 +49,5 @@ changed.grep(%r{\Agame/Graphics/(Tilesets|Characters|Autotiles)/}).each do |g|
   files << "img/#{kind}/#{name}" if File.exist?("#{OUT}/img/#{kind}/#{name}")
 end
 puts "\nFILES " + JSON.generate(files.map { |p| { as: p, path: "#{OUT}/#{p}" } })
-puts "OPS " + JSON.generate(todo.map { |d| { op: "update", path: "sends/#{d["id"]}", ifVersion: d["version"], data: { status: "published" } } })
+puts "OPS " + JSON.generate((todo + stale).map { |d| { op: "update", path: "sends/#{d["id"]}", ifVersion: d["version"], data: { status: "published" } } })
 puts "BRANCH #{sh.("git branch --show-current").strip}"
