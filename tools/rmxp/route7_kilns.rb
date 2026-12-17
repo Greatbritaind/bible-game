@@ -5,12 +5,13 @@
 #   Order: middle, right ("where the sun comes up"), left ("where the sun goes down").
 #   Kilns are Outside tiles rows 678-680 (tools/rmxp/lime_kiln.rb); the arch tile is painted cold, and
 #   a Kiln_fire event on it shows the flames once lit (self switch A).
-#   Variable 40 = how many are lit in a row; switch 95 = all three lit.
+#   Variable 40 = how many are lit in a row; variable 41 = times asked since the challenge (the hint
+#   comes on the 2nd time back); switch 95 = all three lit.
 # Usage: ruby tools/rmxp/route7_kilns.rb game      (re-runnable: replaces the events it makes)
 require_relative "stubs"
 module GameData; class Item; end; end
 D = "game/Data"; P = "game/PBS"; MAP = 170
-V_KILN = 40; SW_KILNS = 95
+V_KILN = 40; V_TALKS = 41; SW_KILNS = 95
 KILNS = { 1 => 20, 2 => 23, 3 => 26 }   # kiln number (left to right) => its middle column
 ORDER = [2, 3, 1]
 CHUTE_Y = 49; FIRE_Y = 54; MASTER = [24, 45]
@@ -90,14 +91,17 @@ p1 = talk(0, NAME, "Welcome to the quarry! ▸ We bake limestone in these kilns.
           "But my fires keep going out. ▸ There's a trick to starting them.", "Here, take this bag of coal.") +
      [scr("pbReceiveItem(:COALBAG)")] +
      more(0, "Walk down to the ledges above the kilns. ▸ Drop the coal down the chutes.",
-          "But the order matters! ▸ One wrong kiln, and every fire goes out.", "Here's the trick.", *hint,
-          "Light all three, and I'll give you a prize!") +
+          "But the order matters! ▸ One wrong kiln, and every fire goes out.",
+          "Figure out the trick. ▸ Light all three, and I'll give you a prize!") +
      [cmd(123, 0, ["A", 0])]
 p2 = iff(0, "$game_switches[#{SW_KILNS}]",
          ->(i) { talk(i, NAME, "You did it! Listen to them roar! ▸ Here's your prize, just like I promised.") +
                  [scr("pbReceiveItem(:FIRESTONE)", i)] +
                  more(i, "A Fire Stone can make some Pokémon evolve. ▸ Use it well!") + [cmd(123, i, ["B", 0])] },
-         ->(i) { talk(i, NAME, "Still cold? Remember the trick.", *hint) })
+         ->(i) { [cmd(122, i, [V_TALKS, V_TALKS, 1, 0, 1])] +   # (one more time asked)
+                 iff(i, "$game_variables[#{V_TALKS}] >= 2",
+                     ->(j) { talk(j, NAME, "Still stuck? All right, here's a hint.", *hint) },
+                     ->(j) { talk(j, NAME, "Still cold? Keep trying! ▸ Watch which fires catch.") }) })
 p3 = talk(0, NAME, "Those fires will burn for days. ▸ Thanks to you, the builders get their lime.",
           "The teacher came by here once. ▸ He said a wise man builds his house on rock.")
 add.(NAME, *MASTER, [page(p1, char: "trainer_HIKER"), page(p2, char: "trainer_HIKER", ss: "A"), page(p3, char: "trainer_HIKER", ss: "B")])
@@ -105,7 +109,7 @@ File.binwrite(mapfile(MAP), Marshal.dump(m))
 
 # ---- names for the variable and switch
 sf = File.join(D, "System.rxdata"); sys = Marshal.load(File.binread(sf))
-iv(sys, :variables)[V_KILN] = "Kiln fires lit"; iv(sys, :switches)[SW_KILNS] = "Kilns all lit"
+iv(sys, :variables)[V_KILN] = "Kiln fires lit"; iv(sys, :variables)[V_TALKS] = "Kiln hint asks"; iv(sys, :switches)[SW_KILNS] = "Kilns all lit"
 set(sys, magic_number: iv(sys, :magic_number) + 1)
 File.binwrite(sf, Marshal.dump(sys))
 
