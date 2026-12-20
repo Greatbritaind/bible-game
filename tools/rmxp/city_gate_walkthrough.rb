@@ -1,4 +1,4 @@
-# Walk-through arcade settings (see arcade_walkthrough.py for the pictures). Outside rows 705-712.
+# Walk-through city gate settings (see city gate_walkthrough.py for the pictures). Outside rows 705-712.
 #  Walkable: the three openings (cols 1, 3, 5) in every row; the rest solid.
 #  Priority (how the game layers a tile over the player; 2 = also over his head when he's one tile
 #  further south): roof 2, 2; front 2, 2, 1 (the bottom row only covers his feet, so he isn't shaded
@@ -22,4 +22,4 @@ tss.each do |ts|
   tb.each { |k, a| iv(ts, k).d = [1, a.size, 1, 1, a.size].pack("l<5") + a.pack("s<*") }
 end
 File.binwrite(f, Marshal.dump(tss))
-puts "walk-through arcade settings: Outside rows #{R0}-#{R0 + ROWS - 1}"
+puts "walk-through city gate settings: Outside rows #{R0}-#{R0 + ROWS - 1}"

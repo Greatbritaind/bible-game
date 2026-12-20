@@ -1,15 +1,15 @@
-# Route 7 (170) <-> Tiberius (172): a seamless map connection through the arcade (Britain, Dec 20).
-# (This replaced the old warps on the arcade's roof and arches; it removes them if they're still there.)
-#  - Route 7 ends at row 64 (the top half of the tree line and the arcade's roof edge); Tiberius row 0
+# Route 7 (170) <-> Tiberius (172): a seamless map connection through the city gate (Britain, Dec 20).
+# (This replaced the old warps on the city gate's roof and arches; it removes them if they're still there.)
+#  - Route 7 ends at row 64 (the top half of the tree line and the city gate's roof edge); Tiberius row 0
 #    carries on right under it. Rows below 64 on Route 7 were blank and are cut off.
-#  - The arcade uses the walk-through tiles (arcade_walkthrough.py): roof drawn over the player, arch
+#  - The city gate uses the walk-through tiles (city gate_walkthrough.py): roof drawn over the player, arch
 #    backs on layer 2, arch fronts with the shadow on layer 3. You walk through the three openings.
 #  - Connection: "170,South,0,172,North,0" in PBS/map_connections.txt and Data/map_connections.dat.
 # Usage: ruby tools/rmxp/route7_tiberias.rb game      (re-runnable)
 require_relative "stubs"
 game = ARGV[0] || "game"
 R7, TIB, R7_H = 170, 172, 65
-OLD = 384 + 700 * 8; WT = 384 + 705 * 8          # first tile of the arcade / the walk-through arcade
+OLD = 384 + 700 * 8; WT = 384 + 705 * 8          # first tile of the city gate / the walk-through city gate
 path = ->(id) { File.join(game, "Data", format("Map%03d.rxdata", id)) }
 grid = ->(m) { t = iv(m, :data); raw = t.d; w, h, z = raw[4, 12].unpack("l<3"); [t, w, h, z, raw[20..].unpack("s<*")] }
 put = ->(t, w, h, z, d) { t.d = [3, w, h, z, w * h * z].pack("l<5") + d.pack("s<*") }
@@ -61,4 +61,4 @@ s = s.rstrip + nl + "#-------------------------------" + nl + "# Route 7 (170) -
 File.binwrite(pf, s)
 sf = File.join(game, "Data", "System.rxdata"); sys = Marshal.load(File.binread(sf))
 sys.instance_variable_set(:@magic_number, iv(sys, :magic_number) + 1); File.binwrite(sf, Marshal.dump(sys))
-puts "Route 7 (now #{R7_H} rows) connects south to Tiberius; arcade is walk-through"
+puts "Route 7 (now #{R7_H} rows) connects south to Tiberius; city gate is walk-through"
