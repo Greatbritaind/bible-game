@@ -1,33 +1,64 @@
-# Route 7 (170) <-> Tiberius (172) through the arcade (Britain, Dec 20).
-#  - Route 7: walk down onto any tile of the arcade's top row (x 20-26, y 64) and you come out of the
-#    center arch in Tiberius, at (23,6), facing south.
-#  - Tiberius: walk up into any of the three arches (x 21, 23, 25 at y 5) and you're back on Route 7,
-#    just north of the building (same column, y 63), facing north.
+# Route 7 (170) <-> Tiberius (172): a seamless map connection through the arcade (Britain, Dec 20).
+# (This replaced the old warps on the arcade's roof and arches; it removes them if they're still there.)
+#  - Route 7 ends at row 64 (the top half of the tree line and the arcade's roof edge); Tiberius row 0
+#    carries on right under it. Rows below 64 on Route 7 were blank and are cut off.
+#  - The arcade uses the walk-through tiles (arcade_walkthrough.py): roof drawn over the player, arch
+#    backs on layer 2, arch fronts with the shadow on layer 3. You walk through the three openings.
+#  - Connection: "170,South,0,172,North,0" in PBS/map_connections.txt and Data/map_connections.dat.
 # Usage: ruby tools/rmxp/route7_tiberias.rb game      (re-runnable)
-require_relative "stubs.rb"
+require_relative "stubs"
 game = ARGV[0] || "game"
-R7, TIB = 170, 172
-ROOF = (20..26).to_a; ROOF_Y = 64
-ARCHES = [21, 23, 25]; ARCH_Y = 5; CENTER = 23   # (Britain moved the arcade down; the arch spots are at y 5)
+R7, TIB, R7_H = 170, 172, 65
+OLD = 384 + 700 * 8; WT = 384 + 705 * 8          # first tile of the arcade / the walk-through arcade
 path = ->(id) { File.join(game, "Data", format("Map%03d.rxdata", id)) }
-tmpl = iv(Marshal.load(File.binread(path.(113))), :events)[1] # fade out, transfer, fade in
-maps = [R7, TIB].to_h { |id| [id, Marshal.load(File.binread(path.(id)))] }
-def place(map, tmpl, name, x, y, dest)
-  evs = iv(map, :events)
-  old = evs.find { |_, e| iv(e, :name) == name }
-  id = old ? old[0] : (evs.keys.max || 0) + 1
-  e = Marshal.load(Marshal.dump(tmpl))
-  e.instance_variable_set(:@id, id); e.instance_variable_set(:@name, name)
-  e.instance_variable_set(:@x, x); e.instance_variable_set(:@y, y)
-  pg = iv(e, :pages)[0]
-  list = iv(pg, :list).reject { |c| iv(c, :code) == 250 } # (no door sound)
-  list.each { |c| iv(c, :parameters).replace(dest) if iv(c, :code) == 201 }
-  pg.instance_variable_set(:@list, list)
-  evs[id] = e
+grid = ->(m) { t = iv(m, :data); raw = t.d; w, h, z = raw[4, 12].unpack("l<3"); [t, w, h, z, raw[20..].unpack("s<*")] }
+put = ->(t, w, h, z, d) { t.d = [3, w, h, z, w * h * z].pack("l<5") + d.pack("s<*") }
+old_rc = ->(id) { id >= OLD && id < OLD + 5 * 8 && (id - OLD) % 8 < 7 ? [(id - OLD) / 8, (id - OLD) % 8] : nil }
+
+# ---- Route 7: cut to 65 rows, roof edge -> walk-through roof top
+r7 = Marshal.load(File.binread(path.(R7)))
+t, w, h, z, d = grid.(r7)
+if h > R7_H
+  nd = []; z.times { |l| R7_H.times { |y| nd.concat(d[l * w * h + y * w, w]) } }
+  d = nd; h = R7_H; r7.instance_variable_set(:@height, h)
 end
-ROOF.each { |x| place(maps[R7], tmpl, "To Tiberius #{x}", x, ROOF_Y, [0, TIB, CENTER, ARCH_Y + 1, 2, 1]) }
-ARCHES.each { |x| place(maps[TIB], tmpl, "To Route 7 #{x}", x, ARCH_Y, [0, R7, x, ROOF_Y - 1, 8, 1]) }
-maps.each { |id, m| File.binwrite(path.(id), Marshal.dump(m)) }
+d.map! { |id| (rc = old_rc.(id)) && rc[0] == 0 ? WT + rc[1] : id }
+put.(t, w, h, z, d)
+iv(r7, :events).delete_if { |_, e| iv(e, :name) =~ /\ATo Tiberius \d+\z/ || iv(e, :y) >= h }
+File.binwrite(path.(R7), Marshal.dump(r7))
+
+# ---- Tiberius: roof -> walk-through roof; arches -> back (layer 2) + front (layer 3)
+tb = Marshal.load(File.binread(path.(TIB)))
+t, w, h, z, d = grid.(tb)
+h.times do |y|
+  w.times do |x|
+    z.times do |l|
+      rc = old_rc.(d[l * w * h + y * w + x]) or next
+      r, c = rc
+      if r <= 1
+        d[l * w * h + y * w + x] = WT + 8 + c                       # roof
+      else
+        d[l * w * h + y * w + x] = 0
+        d[1 * w * h + y * w + x] = WT + (5 + r - 2) * 8 + c          # back
+        d[2 * w * h + y * w + x] = WT + (2 + r - 2) * 8 + c          # front + shadow
+      end
+    end
+  end
+end
+put.(t, w, h, z, d)
+iv(tb, :events).delete_if { |_, e| iv(e, :name) =~ /\ATo Route 7 \d+\z/ }
+File.binwrite(path.(TIB), Marshal.dump(tb))
+
+# ---- the connection
+cf = File.join(game, "Data", "map_connections.dat"); con = Marshal.load(File.binread(cf))
+con.reject! { |c| [c[0], c[3]].sort == [R7, TIB].sort }
+con << [R7, "S", 0, TIB, "N", 0]
+File.binwrite(cf, Marshal.dump(con))
+pf = File.join(game, "PBS", "map_connections.txt"); s = File.binread(pf).force_encoding("UTF-8")
+nl = s.include?("\r\n") ? "\r\n" : "\n"
+s = s.gsub(/^# Route 7 \(170\) - Tiberius \(172\)\r?\n170,South,0,172,North,0\r?\n/, "")
+s = s.rstrip + nl + "#-------------------------------" + nl + "# Route 7 (170) - Tiberius (172)" + nl + "170,South,0,172,North,0" + nl
+File.binwrite(pf, s)
 sf = File.join(game, "Data", "System.rxdata"); sys = Marshal.load(File.binread(sf))
 sys.instance_variable_set(:@magic_number, iv(sys, :magic_number) + 1); File.binwrite(sf, Marshal.dump(sys))
-puts "Route 7 arcade roof (20-26,64) -> Tiberius (23,#{ARCH_Y + 1}); Tiberius arches #{ARCHES.inspect} -> Route 7 (x,63)"
+puts "Route 7 (now #{R7_H} rows) connects south to Tiberius; arcade is walk-through"
