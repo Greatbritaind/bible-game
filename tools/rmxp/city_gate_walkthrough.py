@@ -1,14 +1,15 @@
-# Walk-through city gate (Dec 20): a second copy of Britain's city gate (Outside rows 700-704) built so the
-# player can walk under its three arches from north to south, shaded while underneath.
-#   W0-W1  roof (rows 705-706): same picture, drawn over the player (priority 2).
-#   W2-W4  arch FRONT (rows 707-709), paint on layer 3: the stone, opaque, plus a see-through dark
+# Walk-through city gate (Dec 20): Britain's Tiberias city gate (from tools/rmxp/art/roman_buildings.png),
+# built so the player can walk under its three arches from north to south, shaded while underneath.
+# It's the only copy of the gate in the tileset (Outside rows 700-707).
+#   W0-W1  roof (rows 700-701): same picture, drawn over the player (priority 2).
+#   W2-W4  arch FRONT (rows 702-704), paint on layer 3: the stone, opaque, plus a see-through dark
 #          shadow over the openings. Drawn over the player, so he looks darker under the arches.
-#   W5-W7  arch BACK (rows 710-712), paint on layer 2: the same arches, but the openings are lighter,
+#   W5-W7  arch BACK (rows 705-707), paint on layer 2: the same arches, but the openings are lighter,
 #          so with the shadow on top they look exactly like the original.
-# The walkable columns are the three openings (cols 1, 3, 5). Settings: tools/rmxp/city gate_walkthrough.rb
+# The walkable columns are the three openings (cols 1, 3, 5). Settings: tools/rmxp/city_gate_walkthrough.rb
 from PIL import Image
 P = "game/Graphics/Tilesets/Outside.png"
-SRC, DST = 700, 705
+DST = 700
 A = 0.5; SH = (16, 24, 32)            # shadow: 50% of a dark blue-black
 INSIDE = {(0x20, 0x30, 0x38), (0x38, 0x39, 0x3a), (0x4f, 0x43, 0x3b)}
 t = Image.open(P).convert("RGBA")
@@ -16,8 +17,10 @@ need = (DST + 8) * 32
 if t.size[1] < need:
     n = Image.new("RGBA", (t.size[0], need), (0, 0, 0, 0)); n.paste(t, (0, 0)); t = n
 t.paste(Image.new("RGBA", (256, 8 * 32), (0, 0, 0, 0)), (0, DST * 32))
-roof = t.crop((0, SRC * 32, 224, (SRC + 2) * 32))
-arch = t.crop((0, (SRC + 2) * 32, 224, (SRC + 5) * 32)); W, H = arch.size; ap = arch.load()
+art = Image.open("tools/rmxp/art/roman_buildings.png").convert("RGBA").crop((0, 13 * 16, 112, 18 * 16))
+art = art.resize((art.size[0] * 2, art.size[1] * 2), Image.NEAREST)   # (doubled to the tileset's pixel size)
+roof = art.crop((0, 0, 224, 64))
+arch = art.crop((0, 64, 224, 160)); W, H = arch.size; ap = arch.load()
 # the openings: their colors, plus the floor strip below them, column by column
 inside = [[ap[x, y][:3] in INSIDE for x in range(W)] for y in range(H)]
 for x in range(W):

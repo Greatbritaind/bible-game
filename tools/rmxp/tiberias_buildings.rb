@@ -1,13 +1,13 @@
 # Tiberias Roman buildings (Britain, Dec 20): four Roman buildings and a statue, her pictures doubled to the
 # tileset's pixel size (art in tools/rmxp/art/roman_buildings.png and roman_statue.png), in Outside rows
-# 687-704 (where an unwanted earlier set was removed). Each building's top row is walk-behind (priority 1), the
+# 687-699 (where an unwanted earlier set was removed). Each building's top row is walk-behind (priority 1), the
 # rest solid; the statue's top two tiles walk-behind, its base solid. Doors stay part of the walls
 # (put a door event on them). Re-runnable: it only sets the tiles below.
 require_relative "stubs"
-D = "game/Data"; R0 = 687; ROWS = 18
+D = "game/Data"; R0 = 687; ROWS = 13
 # [name, first row, last row, first col, last col] in the 18 x 8 block (row 0 = Outside row 687)
 ITEMS = [["townhouses with awnings", 0, 4, 0, 3], ["tiled-roof shop", 1, 4, 4, 6], ["balcony house", 5, 8, 0, 4],
-         ["balcony house (open)", 9, 12, 0, 4], ["roof edge", 9, 9, 5, 5], ["city gate", 13, 17, 0, 6], ["statue", 0, 2, 7, 7]]
+         ["balcony house (open)", 9, 12, 0, 4], ["roof edge", 9, 9, 5, 5], ["statue", 0, 2, 7, 7]]
 n = 384 + (R0 + ROWS) * 8
 f = File.join(D, "Tilesets.rxdata"); tss = Marshal.load(File.binread(f))
 tss.each do |ts|

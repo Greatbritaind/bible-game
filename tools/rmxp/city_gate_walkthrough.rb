@@ -1,10 +1,10 @@
-# Walk-through city gate settings (see city gate_walkthrough.py for the pictures). Outside rows 705-712.
+# Walk-through city gate settings (see city_gate_walkthrough.py for the pictures). Outside rows 700-707.
 #  Walkable: the three openings (cols 1, 3, 5) in every row; the rest solid.
 #  Priority (how the game layers a tile over the player; 2 = also over his head when he's one tile
 #  further south): roof 2, 2; front 2, 2, 1 (the bottom row only covers his feet, so he isn't shaded
 #  once he steps out); back 0 (under him). The front tiles let the back tile below decide walking.
 require_relative "stubs"
-D = "game/Data"; R0 = 705; ROWS = 8; OPEN = [1, 3, 5]
+D = "game/Data"; R0 = 700; ROWS = 8; OPEN = [1, 3, 5]
 PRI = [2, 2, 2, 2, 1, 0, 0, 0]
 n = 384 + (R0 + ROWS) * 8
 f = File.join(D, "Tilesets.rxdata"); tss = Marshal.load(File.binread(f))

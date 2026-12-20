@@ -9,11 +9,9 @@
 require_relative "stubs"
 game = ARGV[0] || "game"
 R7, TIB, R7_H = 170, 172, 65
-OLD = 384 + 700 * 8; WT = 384 + 705 * 8          # first tile of the city gate / the walk-through city gate
 path = ->(id) { File.join(game, "Data", format("Map%03d.rxdata", id)) }
 grid = ->(m) { t = iv(m, :data); raw = t.d; w, h, z = raw[4, 12].unpack("l<3"); [t, w, h, z, raw[20..].unpack("s<*")] }
 put = ->(t, w, h, z, d) { t.d = [3, w, h, z, w * h * z].pack("l<5") + d.pack("s<*") }
-old_rc = ->(id) { id >= OLD && id < OLD + 5 * 8 && (id - OLD) % 8 < 7 ? [(id - OLD) / 8, (id - OLD) % 8] : nil }
 
 # ---- Route 7: cut to 65 rows, roof edge -> walk-through roof top
 r7 = Marshal.load(File.binread(path.(R7)))
@@ -22,30 +20,12 @@ if h > R7_H
   nd = []; z.times { |l| R7_H.times { |y| nd.concat(d[l * w * h + y * w, w]) } }
   d = nd; h = R7_H; r7.instance_variable_set(:@height, h)
 end
-d.map! { |id| (rc = old_rc.(id)) && rc[0] == 0 ? WT + rc[1] : id }
 put.(t, w, h, z, d)
 iv(r7, :events).delete_if { |_, e| iv(e, :name) =~ /\ATo Tiberius \d+\z/ || iv(e, :y) >= h }
 File.binwrite(path.(R7), Marshal.dump(r7))
 
-# ---- Tiberius: roof -> walk-through roof; arches -> back (layer 2) + front (layer 3)
+# ---- Tiberius
 tb = Marshal.load(File.binread(path.(TIB)))
-t, w, h, z, d = grid.(tb)
-h.times do |y|
-  w.times do |x|
-    z.times do |l|
-      rc = old_rc.(d[l * w * h + y * w + x]) or next
-      r, c = rc
-      if r <= 1
-        d[l * w * h + y * w + x] = WT + 8 + c                       # roof
-      else
-        d[l * w * h + y * w + x] = 0
-        d[1 * w * h + y * w + x] = WT + (5 + r - 2) * 8 + c          # back
-        d[2 * w * h + y * w + x] = WT + (2 + r - 2) * 8 + c          # front + shadow
-      end
-    end
-  end
-end
-put.(t, w, h, z, d)
 iv(tb, :events).delete_if { |_, e| iv(e, :name) =~ /\ATo Route 7 \d+\z/ }
 File.binwrite(path.(TIB), Marshal.dump(tb))
 
