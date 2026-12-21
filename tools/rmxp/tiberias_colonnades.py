@@ -1,6 +1,9 @@
 # Tiberias colonnade buildings (Britain, Dec 20): the bottom part of her Roman buildings sheet
 # (tools/rmxp/art/roman_buildings.png, 16px rows 18-32), doubled to the tileset's pixel size, in Outside
 # rows 708-722. Settings: tiberias_colonnades.rb
+import sys
+if "--force" not in sys.argv:
+    sys.exit("Britain recolored these tiles in Outside.png itself (Dec 20); re-running would undo that. Use --force only on purpose.")
 from PIL import Image
 P = "game/Graphics/Tilesets/Outside.png"; R0 = 708; SR0, SR1 = 18, 33
 # shifted down 9px (of the sheet's 16), so the upper porch's pillar bases end at the bottom of a tile and

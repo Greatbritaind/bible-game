@@ -7,6 +7,9 @@
 #   W5-W7  arch BACK (rows 705-707), paint on layer 2: the same arches, but the openings are lighter,
 #          so with the shadow on top they look exactly like the original.
 # The walkable columns are the three openings (cols 1, 3, 5). Settings: tools/rmxp/city_gate_walkthrough.rb
+import sys
+if "--force" not in sys.argv:
+    sys.exit("Britain recolored these tiles in Outside.png itself (Dec 20); re-running would undo that. Use --force only on purpose.")
 from PIL import Image
 P = "game/Graphics/Tilesets/Outside.png"
 DST = 700
