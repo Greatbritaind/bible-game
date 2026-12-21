@@ -3,7 +3,11 @@
 # rows 708-722. Settings: tiberias_colonnades.rb
 from PIL import Image
 P = "game/Graphics/Tilesets/Outside.png"; R0 = 708; SR0, SR1 = 18, 33
-art = Image.open("tools/rmxp/art/roman_buildings.png").convert("RGBA").crop((0, SR0 * 16, 128, SR1 * 16))
+# shifted down 9px (of the sheet's 16), so the upper porch's pillar bases end at the bottom of a tile and
+# the roof below starts on the next one (Britain, Dec 20)
+SHIFT = 9
+src = Image.open("tools/rmxp/art/roman_buildings.png").convert("RGBA").crop((0, SR0 * 16, 128, SR1 * 16 - SHIFT))
+art = Image.new("RGBA", (128, (SR1 - SR0) * 16), (0, 0, 0, 0)); art.paste(src, (0, SHIFT))
 art = art.resize((256, (SR1 - SR0) * 32), Image.NEAREST)
 t = Image.open(P).convert("RGBA")
 need = (R0 + SR1 - SR0) * 32
