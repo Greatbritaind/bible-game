@@ -135,7 +135,7 @@ TOWN = [
   ["Boy", 32, 24, "NPC Apprentice", :down, true, "b", ["Have you seen the stadium?", "I want to race there someday!"]],
   ["Stonecutter's wife", 42, 24, "Women 4", :down, false, "r", ["My husband cuts stone in the quarry.", "Herod wants everything finished fast."]],
   ["Fisherman", 58, 22, "aFisherman2", :right, false, "b", ["Boats go down the Jordan River from here.", "You'll need a ticket, though."]],
-  ["Girl", 36, 29, "trainer_LITTLEGIRL1", :down, true, "r", ["The palace has a pond with real fish!", "But the guards won't let me look."]],
+  ["Girl", 36, 29, "trainer_LITTLEGIRL1", :down, true, "r", ["The palace garden has a big puddle.", "But the guards won't let me splash in it!"]],
   ["Townsman", 50, 29, "Man 6", :down, false, "b", ["Herod brought people from all over to live here.", "Some of them didn't want to come."]],
   ["Grandmother", 45, 36, "trainer_WEAVER", :up, false, "r", ["The lake looks so calm today.", "It can change in a moment, though."]],
   ["Shopper", 55, 36, "trainer_SPICETRADER", :left, true, "r", ["The market here sells things from Rome.", "Glass, oil lamps, even perfume!"]],
