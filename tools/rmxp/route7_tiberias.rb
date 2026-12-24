@@ -4,11 +4,12 @@
 #    carries on right under it. Rows below 64 on Route 7 were blank and are cut off.
 #  - The city gate uses the walk-through tiles (city gate_walkthrough.py): roof drawn over the player, arch
 #    backs on layer 2, arch fronts with the shadow on layer 3. You walk through the three openings.
-#  - Connection: "170,South,0,172,North,0" in PBS/map_connections.txt and Data/map_connections.dat.
+#  - Connection: "170,South,0,172,North,21" in PBS/map_connections.txt and Data/map_connections.dat.
 # Usage: ruby tools/rmxp/route7_tiberias.rb game      (re-runnable)
 require_relative "stubs"
 game = ARGV[0] || "game"
 R7, TIB, R7_H = 170, 172, 65
+TIB_OFF = 21   # (Britain widened Tiberius to 80 on Dec 23; its gate is 21 tiles further right than Route 7's)
 path = ->(id) { File.join(game, "Data", format("Map%03d.rxdata", id)) }
 grid = ->(m) { t = iv(m, :data); raw = t.d; w, h, z = raw[4, 12].unpack("l<3"); [t, w, h, z, raw[20..].unpack("s<*")] }
 put = ->(t, w, h, z, d) { t.d = [3, w, h, z, w * h * z].pack("l<5") + d.pack("s<*") }
@@ -32,12 +33,12 @@ File.binwrite(path.(TIB), Marshal.dump(tb))
 # ---- the connection
 cf = File.join(game, "Data", "map_connections.dat"); con = Marshal.load(File.binread(cf))
 con.reject! { |c| [c[0], c[3]].sort == [R7, TIB].sort }
-con << [R7, "S", 0, TIB, "N", 0]
+con << [R7, "S", 0, TIB, "N", TIB_OFF]
 File.binwrite(cf, Marshal.dump(con))
 pf = File.join(game, "PBS", "map_connections.txt"); s = File.binread(pf).force_encoding("UTF-8")
 nl = s.include?("\r\n") ? "\r\n" : "\n"
-s = s.gsub(/^# Route 7 \(170\) - Tiberius \(172\)\r?\n170,South,0,172,North,0\r?\n/, "")
-s = s.rstrip + nl + "#-------------------------------" + nl + "# Route 7 (170) - Tiberius (172)" + nl + "170,South,0,172,North,0" + nl
+s = s.gsub(/^# Route 7 \(170\) - Tiberius \(172\)\r?\n170,South,0,172,North,\d+\r?\n/, "")
+s = s.rstrip + nl + "#-------------------------------" + nl + "# Route 7 (170) - Tiberius (172)" + nl + "170,South,0,172,North,#{TIB_OFF}" + nl
 File.binwrite(pf, s)
 sf = File.join(game, "Data", "System.rxdata"); sys = Marshal.load(File.binread(sf))
 sys.instance_variable_set(:@magic_number, iv(sys, :magic_number) + 1); File.binwrite(sf, Marshal.dump(sys))
