@@ -6659,3 +6659,11 @@ Pocket = 8
 Price = 0
 Flags = KeyItem
 Description = A bucket of white lime from the kilns. Used to paint graves so no one steps on them.
+#-------------------------------
+[RIVERTICKET]
+Name = River Ticket
+NamePlural = River Tickets
+Pocket = 8
+Price = 0
+Flags = KeyItem
+Description = A ticket for the boat down the Jordan River. Show it to the boatman in Tiberias.
