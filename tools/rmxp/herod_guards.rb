@@ -8,6 +8,7 @@
 require_relative "stubs"
 D = "game/Data"; MAP = 172
 RANGE = 4; OUT = [14, 33]          # bottom of the garden stairs
+BLACK = 1.5                        # seconds the screen stays black
 GUARDS = [["Herod Guard 1|march", 14, 26, :right, [[:right, 8], [:up, 10], [:left, 16], [:down, 10], [:right, 8]]],
           ["Herod Guard 2|march", 14, 16, :left,  [[:left, 8], [:down, 10], [:right, 16], [:up, 10], [:left, 8]]]]
 WATCH = ["Herod Guard watch", 3, 3]
@@ -56,7 +57,12 @@ caught = [cmd(355, 0, ["g = #{sees}"]), cmd(655, 0, [both % "true"]), cmd(655, 0
           cmd(655, 0, ["pbExclaim(g) if g"]), cmd(655, 0, ["pbSEPlay(\"GUI sel buzzer\") rescue nil"]),
           cmd(106, 0, [20]),
           *talk("Guard", "Halt! This is King Herod's garden.", "No visitors allowed. Out you go!"),
-          cmd(201, 0, [0, MAP, OUT[0], OUT[1], 2, 0]),
+          # fade to black, move the player while it's dark, stay black a moment, then fade back in
+          cmd(355, 0, ["pbFadeOutIn {"]),
+          cmd(655, 0, ["  t = $game_temp; t.player_new_map_id = #{MAP}; t.player_new_x = #{OUT[0]}; t.player_new_y = #{OUT[1]}; t.player_new_direction = 2"]),
+          cmd(655, 0, ["  $scene.transfer_player if $scene.is_a?(Scene_Map)"]),
+          cmd(655, 0, ["  pbWait(#{BLACK})"]),
+          cmd(655, 0, ["}"]),
           cmd(355, 0, [both % "false"]),
           cmd(123, 0, ["A", 1])]
 add.(WATCH[0], WATCH[1], WATCH[2], [page(watch, trigger: 4), page(caught, trigger: 3, self_a: true)])
