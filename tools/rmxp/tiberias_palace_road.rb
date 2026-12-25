@@ -70,9 +70,9 @@ LAND = [[25, :TRANQUILL, 28, 30], [20, :RATICATE, 28, 30], [20, :GROWLITHE, 28, 
 en = Marshal.load(File.binread(File.join(D, "encounters.dat")))
 key = :"#{MAP}_0"
 e = en[key] || dup(en[:"154_0"]).tap { |x| x.instance_variable_set(:@types, {}); x.instance_variable_set(:@step_chances, {}) }
-WATER = [[30, :PSYDUCK, 26, 29], [25, :WINGULL, 26, 29], [20, :POLIWHIRL, 27, 30], [13, :MAGIKARP, 25, 28], [10, :PELIPPER, 28, 30], [2, :GYARADOS, 29, 31]]
+WATER = [[30, :PSYDUCK, 26, 29], [25, :WINGULL, 26, 29], [20, :POLIWHIRL, 27, 30], [5, :MAGIKARP, 25, 28], [10, :PELIPPER, 28, 30], [10, :GYARADOS, 29, 31]]
 OLDROD = [[70, :MAGIKARP, 15, 20], [30, :GOLDEEN, 15, 20]]
-GOODROD = [[33, :BARBOACH, 26, 29], [25, :GOLDEEN, 26, 29], [20, :QUAGSIRE, 27, 30], [15, :SEAKING, 28, 30], [5, :FEEBAS, 25, 28], [2, :GYARADOS, 29, 31]]
+GOODROD = [[25, :BARBOACH, 26, 29], [25, :GOLDEEN, 26, 29], [20, :QUAGSIRE, 27, 30], [15, :SEAKING, 28, 30], [5, :FEEBAS, 25, 28], [10, :GYARADOS, 29, 31]]
 types = iv(e, :types).merge(Land: LAND, Water: WATER, OldRod: OLDROD, GoodRod: GOODROD)
 chances = iv(e, :step_chances).merge(Land: 21, Water: 2, OldRod: 0, GoodRod: 0)
 { id: key, map: MAP, version: 0, types: types, step_chances: chances }.each { |k, v| e.instance_variable_set(:"@#{k}", v) }
