@@ -395,6 +395,24 @@ BaseMoney = 100
 BattleBGM = Battle Champion
 VictoryBGM = Battle victory leader
 #-----------------------------------------------------------------------
+[PALACEGUARD]
+Name = Palace Guard
+Gender = Male
+BaseMoney = 16
+SkillLevel = 50
+IntroBGM = HGSS 117 Trainers_ Eyes Meet (Youngster)
+BattleBGM = ORAS 017 Battle! (Trainer Battle)
+VictoryBGM = ORAS 018 Victory! (Trainer Battle)
+#-------------------------------
+[SENTRY]
+Name = Sentry
+Gender = Male
+BaseMoney = 16
+SkillLevel = 50
+IntroBGM = HGSS 117 Trainers_ Eyes Meet (Youngster)
+BattleBGM = ORAS 017 Battle! (Trainer Battle)
+VictoryBGM = ORAS 018 Victory! (Trainer Battle)
+#-------------------------------
 [ROMANSOLDIER]
 Name = Roman Soldier
 Gender = Male
