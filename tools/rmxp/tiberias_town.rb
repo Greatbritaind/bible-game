@@ -131,7 +131,7 @@ add.("Boatman", BOATMAN[0], BOATMAN[1], [page(boat, char: "Trainer_FISHERMAN", d
 TOWN = [
   ["Townswoman", 31, 11, "aWoman 1", :down, true, "r", ["Tiberias is brand new!", "Herod named it after the emperor in Rome."]],
   ["Merchant", 44, 12, "aMarket Vendor1", :down, false, "b", ["Some people won't come here.", "They say the city sits on old graves."]],
-  ["Old man", 57, 12, "aOld Man 1", :left, false, "b", ["I remember when this was just a lakeshore.", "Now look at all this stone!"]],
+  ["Old man", 57, 12, "aOld Man 1", :left, false, "b", ["Everyone calls Herod the king.", "Truth is, Rome never made him king.\nHe's a tetrarch. He rules one part.", "But don't say that where he can hear!"]],
   ["Boy", 32, 24, "NPC Apprentice", :down, true, "b", ["Have you seen the stadium?", "I want to race there someday!"]],
   ["Stonecutter's wife", 42, 24, "Women 4", :down, false, "r", ["My husband cuts stone in the quarry.", "Herod wants everything finished fast."]],
   ["Fisherman", 58, 22, "aFisherman2", :right, false, "b", ["Boats go down the Jordan River from here.", "You'll need a ticket, though."]],

@@ -104,7 +104,7 @@ module RTJQuests
       { text: "Get past Nahum's crews and earn the Capernaum Seal from him.", short: "Beat Master Nahum", done: -> { $player.badges[2] } },
     ] },
     { id: :WATER, title: "Onto the Water", type: :main, built: false, giver: "", where: "Route 5", steps: [
-      { text: "Surf is ready. Show the Route 5 soldiers your Capernaum Seal.", short: "Pass the Roman guards", done: -> { false } },
+      { text: "Surf is ready. Show the Route 5 soldiers your Capernaum Seal.", short: "Pass Herod's guards", done: -> { false } },
       { text: "Use Surf to go out on the Sea of Galilee.", short: "Surf onto the sea", done: -> { false } },
     ] },
 

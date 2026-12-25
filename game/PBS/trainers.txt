@@ -187,12 +187,12 @@ LoseText = A fair fight. Take a little spice.
 Pokemon = ODDISH,8
 Pokemon = BELLSPROUT,9
 #-------------------------------
-[ROMANSOLDIER,Marcus]
+[HERODGUARD,Dion]
 LoseText = Hm. You fight better than you look.
 Pokemon = LILLIPUP,6
 Pokemon = RATTATA,6
 #-------------------------------
-[ROMANSOLDIER,Lucius]
+[HERODGUARD,Zeno]
 LoseText = Not bad. Don't tell the others.
 Pokemon = MANKEY,7
 Pokemon = RATTATA,6

@@ -70,7 +70,7 @@ module RTJGuide
       { text: "Take the strongbox back to Nahum in Capernaum.", done: -> { $player.badges[2] } },
     ] },
     { title: "Onto the Water", type: :main, built: true, steps: [
-      { text: "Show your Capernaum Seal to the Roman guards on Route 5.", done: -> { visited?(154) } },  # past them: the Sea of Galilee
+      { text: "Show your Capernaum Seal to Herod's guards on Route 5.", done: -> { visited?(154) } },  # past them: the Sea of Galilee
       { text: "Surf south from Capernaum Harbor to Magdala.", done: -> { visited?(156) } },
     ] },
     { title: "The Magdala Seal", type: :main, built: true, steps: [

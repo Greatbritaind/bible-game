@@ -56,7 +56,7 @@ both = "[#{ids.join(',')}].each { |i| (e = $game_map.events[i]) && e.instance_va
 caught = [cmd(355, 0, ["g = #{sees}"]), cmd(655, 0, [both % "true"]), cmd(655, 0, ["g&.turn_toward_player"]),
           cmd(655, 0, ["pbExclaim(g) if g"]), cmd(655, 0, ["pbSEPlay(\"GUI sel buzzer\") rescue nil"]),
           cmd(106, 0, [20]),
-          *talk("Guard", "Halt! This is King Herod's garden.", "No visitors allowed. Out you go!"),
+          *talk("Herod's guard", "Halt! This is King Herod's garden.", "No visitors allowed. Out you go!"),
           # fade to black, move the player while it's dark, stay black a moment, then fade back in
           cmd(355, 0, ["pbFadeOutIn {"]),
           cmd(655, 0, ["  t = $game_temp; t.player_new_map_id = #{MAP}; t.player_new_x = #{OUT[0]}; t.player_new_y = #{OUT[1]}; t.player_new_direction = #{OUT[2]}"]),

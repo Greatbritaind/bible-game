@@ -37,7 +37,7 @@ at = ->(x, y) { evs.find { |_, e| iv(e, :x) == x && iv(e, :y) == y }&.first }
 ids = {}
 GUARDS.each do |name, (x, y, dir)|
   id = evs.find { |_, e| iv(e, :name) == name }&.first || at.(x, y) or raise "no guard at #{x},#{y}"
-  lines = talk("Guard", "Move along. King Herod's palace is closed to visitors.")
+  lines = talk("Herod's guard", "Move along. King Herod's palace is closed to visitors.")
   set(evs[id], name: name, pages: [page(lines, char: "aHerod Guard", dir: dir)])
   ids[name] = id
 end
@@ -47,7 +47,7 @@ back = dup(iv(iv($tmpl, :pages)[0], :move_route)); set(back, repeat: false, skip
 stop = [cmd(111, 0, [12, "$game_player.direction == 4"]),
         cmd(355, 1, ["g = #{both}; g.each { |e| e.turn_toward_player }"]), cmd(655, 1, ["pbExclaim(g)"]),
         cmd(106, 1, [20]),
-        *talk("Guard", "Halt! This road goes up to King Herod's palace.", "No visitors without the king's permission. Go back!", ind: 1),
+        *talk("Herod's guard", "Halt! This road goes up to King Herod's palace.", "No visitors without the king's permission. Go back!", ind: 1),
         cmd(209, 1, [-1, back]), cmd(210, 1, []),
         cmd(355, 1, ["#{both}.each { |e| e.turn_right }"]),
         cmd(0, 1, []), cmd(412, 0, [])]

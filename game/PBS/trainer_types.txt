@@ -395,6 +395,15 @@ BaseMoney = 100
 BattleBGM = Battle Champion
 VictoryBGM = Battle victory leader
 #-----------------------------------------------------------------------
+[HERODGUARD]
+Name = Herod's Guard
+Gender = Male
+BaseMoney = 16
+SkillLevel = 50
+IntroBGM = HGSS 117 Trainers_ Eyes Meet (Youngster)
+BattleBGM = ORAS 017 Battle! (Trainer Battle)
+VictoryBGM = ORAS 018 Victory! (Trainer Battle)
+#-------------------------------
 [PALACEGUARD]
 Name = Palace Guard
 Gender = Male
