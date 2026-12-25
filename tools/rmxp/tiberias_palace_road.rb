@@ -2,8 +2,8 @@
 #  - the two guards she placed at the start of the palace road (27,35) and (27,37) stand still facing right.
 #    Walking west between or past them (onto (27,34) or (27,36), facing left): both turn to the player,
 #    "!", Halt, the player is walked 2 steps back to the right, and both face right again.
-#  - the guard she placed at the top of the garden stairs (15,28) stands still facing down.
-#  - wild Pokemon in the grass (the way around the guards).
+#  - (a guard copied by mistake to the top of the garden stairs (15,28) is removed.)
+#  - wild Pokemon in the grass (the way around the guards), and surfing and fishing at the docks.
 #  - the Builder talks about carving the statues.
 # Re-runnable (finds the guards by position the first time, by name after).
 require_relative "stubs"
@@ -30,7 +30,8 @@ def page(list, char: "", dir: :down, trigger: 0)
 end
 
 m = load_map(MAP); evs = iv(m, :events)
-GUARDS = { "Palace road guard 1" => [27, 35, :right], "Palace road guard 2" => [27, 37, :right], "Garden stairs guard" => [15, 28, :down] }
+GUARDS = { "Palace road guard 1" => [27, 35, :right], "Palace road guard 2" => [27, 37, :right] }
+evs.delete_if { |_, e| iv(e, :name) == "Garden stairs guard" || (iv(e, :name) == "Herod Guard 1|march" && iv(e, :x) == 15 && iv(e, :y) == 28) }
 TRIG = { "Palace road stop 1" => [27, 34], "Palace road stop 2" => [27, 36] }
 at = ->(x, y) { evs.find { |_, e| iv(e, :x) == x && iv(e, :y) == y }&.first }
 ids = {}
@@ -64,12 +65,16 @@ evs.each_value do |e|
 end
 File.binwrite(mapfile(MAP), Marshal.dump(m))
 
-# wild Pokemon in Tiberius's grass (Route 7 is 27-29)
+# wild Pokemon in Tiberius's grass (Route 7 is 27-29), and on the lake at the docks (Route 6 water is 22-28)
 LAND = [[25, :TRANQUILL, 28, 30], [20, :RATICATE, 28, 30], [20, :GROWLITHE, 28, 30], [15, :GLOOM, 28, 30], [10, :PONYTA, 29, 31], [10, :LITLEO, 29, 31]]
 en = Marshal.load(File.binread(File.join(D, "encounters.dat")))
 key = :"#{MAP}_0"
 e = en[key] || dup(en[:"154_0"]).tap { |x| x.instance_variable_set(:@types, {}); x.instance_variable_set(:@step_chances, {}) }
-types = iv(e, :types).merge(Land: LAND); chances = iv(e, :step_chances).merge(Land: 21)
+WATER = [[30, :PSYDUCK, 26, 29], [25, :WINGULL, 26, 29], [20, :POLIWHIRL, 27, 30], [15, :MAGIKARP, 25, 28], [10, :PELIPPER, 28, 30]]
+OLDROD = [[70, :MAGIKARP, 15, 20], [30, :GOLDEEN, 15, 20]]
+GOODROD = [[35, :BARBOACH, 26, 29], [25, :GOLDEEN, 26, 29], [20, :QUAGSIRE, 27, 30], [15, :SEAKING, 28, 30], [5, :FEEBAS, 25, 28]]
+types = iv(e, :types).merge(Land: LAND, Water: WATER, OldRod: OLDROD, GoodRod: GOODROD)
+chances = iv(e, :step_chances).merge(Land: 21, Water: 2, OldRod: 0, GoodRod: 0)
 { id: key, map: MAP, version: 0, types: types, step_chances: chances }.each { |k, v| e.instance_variable_set(:"@#{k}", v) }
 en[key] = e
 File.binwrite(File.join(D, "encounters.dat"), Marshal.dump(en))
