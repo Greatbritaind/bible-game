@@ -511,3 +511,12 @@ GoodRod
 [170] # Route 7
 RockSmash,50
     100,GRAVELER,27,29
+#-------------------------------
+[172] # Tiberius
+Land,21
+    25,TRANQUILL,28,30
+    20,RATICATE,28,30
+    20,GROWLITHE,28,30
+    15,GLOOM,28,30
+    10,PONYTA,29,31
+    10,LITLEO,29,31

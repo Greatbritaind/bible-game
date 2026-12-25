@@ -140,7 +140,7 @@ TOWN = [
   ["Grandmother", 45, 36, "trainer_WEAVER", :up, false, "r", ["The lake looks so calm today.", "It can change in a moment, though."]],
   ["Shopper", 55, 36, "trainer_SPICETRADER", :left, true, "r", ["The market here sells things from Rome.", "Glass, oil lamps, even perfume!"]],
   ["Gardener", 14, 21, "aFarmer 2", :down, true, "b", ["Herod wants these flowers perfect.", "One wilted petal, and I'm in trouble!"]],
-  ["Builder", 16, 35, "NPC Stonecutter", :right, false, "b", ["We're still building this city.", "Every day there's a new wall to raise."]],
+  ["Builder", 19, 34, "NPC Stonecutter", :right, false, "b", ["Tap, tap, tap. I'm carving statues of the emperor for King Herod.", "Inside every block of marble there's a statue. I just chip away the rest.", "Watch your step! Those marble chips are sharp."]],
 ]
 TOWN.each do |name, x, y, char, dir, walks, color, lines|
   pg = page(say(name, color, *lines), char: char, dir: dir)
