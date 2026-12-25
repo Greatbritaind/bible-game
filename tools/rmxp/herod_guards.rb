@@ -2,12 +2,12 @@
 # soldier by tools/sprites/herod_guard.py) march around the lower garden in step: one loop, the two always
 # on opposite sides (bottom path y 26, front of the palace y 16, sides x 6 and x 22). If either one sees
 # the player (straight ahead, 4 tiles, like a trainer), the guard shows "!", says Halt, the screen fades
-# and the player is put at the bottom of the garden stairs.
+# and the player is put back out past the palace road guards (so they have to sneak round through the grass again).
 # Also: the Girl's line about the palace pond (it's a puddle you can walk over).
 # Usage: ruby tools/rmxp/herod_guards.rb      (re-runnable; keeps event ids)
 require_relative "stubs"
 D = "game/Data"; MAP = 172
-RANGE = 4; OUT = [14, 33]          # bottom of the garden stairs
+RANGE = 4; OUT = [29, 36, 6]       # out past the palace road guards, facing the town (was the bottom of the garden stairs)
 BLACK = 1.5                        # seconds the screen stays black
 GUARDS = [["Herod Guard 1|march", 14, 26, :right, [[:right, 8], [:up, 10], [:left, 16], [:down, 10], [:right, 8]]],
           ["Herod Guard 2|march", 14, 16, :left,  [[:left, 8], [:down, 10], [:right, 16], [:up, 10], [:left, 8]]]]
@@ -59,7 +59,7 @@ caught = [cmd(355, 0, ["g = #{sees}"]), cmd(655, 0, [both % "true"]), cmd(655, 0
           *talk("Guard", "Halt! This is King Herod's garden.", "No visitors allowed. Out you go!"),
           # fade to black, move the player while it's dark, stay black a moment, then fade back in
           cmd(355, 0, ["pbFadeOutIn {"]),
-          cmd(655, 0, ["  t = $game_temp; t.player_new_map_id = #{MAP}; t.player_new_x = #{OUT[0]}; t.player_new_y = #{OUT[1]}; t.player_new_direction = 2"]),
+          cmd(655, 0, ["  t = $game_temp; t.player_new_map_id = #{MAP}; t.player_new_x = #{OUT[0]}; t.player_new_y = #{OUT[1]}; t.player_new_direction = #{OUT[2]}"]),
           cmd(655, 0, ["  $scene.transfer_player if $scene.is_a?(Scene_Map)"]),
           cmd(655, 0, ["  pbWait(#{BLACK})"]),
           cmd(655, 0, ["}"]),
