@@ -759,3 +759,27 @@ MapPosition = 2,16,8
 #-------------------------------
 [173]   # Tiberias Synagogue
 MapPosition = 2,17,15
+#-------------------------------
+[174]   # Tiberias Lamp Shop
+MapPosition = 2,17,15
+#-------------------------------
+[175]   # Tiberias Mint Clerk's House
+MapPosition = 2,17,15
+#-------------------------------
+[176]   # Tiberias Chuza's House
+MapPosition = 2,17,15
+#-------------------------------
+[177]   # Tiberias Market Hall
+MapPosition = 2,17,15
+#-------------------------------
+[178]   # Tiberias Freed Man's House
+MapPosition = 2,17,15
+#-------------------------------
+[179]   # Tiberias Bath Keeper's House
+MapPosition = 2,17,15
+#-------------------------------
+[180]   # Tiberias Court Official's House
+MapPosition = 2,17,15
+#-------------------------------
+[181]   # Tiberias Garden Shed
+MapPosition = 2,17,15

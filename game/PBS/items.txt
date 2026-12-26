@@ -6667,3 +6667,11 @@ Pocket = 8
 Price = 0
 Flags = KeyItem
 Description = A ticket for the boat down the Jordan River. Show it to the boatman in Tiberias.
+#-------------------------------
+[HERODCOIN]
+Name = Herod's Coin
+NamePlural = Herod's Coins
+Pocket = 8
+Price = 0
+Flags = KeyItem
+Description = A small coin made in Tiberias. It shows a reed, not a face.
