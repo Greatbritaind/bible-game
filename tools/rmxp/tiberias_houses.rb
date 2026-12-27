@@ -115,7 +115,8 @@ ROOMS.each do |name, (dx, dy), src, people|
   dn = "Door: #{name.sub('Tiberias ', '')}"
   old = tevs.find { |_, ev| iv(ev, :name) == dn }&.first
   did = old || tevs.keys.max + 1
-  d = dup(door_tmpl); iv(d, :pages).each { |pg| iv(pg, :list).each { |c| iv(c, :parameters).replace([0, id, 9, 9, 8, 1]) if iv(c, :code) == 201 } }
+  d = dup(door_tmpl); iv(d, :pages).each { |pg| iv(pg, :list).each { |c| iv(c, :parameters).replace([0, id, 9, 9, 8, 1]) if iv(c, :code) == 201 }
+                                         set(iv(pg, :graphic), character_name: "doors11", pattern: 2, direction: 2) }   # Roman door opening (door_anims.rb)
   tevs[did] = set(d, id: did, name: dn, x: dx, y: dy)
   puts "#{id} #{name}: door #{dx},#{dy}, #{people.size} inside"
 end
