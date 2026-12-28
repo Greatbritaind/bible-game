@@ -10,6 +10,7 @@
 # Stairs are doors in the back wall: floor 1 (up), floor 2 (down at x11, up at x19), floor 3 (down).
 # Switches 98 "Stadium: token shown", 99 "Stadium: scribe's clue". Re-runnable.
 require "fileutils"
+abort "Already built. Floors 2 and 3 now have Britain's own edits: rerunning would wipe them. Set REBUILD=1 to force." unless ENV["REBUILD"]
 require_relative "stubs"
 module GameData; class Item; end; class MapMetadata; end; class Trainer; end; class TrainerType; end; end
 D = "game/Data"; P = "game/PBS"; TIB = 172; F1 = 182
