@@ -422,6 +422,24 @@ IntroBGM = HGSS 117 Trainers_ Eyes Meet (Youngster)
 BattleBGM = ORAS 017 Battle! (Trainer Battle)
 VictoryBGM = ORAS 018 Victory! (Trainer Battle)
 #-------------------------------
+[RUNNER]
+Name = Runner
+Gender = Male
+BaseMoney = 16
+SkillLevel = 50
+IntroBGM = HGSS 117 Trainers_ Eyes Meet (Youngster)
+BattleBGM = ORAS 017 Battle! (Trainer Battle)
+VictoryBGM = ORAS 018 Victory! (Trainer Battle)
+#-------------------------------
+[WRESTLER]
+Name = Wrestler
+Gender = Male
+BaseMoney = 16
+SkillLevel = 50
+IntroBGM = HGSS 117 Trainers_ Eyes Meet (Youngster)
+BattleBGM = ORAS 017 Battle! (Trainer Battle)
+VictoryBGM = ORAS 018 Victory! (Trainer Battle)
+#-------------------------------
 [ROMANSOLDIER]
 Name = Roman Soldier
 Gender = Male

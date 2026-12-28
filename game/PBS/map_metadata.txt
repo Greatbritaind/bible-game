@@ -783,3 +783,12 @@ MapPosition = 2,17,15
 #-------------------------------
 [181]   # Tiberias Garden Shed
 MapPosition = 2,17,15
+#-------------------------------
+[182]   # Stadium Inside
+MapPosition = 2,17,15
+#-------------------------------
+[184]   # Stadium Floor 2
+MapPosition = 2,17,15
+#-------------------------------
+[185]   # Stadium Floor 3
+MapPosition = 2,17,15

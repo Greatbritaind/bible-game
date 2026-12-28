@@ -6675,3 +6675,11 @@ Pocket = 8
 Price = 0
 Flags = KeyItem
 Description = A small coin made in Tiberias. It shows a reed, not a face.
+#-------------------------------
+[CONTESTTOKEN]
+Name = Contestant's Token
+NamePlural = Contestant's Tokens
+Pocket = 8
+Price = 0
+Flags = KeyItem
+Description = A bronze token for today's games. It lets the next contestant out onto the field.

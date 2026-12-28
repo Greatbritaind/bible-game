@@ -595,3 +595,58 @@ LoseText = So... dizzy...
 Pokemon = GOLDEEN,28
 Pokemon = SURSKIT,28
 Pokemon = LOTAD,29
+#-------------------------------
+[TENTMAKER,Talmai]
+LoseText = Best seats in the house. Mine!
+Pokemon = LITLEO,31
+#-------------------------------
+[SHEPHERD,Gilad]
+LoseText = Baa! Even my sheep cheer louder.
+Pokemon = GROWLITHE,31
+Pokemon = RATICATE,30
+#-------------------------------
+[SPICETRADER,Orpah]
+LoseText = Ah, you're tougher than you look.
+Pokemon = GLOOM,31
+Pokemon = TRANQUILL,30
+#-------------------------------
+[PILGRIM,Abital]
+LoseText = I should have stayed in the hot springs.
+Pokemon = PIDGEOTTO,31
+#-------------------------------
+[RUNNER,Nikon]
+LoseText = You ran circles around me!
+Pokemon = GROWLITHE,33
+Pokemon = TRANQUILL,32
+#-------------------------------
+[WRESTLER,Kosmas]
+LoseText = Pinned! By a kid!
+Pokemon = MACHOKE,34
+#-------------------------------
+[RUNNER,Philo]
+LoseText = My legs are fine. My team isn't.
+Pokemon = RATICATE,32
+Pokemon = PIDGEOTTO,33
+#-------------------------------
+[WRESTLER,Leon]
+LoseText = Nobody pins me... except you.
+Pokemon = PRIMEAPE,34
+#-------------------------------
+[RUNNER,Damon]
+LoseText = Good thing I'm on after lunch.
+Pokemon = VULPIX,33
+Pokemon = GROWLITHE,33
+#-------------------------------
+[WRESTLER,Theon]
+LoseText = The crowd would have loved that.
+Pokemon = MACHOP,33
+Pokemon = MACHOKE,34
+#-------------------------------
+[RUNNER,Ari]
+LoseText = Fast feet. Not fast enough.
+Pokemon = TAUROS,34
+#-------------------------------
+[RUNNER,Uzziel]
+LoseText = You're better than me. Way better.
+Pokemon = TRANQUILL,33
+Pokemon = PONYTA,34
