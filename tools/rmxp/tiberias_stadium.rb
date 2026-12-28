@@ -7,7 +7,7 @@
 # Floor 3 (copy of floor 1): eight contestants getting ready. Each battles when you talk to them; the
 #   pacing runner, after you beat him, gives you his Contestant's Token. The guard then steps aside.
 # The field is not built: Mr. Dawson stands in the tunnel until it is.
-# Stairs: floor 1 north door -> floor 2 (north); floor 2 bottom mat -> floor 3 (bottom).
+# Stairs are doors in the back wall: floor 1 (up), floor 2 (down at x11, up at x19), floor 3 (down).
 # Switches 98 "Stadium: token shown", 99 "Stadium: scribe's clue". Re-runnable.
 require "fileutils"
 require_relative "stubs"
@@ -142,11 +142,22 @@ mt = "#{P}/map_metadata.txt"; t = File.read(mt, encoding: "bom|utf-8")
 File.write(mt, "\uFEFF" + t)
 
 GUARD = "aHerod Guard"
-mat = ->(to, tx, ty, dir, pre = []) { [14, 15, 16].map { |x| [:warp, "Stairs", x, 21, to, tx, ty, dir, pre] } }
+# floors 2 and 3: back-wall doors moved, the field door and the entrance mat taken out
+def paint(m, cells)
+  t = iv(m, :data); raw = t.d.dup; hdr = raw[0, 20]; _, w, h, = hdr.unpack("l<5"); dd = raw[20..].unpack("s<*")
+  cells.each { |x, y, l, id| dd[x + y * w + l * w * h] = id }
+  t.d = hdr + dd.pack("s<*")
+end
+WALL = [5257, 5265, 5273]; DOOR = [[5232, 5233, 5234], [5240, 5241, 5242], [5248, 5249, 5250]]
+def door_at(cx) = (0..2).flat_map { |r| (0..2).map { |c| [cx - 1 + c, 1 + r, 1, DOOR[r][c]] } }
+def wall_at(cx, y0) = (0..2).flat_map { |r| (0..2).map { |c| [cx - 1 + c, y0 + r, 1, WALL[r]] } }
+NO_MAT = [14, 15, 16].map { |x| [x, 21, 1, 0] }
+TILES = { F2 => wall_at(15, 1) + door_at(11) + door_at(19) + wall_at(15, 15) + NO_MAT,
+          F3 => wall_at(15, 15) + NO_MAT }
 floors = {
   F1 => [
     *[14, 15, 16].map { |x| [:warp, "Exit", x, 21, TIB, 44, 23, :down] },
-    [:warp, "Stairs up", 15, 3, F2, 15, 4, :down],
+    [:warp, "Stairs up", 15, 3, F2, 11, 4, :down],
     ["Guard", 15, 17, [page(
       [cmd(111, 0, [12, "$bag.has?(:CONTESTTOKEN)"]),
        *say("Herod's guard", "b", ["That's the next contestant's token!", "So you're taking his place?", "Go on out. The crowd is waiting."], 1),
@@ -163,25 +174,25 @@ floors = {
     ["Cushion seller", 21, 5, [page(say("Cushion seller", "r", ["Cushions! The stone seats are hard.", "Your back will thank me."]), char: "NPC 22", dir: :down)]]
   ],
   F2 => [
-    [:warp, "Stairs down", 15, 3, F1, 15, 4, :down],
-    *[14, 15, 16].map { |x| [:warp, "Stairs up", x, 21, F3, 15, 20, :up,
-                             [cmd(111, 0, [0, SW_CLUE, 1]), *say("Stadium hand", "b", ["Contestants only up there.", "Talk to the scribe first."], 1),
-                              cmd(209, 1, [-1, set(dup(iv(iv($tmpl, :pages)[0], :move_route)), repeat: false, skippable: true, list: [mv(4), dup($mv0)])]),
-                              cmd(210, 1, []), cmd(115, 1, []), cmd(0, 1, []), cmd(412, 0, [])]] },
-    ["Stadium hand", 17, 20, [page(say("Stadium hand", "b", ["The stairs go up to the contestants.", "Only people on the program go up."]), char: "NPC 06", dir: :left)]],
+    [:warp, "Stairs down", 11, 3, F1, 15, 4, :down],
+    [:warp, "Stairs up", 19, 3, F3, 15, 4, :down,
+     [cmd(111, 0, [0, SW_CLUE, 1]), *say("Stadium hand", "b", ["Contestants only up there.", "Talk to the scribe first."], 1),
+      cmd(209, 1, [-1, set(dup(iv(iv($tmpl, :pages)[0], :move_route)), repeat: false, skippable: true, list: [mv(1), dup($mv0)])]),
+      cmd(210, 1, []), cmd(115, 1, []), cmd(0, 1, []), cmd(412, 0, [])]],
+    ["Stadium hand", 21, 4, [page(say("Stadium hand", "b", ["The stairs go up to the contestants.", "Only people on the program go up."]), char: "NPC 06", dir: :down)]],
     ["Scribe", 15, 5, [page(say("Scribe", "b", ["I keep the program for today's games.", "The next contestant still hasn't gone\ndown. The guard is not happy!",
                                                 "He's a runner from Cana.\nHe brought a Ponyta.", "When he gets nervous, he can't stand\nstill. He paces back and forth.",
                                                 "Go up to the top floor and find him."]) + [cmd(121, 0, [SW_CLUE, SW_CLUE, 0])], char: "NPC 15", dir: :down),
                        page(say("Scribe", "b", ["A runner from Cana with a Ponyta.", "Look for the one who can't stand still."]), char: "NPC 15", dir: :down, sw: SW_CLUE)]],
-    ["Field view", 15, 16, [page(say(nil, "b", ["Down on the field, a man in orange\nwaits by the torches.", "The crowd chants a name: Menahem!"]).each { |c| iv(c, :parameters)[0] = u(iv(c, :parameters)[0]).sub("\\b", "") })]],
+    ["Field view", 15, 17, [page(say(nil, "b", ["Down on the field, a man in orange\nwaits by the torches.", "The crowd chants a name: Menahem!"]).each { |c| iv(c, :parameters)[0] = u(iv(c, :parameters)[0]).sub("\\b", "") })]],
     trainer("Fan Talmai", 4, 11, "NPC 13", :right, :TENTMAKER, "Talmai", "b", ["Best seats in the house. You want them?\nBattle me for them!"], ["Fine, sit wherever you like."]),
     trainer("Fan Gilad", 26, 11, "NPC 07", :left, :SHEPHERD, "Gilad", "b", ["I left my sheep for this!", "Let's give the crowd a warm-up."], ["My sheep would have booed me."]),
     trainer("Fan Orpah", 8, 6, "NPC 23", :down, :SPICETRADER, "Orpah", "r", ["It's so loud in here!", "Battle me while we wait."], ["The games should start soon."]),
     trainer("Fan Abital", 22, 6, "aWoman 1", :down, :PILGRIM, "Abital", "r", ["I came for the hot springs.", "But a battle sounds fun too!"], ["Back to the springs for me."])
   ],
   F3 => [
-    *[14, 15, 16].map { |x| [:warp, "Stairs down", x, 21, F2, 15, 20, :up] },
-    ["Field view", 15, 16, [page(say(nil, "b", ["From up here you can see the whole field.", "The sand is raked smooth. The torches\nare lit."]).each { |c| iv(c, :parameters)[0] = u(iv(c, :parameters)[0]).sub("\\b", "") })]],
+    [:warp, "Stairs down", 15, 3, F2, 19, 4, :down],
+    ["Field view", 15, 17, [page(say(nil, "b", ["From up here you can see the whole field.", "The sand is raked smooth. The torches\nare lit."]).each { |c| iv(c, :parameters)[0] = u(iv(c, :parameters)[0]).sub("\\b", "") })]],
     trainer("Runner Nikon", 5, 7, "NPC 17", :down, :RUNNER, "Nikon", "b", ["I run the long race. Can you keep up?"], ["Not me. I'm on later.", "Try someone else!"]),
     trainer("Wrestler Kosmas", 9, 5, "Man 2", :down, :WRESTLER, "Kosmas", "b", ["Warming up! You'll do."], ["Next up? Not me.", "I'm in the last match today."]),
     trainer("Runner Philo", 21, 5, "NPC 19", :down, :RUNNER, "Philo", "b", ["My legs are ready. Are yours?"], ["I'm from Sepphoris, not Cana.", "Keep looking!"]),
@@ -199,6 +210,7 @@ UZZ_BATTLE = [cmd(355, 0, ["pbTrainerIntro(:RUNNER)"]), *say(nil, "b", ["Me? Is 
               cmd(355, 1, ["pbReceiveItem(:CONTESTTOKEN)"]), cmd(123, 1, ["A", 0]), cmd(0, 1, []), cmd(412, 0, []), cmd(355, 0, ["pbTrainerEnd"])]
 floors.each do |mid, list|
   m = mid == F1 ? f1 : set(dup(f1), events: {})
+  paint(m, TILES[mid]) if TILES[mid]
   evs = mid == F1 ? iv(m, :events) : {}
   names = list.map { |x| x[0] == :warp || x[0] == :moved ? x[1] : x[0] }
   evs.delete_if { |_, e| names.include?(u(iv(e, :name))) } if mid == F1
