@@ -1,5 +1,5 @@
 # Battlefield lines (Britain, Dec 29): her stadium field drawing with the sand made see-through, so only the
-# grey lines are left to lay over sand tiles. Doubled to the game's size (8 x 5 tiles) and added to the end of
+# lines are left (recoloured dark dirt, 143,127,99, picked Dec 29) to lay over sand tiles. Doubled to the game's size (8 x 5 tiles) and added to the end of
 # the Outside tileset (rows 793-797). Passable, no priority. Picture: tools/sprites/battlefield_lines_src.png.
 require_relative "stubs"
 D = "game/Data"; PNG = "game/Graphics/Tilesets/Outside.png"; ROW = 793
@@ -9,7 +9,7 @@ system("python3", "-c", <<~PY, exception: true)
   px = src.load()
   for y in range(src.height):
       for x in range(src.width):
-          if px[x, y][:3] != (169, 169, 169): px[x, y] = (0, 0, 0, 0)
+          px[x, y] = (143, 127, 99, 255) if px[x, y][:3] == (169, 169, 169) else (0, 0, 0, 0)
   lines = src.resize((256, 160), Image.NEAREST)
   ts = Image.open('#{PNG}').convert('RGBA')
   if ts.height < (#{ROW} + 5) * 32:
