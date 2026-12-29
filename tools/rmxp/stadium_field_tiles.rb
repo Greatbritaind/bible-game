@@ -41,6 +41,7 @@ n = 384 + (R2 + 9) * 8
   t.d = [1, a.size, 1, 1, a.size].pack("l<5") + a.pack("s<*")
 end
 File.binwrite(f, Marshal.dump(tss))
+exit puts("tiles rebuilt; map #{MAP} left alone (it has Britain's edits; PAINT=1 repaints it)") unless ENV["PAINT"]
 mf = format("#{D}/Map%03d.rxdata", MAP); m = Marshal.load(File.binread(mf))
 dt = iv(m, :data); _, w, h, z = dt.d[0, 20].unpack("l<5"); arr = Array.new(w * h * z, 0)
 h.times { |y| w.times { |x| arr[x + y * w] = BLANK } }
