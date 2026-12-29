@@ -10,13 +10,13 @@ CUT = ["NPC 01", "NPC 03", "NPC 05", "NPC 07", "NPC 08", "NPC 09", "NPC 10", "NP
        "NPC 18", "NPC 19", "NPC 20", "NPC 23", "NPC 24", "NPC 25", "NPC 26", "NPC 27", "NPC 28", "NPC 29",
        "trainer_GENTLEMAN", "trainer_HIKER", "trainer_RUINMANIAC", "trainer_YOUNGSTER"]
 POOL = {
-  man: ["Man 2", "Man 6", "aMarket Vendor1", "NPC Gad", "NPC Stonecutter", "NPC_ProfBirch", "Trainer_BIG MAN", "Trainer_FISHERMAN",
+  man: ["Man 2", "Man 6", "NPC Gad", "NPC Stonecutter", "NPC_ProfBirch", "Trainer_BIG MAN", "Trainer_FISHERMAN",
         "Trainer_SHEPHERD", "Trainer_TENTMAKER", "aFarmer 2", "aFisherman2", "aJudean Trainer 1", "trainer_BAKER",
         "NPC 04", "NPC 06", "NPC 13", "NPC 17", "NPC 21", "trainer_ELITEFOUR_Bruno"],
   young: ["NPC Apprentice", "aJudean Trainer 1", "NPC 17", "NPC 13", "NPC 04"],
   boy: ["NPC 02", "trainer_TUBER_M", "trainer_BIRDKEEPER"],
   oldman: ["aOld Man 1", "Trainer_OLD FISHERMAN"],
-  woman: ["Market Vendor2", "NPC Miriam", "NPC Stonecutter Woman", "NPC Tirzah", "Women 4", "aWoman 1", "aWoman 2",
+  woman: ["Market Vendor2", "aMarket Vendor1", "NPC Miriam", "NPC Stonecutter Woman", "NPC Tirzah", "Women 4", "aWoman 1", "aWoman 2",
           "trainer_SPICETRADER", "trainer_VENDOR_F", "trainer_WEAVER", "NPC 22", "trainer_CHANNELER", "trainer_LASS"],
   girl: ["trainer_LITTLEGIRL1", "trainer_LITTLEGIRL2"],
   oldwoman: ["trainer_ELDER_F"]
