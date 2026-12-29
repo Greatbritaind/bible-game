@@ -6,7 +6,10 @@ src = Image.open('src.png').convert('RGB'); im = np.array(src).astype(int)
 r, g, b = im[:, :, 0], im[:, :, 1], im[:, :, 2]
 bg = (r > 150) & (b > 150) & (r - g > 90) & (b - g > 90)   # magenta, and edge pixels blended with it
 # fill the background with the nearest drawn color so shrinking never mixes in magenta
-_, (iy, ix) = ndimage.distance_transform_edt(bg, return_indices=True)
+# edge pixels ChatGPT blended with the magenta (dark purple with almost no green) take the nearest clean color
+mn = np.minimum(r, b)
+tainted = ~bg & (g < 0.45 * mn) & (mn > 45)
+_, (iy, ix) = ndimage.distance_transform_edt(bg | tainted, return_indices=True)
 src = Image.fromarray(np.array(src)[iy, ix])
 lab, n = ndimage.label(ndimage.binary_dilation(~bg, iterations=12))
 boxes = []
