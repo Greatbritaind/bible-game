@@ -188,6 +188,16 @@ module RTJQuests
       appears: -> { $game_switches[73] }, steps: [
       { text: "Go to the dinner at Levi's house in Capernaum.", short: "Go to Levi's dinner", done: -> { RTJQuests.var(37) >= 2 } },
     ] },
+    # Route 7 (tools/rmxp/route7_graves.rb): switch 96 started, 97 done; variable 42 graves painted
+    { id: :GRAVES, title: "Whitewash the Graves", type: :side, built: true,
+      giver: "An old man", where: "Route 7",
+      appears: -> { $game_switches[96] }, steps: [
+      { text: "Ask the Kiln Master in the Route 7 quarry for lime. Light his kilns first!", short: "Get lime from the Kiln Master",
+        done: -> { $bag.has?(:LIMEBUCKET) || RTJQuests.var(42) >= 1 || $game_switches[97] } },
+      { text: "Paint the three old graves by the road white.", short: -> { "Paint the graves (#{[RTJQuests.var(42), 3].min}/3)" },
+        done: -> { RTJQuests.var(42) >= 3 || $game_switches[97] } },
+      { text: "Tell the old man by the graves.", short: "Tell the old man", done: -> { $game_switches[97] } },
+    ] },
     { id: :FATHER, title: "A Letter from Father", type: :side, built: false, giver: "", where: "Route 2",
       appears: -> { false }, steps: [
       { text: "Visit the old courier's house on Route 2.", short: "Visit the courier's house", done: -> { false } },
