@@ -39,7 +39,7 @@ def door_cmds(to, x, y, dir, pre = [])
   pre + l
 end
 
-# ---- trainer class and team (placeholder battle picture until Britain's arrives)
+# ---- trainer class and team
 tt = Marshal.load(File.binread("#{D}/trainer_types.dat"))
 t = dup(tt[:LEADER_Asa]); set(t, id: :LEADER_Menahem); tt[:LEADER_Menahem] = t
 File.binwrite("#{D}/trainer_types.dat", Marshal.dump(tt))
@@ -50,7 +50,7 @@ unless txt.include?("[LEADER_Menahem]\n")
   File.write(pbs, "\uFEFF" + txt)
 end
 pic = "game/Graphics/Trainers/LEADER_Menahem.png"
-FileUtils.cp("game/Graphics/Trainers/LEADER_Blaine.png", pic) unless File.exist?(pic)   # placeholder until her picture arrives
+# battle picture: Britain's drawing (tools/sprites/menahem_battle_src.png, 64x64) doubled to 128x128
 TEAM = [[:NINETALES, 36], [:RAPIDASH, 36], [:PYROAR, 37], [:ARCANINE, 38]]; LOSE = "The crowd is cheering for you, not me!"
 td = Marshal.load(File.binread("#{D}/trainers.dat")); proto = td.values.first
 tr = dup(proto); set(tr, id: [:LEADER_Menahem, "Menahem", 0], trainer_type: :LEADER_Menahem, real_name: "Menahem", version: 0,
