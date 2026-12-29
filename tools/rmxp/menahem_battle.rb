@@ -84,15 +84,15 @@ WALK = <<~RB.strip
   m = $game_map.events[#{mid}]; tx = 19 - m.x; ty = m.y
   r = RPG::MoveRoute.new; r.repeat = false; r.skippable = true; r.list = []
   dy = ty - $game_player.y; dx = tx - $game_player.x
-  dy.abs.times { r.list << RPG::MoveCommand.new(dy > 0 ? 1 : 4) }
   dx.abs.times { r.list << RPG::MoveCommand.new(dx > 0 ? 3 : 2) }
+  dy.abs.times { r.list << RPG::MoveCommand.new(dy > 0 ? 1 : 4) }
   r.list << RPG::MoveCommand.new(tx < m.x ? 18 : 17); r.list << RPG::MoveCommand.new(0)
   $game_player.force_move_route(r)
 RB
 FACE = "m = $game_map.events[#{mid}]; m.turn_toward_player"
 taunt = say("Menahem", "b", ["Ha ha ha! A runner's token\nin a stranger's hand?", "The king's games need a real show.", "Let's see if your Pokémon\ncan stand the heat!"])
 fight = [cmd(355, 0, ["pbTrainerIntro(:LEADER_Menahem)"]), cmd(111, 0, [12, "TrainerBattle.start(:LEADER_Menahem, \"Menahem\")"]),
-         *say("Menahem", "b", ["The crowd is cheering for you, not me!", "You've earned this. The Tiberias Seal."], 1),
+         *say("Menahem", "b", ["Well! The king will want to meet you.", "You've earned this. The Tiberias Seal."], 1),
          cmd(355, 1, ["$player.badges[4] = true"]), cmd(249, 1, [set(RPG::AudioFile.allocate, name: "Badge get", volume: 100, pitch: 100)]),
          *say(nil, "b", ["\\PN received the Tiberias Seal!"], 1).each { |c| iv(c, :parameters)[0] = u(iv(c, :parameters)[0]).sub("\\b", "") },
          cmd(355, 1, ["pbReceiveItem(:HM02)"]),
