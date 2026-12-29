@@ -650,3 +650,11 @@ Pokemon = TAUROS,34
 LoseText = You're better than me. Way better.
 Pokemon = TRANQUILL,33
 Pokemon = PONYTA,34
+#-------------------------------
+[LEADER_Menahem,Menahem]
+Items = HYPERPOTION,HYPERPOTION
+LoseText = The crowd is cheering for you, not me!
+Pokemon = NINETALES,36
+Pokemon = RAPIDASH,36
+Pokemon = PYROAR,37
+Pokemon = ARCANINE,38
