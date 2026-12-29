@@ -52,14 +52,17 @@ def offer(i, out)
    *say(nil, "b", ["Okay. Come back when you want\nto see the games."], i + 1), *out.map { |c| set(dup(c), indent: iv(c, :indent) + i + 1) },
    cmd(0, i + 1, []), cmd(404, i, [])]
 end
-LEAVE = [cmd(201, 0, [0, TIB, 44, 23, 2, 0])]
+OUT = dup(iv(iv(iv(load_map(161), :events).values.find { |e| iv(e, :name) == "Exit" }, :pages)[0], :list))[0..-2]
+OUT.each { |c| iv(c, :parameters).replace([0, TIB, 44, 23, 2, 1]) if iv(c, :code) == 201 }
+LEAVE = [cmd(209, 0, [-1, route([mv(3), mv(3), mv(1)])]), cmd(210, 0, []), *OUT]   # turn round and walk out the door
 
 # --- floor 1: the seller, and the check when you walk in
 m = load_map(F1); evs = iv(m, :events)
 evs.delete_if { |_, e| ["Ticket seller", "Ticket check"].include?(u(iv(e, :name))) }
 talk = [cmd(111, 0, [12, HAS]), *say(NAME, "b", ["Your ticket is good for today.", "Enjoy the games!"], 1), cmd(0, 1, []), cmd(411, 0, []),
         *say(NAME, "b", ["Welcome to the king's stadium!"], 1), *offer(1, []), cmd(0, 1, []), cmd(412, 0, [])]
-check = [cmd(209, 0, [-1, route([mv(29, [4]), mv(2), mv(2), mv(17)])]), cmd(210, 0, []),
+check = [cmd(355, 0, ["pbExclaim($game_player)"]), cmd(106, 0, [8]),
+         cmd(209, 0, [-1, route([mv(29, [4]), mv(2), mv(2), mv(17)])]), cmd(210, 0, []),
          *say(NAME, "b", ["Welcome to the king's stadium!", "You'll need a ticket to go in."]),
          *offer(0, LEAVE), cmd(121, 0, [SW, SW, 1])]
 [["Ticket seller", 11, 20, [page(talk, char: SELLER, dir: 6)]],
