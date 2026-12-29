@@ -14,7 +14,7 @@ POOL = {
           "NPC Stonecutter Woman", "trainer_VENDOR_F", "Em Woman 1"],
   boy: ["NPC 02", "trainer_TUBER_M", "trainer_BIRDKEEPER", "NPC Apprentice", "Em Boy 1"],
   girl: ["trainer_LITTLEGIRL1", "trainer_LITTLEGIRL2", "Em Girl 1", "Em Girl 2", "Em Girl 3", "Em Girl 4", "Em Girl 5", "Em Girl 6"],
-  oldman: ["aOld Man 1", "Em Old Man 1", "Em Old Man 2", "Em Old Man 3"],
+  oldman: ["aOld Man 1", "Em Old Man 1", "Em Old Man 2"],
   oldwoman: ["trainer_ELDER_F"]
 }
 CAT = POOL.flat_map { |k, l| l.map { |c| [c, k] } }.to_h
