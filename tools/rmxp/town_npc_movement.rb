@@ -83,7 +83,7 @@ MAPS.each do |id|
     end
     list << mc(0)
     tiles.each { |t| taken[t] = true }
-    route = set(dup(iv(pg, :move_route)), repeat: true, skippable: true, list: list)
+    route = set(dup(iv(pg, :move_route)), repeat: true, skippable: false, list: list)   # blocked: wait, so the pattern keeps its shape
     iv(e, :pages).each do |p|
       next if iv(p, :move_type) == 3
       set(p, move_type: 3, move_speed: 2, move_frequency: 3, move_route: dup(route), walk_anime: true, direction_fix: false)
