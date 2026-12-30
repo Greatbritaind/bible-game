@@ -1,5 +1,5 @@
 #===============================================================================
-# Lamp-lit rooms (Britain, Dec 29), and Tiberias street lamps glowing at night (Dec 30). Any map with "Lamp flame" events (the flickering flames on the
+# Lamp-lit rooms (Britain, Dec 29), and Tiberias street lamps and wall torches glowing at night (Dec 30). Any map with "Lamp flame" events (the flickering flames on the
 # bronze lamp stands, tools/rmxp/tiberias_lamp_flames.rb) is a little dim and warm, and each lamp
 # lights the area around it with a soft glow. No hard circle: the light fades smoothly and never
 # goes fully dark. The lit areas sway side to side and swell a little, like the flames moving.
@@ -8,6 +8,8 @@
 module RTJLamplight
   FLAME   = "Lamp flame"
   STREET  = "Street lamp lit"   # Tiberias street lamps at night (outdoors: glow only, no dim)
+  TORCH   = "Wall torch lit"    # torches on buildings in the poorer towns, at night
+  TORCH_R = 96
   STREET_R = 136
   STREET_GLOW = 255   # stronger outdoors: the night shading dims the glow too
   DIM     = 77      # how dim the room is (0..255): about 30%
@@ -21,6 +23,10 @@ module RTJLamplight
   def self.lights(lamps)
     t = Graphics.frame_count / 40.0
     lamps.map do |e|
+      if e.character_name == TORCH
+        ph = e.id * 1.9; s = 1 + 0.06 * Math.sin(t * 4.7 + ph) + 0.03 * Math.sin(t * 10.1 + ph)
+        next [(e.screen_x + 2.0 * Math.sin(t * 2.6 + ph)).round, e.screen_y - 22, 0, (TORCH_R * s).round]
+      end
       if e.character_name == STREET
         ph = e.id * 1.3; s = 1 + 0.04 * Math.sin(t * 4.1 + ph) + 0.02 * Math.sin(t * 9.3 + ph)
         next [(e.screen_x + 2.0 * Math.sin(t * 2.1 + ph)).round, e.screen_y - 64, 0, (STREET_R * s).round]
@@ -59,9 +65,9 @@ class Spriteset_Map
     if @rtj_lamp_map != $game_map.map_id
       @rtj_lamp_map = $game_map.map_id
       @rtj_lamps = $game_map.events.values.select { |e| e.character_name == RTJLamplight::FLAME }
-      @rtj_streets = $game_map.events.values.select { |e| e.name.to_s.start_with?("Street lamp") }
+      @rtj_streets = $game_map.events.values.select { |e| e.name.to_s =~ /\A(Street lamp|Wall torch)/ }
     end
-    lit_streets = (@rtj_streets || []).select { |e| e.character_name == RTJLamplight::STREET }
+    lit_streets = (@rtj_streets || []).select { |e| [RTJLamplight::STREET, RTJLamplight::TORCH].include?(e.character_name) }
     if @rtj_lamps.empty? && lit_streets.any?
       @rtj_lamps_all = lit_streets; @rtj_no_dim = true
     else
