@@ -23,7 +23,7 @@ def warp(tmpl, name, x, y, to, tx, ty, dir)
   iv(e, :pages).each { |pg| iv(pg, :list).each { |c| iv(c, :parameters).replace([0, to, tx, ty, dir, 0]) if iv(c, :code) == 201 } }
   e
 end
-[[F3, "Door: Herod's box", 15, 16, BOX, 8, 8, 8], [BOX, "Exit", 8, 9, F3, 15, 17, 2]].each do |mid, n, x, y, to, tx, ty, dir|
+[[F3, "Door: Herod's box", 15, 17, BOX, 8, 8, 8], [BOX, "Exit", 8, 9, F3, 15, 18, 2]].each do |mid, n, x, y, to, tx, ty, dir|
   mm = load_map(mid); ev = iv(mm, :events); ev.delete_if { |_, e| u(iv(e, :name)) == n }
   id = (ev.keys.max || 0) + 1; ev[id] = set(warp(exit_ev, n, x, y, to, tx, ty, dir), id: id)
   File.binwrite(mapfile(mid), Marshal.dump(mm))
