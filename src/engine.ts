@@ -346,6 +346,8 @@ export class Engine {
         bm.ver++;
         bm.ctx.clearRect(x, y, w, h);
       },
+      // minutes to add to UTC to get the player's local time (the game's Ruby has no time zone)
+      tz_offset_min: () => -new Date().getTimezoneOffset(),
       bmp_get_pixel: (id: number, x: number, y: number) => {
         const bm = this.bitmaps.get(id);
         if (!bm) return 0;
