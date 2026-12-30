@@ -25,3 +25,13 @@ for y in range(im.height):
         px[x, y] = (round(r + (DUST[0] - r) * AMT), round(g + (DUST[1] - g) * AMT), round(b + (DUST[2] - b) * AMT), a)
 im.save('window16.png'); im.resize((160, 64), Image.NEAREST).save('window_game.png')
 im.resize((640, 256), Image.NEAREST).save('window_view.png')
+# a thinner copy of the wall's top border (2px light + 1px shadow, Britain Dec 29) on the top and sides,
+# not faded, so the window sits in the wall like a frame
+LIGHT, SHADE = (206, 171, 138, 255), (185, 149, 117, 255)
+W, H = im.size
+for y in range(H):
+    for x in range(W):
+        if y < 2 or x < 2 or x >= W - 2: px[x, y] = LIGHT
+        elif y == 2 or x == 2 or x == W - 3: px[x, y] = SHADE
+im.save('window16.png'); im.resize((160, 64), Image.NEAREST).save('window_game.png')
+im.resize((640, 256), Image.NEAREST).save('window_view.png')
