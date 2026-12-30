@@ -30,9 +30,9 @@ def dup(o) = Marshal.load(Marshal.dump(o))
 tmpl = iv(Marshal.load(File.binread("#{D}/Map156.rxdata")), :events).values.find { |e| iv(e, :name) == "Seal House sign" }
 c0 = iv(iv(tmpl, :pages)[0], :list).find { |c| iv(c, :code) == 101 }; tail = iv(iv(tmpl, :pages)[0], :list).last
 # sign = [x of left tile, y of bottom tile, text]
-SIGNS = { 182 => [[9, 3, "Stairs up to Stadium F2."], [16, 17, "To the battlefield."]],
-          184 => [[9, 3, "Stairs down to Stadium F1."], [20, 3, "Stairs up to Stadium F3."]],
-          185 => [[20, 3, "Stairs down to Stadium F2."], [16, 17, "Herod's Box.\nThe king's seat."]] }
+SIGNS = { 182 => [[9, 3, "Stairs up to 2nd Floor."], [16, 17, "To the battlefield."]],
+          184 => [[9, 3, "Stairs down to 1st Floor."], [20, 3, "Stairs up to 3rd Floor."]],
+          185 => [[20, 3, "Stairs down to 2nd Floor."], [16, 17, "Herod's Box.\nThe king's seat."]] }
 SIGNS.each do |id, signs|
   f = format("#{D}/Map%03d.rxdata", id); m = Marshal.load(File.binread(f)); w, h = iv(m, :width), iv(m, :height)
   t = iv(m, :data); a = t.d[20..].unpack("s<*"); a.map! { |v| (i = OLD.index(v)) ? NEW[i] : v }; t.d = t.d[0, 20] + a.pack("s<*")

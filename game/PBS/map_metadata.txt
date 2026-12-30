@@ -785,16 +785,16 @@ MapPosition = 2,17,15
 MapPosition = 2,17,15
 #-------------------------------
 [182]   # Stadium Inside
-Name = Stadium F1
+Name = 1st Floor
 ShowArea = true
 MapPosition = 2,17,15
 #-------------------------------
 [184]   # Stadium Floor 2
-Name = Stadium F2
+Name = 2nd Floor
 ShowArea = true
 MapPosition = 2,17,15
 #-------------------------------
 [185]   # Stadium Floor 3
-Name = Stadium F3
+Name = 3rd Floor
 ShowArea = true
 MapPosition = 2,17,15

@@ -1,7 +1,7 @@
-# The location box on entering each stadium floor says "Stadium F1/F2/F3" (Britain, Dec 29).
+# The location box on entering each stadium floor says "1st Floor", "2nd Floor", "3rd Floor" (Britain, Dec 29).
 # Sets the map metadata name and ShowArea (PBS + compiled map_metadata.dat); the editor keeps its own map names.
 module GameData; class MapMetadata; end; end
-NAMES = { 182 => "Stadium F1", 184 => "Stadium F2", 185 => "Stadium F3" }
+NAMES = { 182 => "1st Floor", 184 => "2nd Floor", 185 => "3rd Floor" }
 f = "game/Data/map_metadata.dat"; md = Marshal.load(File.binread(f))
 NAMES.each { |id, n| md[id].instance_variable_set(:@real_name, n); md[id].instance_variable_set(:@announce_location, true) }
 File.binwrite(f, Marshal.dump(md))
