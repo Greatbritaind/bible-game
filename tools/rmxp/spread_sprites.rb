@@ -8,11 +8,11 @@ require_relative "stubs"
 D = "game/Data"
 def u(s) = s.to_s.dup.force_encoding("UTF-8")
 POOL = {
-  man: ["Man 2", "Man 6", "NPC Gad", "NPC_ProfBirch", "aFarmer 2", "aJudean Trainer 1", "NPC 04", "NPC 06", "NPC 13",
+  man: ["Man 2", "Man 6", "NPC Gad", "NPC_ProfBirch", "aFarmer 2", "aJudean Trainer 1", "NPC 06", "NPC 13",
         "NPC 17", "NPC 21", "NPC Stonecutter", "Em Man 1", "Em Man 2", "Em Man 3"],
-  woman: ["Market Vendor2", "aMarket Vendor1", "NPC Miriam", "NPC Tirzah", "Women 4", "aWoman 1", "aWoman 2", "NPC 22", "trainer_CHANNELER", "trainer_LASS",
+  woman: ["Market Vendor2", "aMarket Vendor1", "NPC Miriam", "NPC Tirzah", "Women 4", "aWoman 1", "aWoman 2", "NPC 22", "trainer_CHANNELER", "trainer_LASS", "NPC 04",
           "NPC Stonecutter Woman", "trainer_VENDOR_F", "Em Woman 1"],
-  boy: ["NPC 02", "trainer_TUBER_M", "trainer_BIRDKEEPER", "NPC Apprentice", "Em Boy 1"],
+  boy: ["NPC 02", "trainer_BIRDKEEPER", "NPC Apprentice", "Em Boy 1"],
   girl: ["trainer_LITTLEGIRL1", "trainer_LITTLEGIRL2", "Em Girl 1", "Em Girl 2", "Em Girl 3", "Em Girl 4", "Em Girl 5", "Em Girl 6"],
   oldman: ["aOld Man 1", "Em Old Man 1", "Em Old Man 2"],
   oldwoman: ["trainer_ELDER_F"]
