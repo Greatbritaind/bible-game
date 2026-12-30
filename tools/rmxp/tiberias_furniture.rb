@@ -4,7 +4,8 @@
 require_relative "stubs"
 D = "game/Data"; PNG = "game/Graphics/Tilesets/Interior General.png"; ROW0 = 628
 SHEET = "tools/sprites/furniture/furniture16.png"
-FLOOR = [[0, 5, 3, 2], [0, 7, 2, 1], [5, 2, 1, 1]]   # (col,row,w,h) in the sheet: rug, flat mat, mosaic
+FLOOR = [[0, 4, 3, 2], [0, 6, 2, 1], [7, 3, 1, 1]]   # (col,row,w,h) in the sheet: rug, flat mat, mosaic
+WALK = [5430, 5454, 5455]   # Britain made these walkable in the editor (Dec 29): bed tile, rolled mat, tools
 # image: double the 16px sheet and paste it at ROW0
 system("python3", "-c", <<~PY, exception: true)
   from PIL import Image
@@ -28,7 +29,7 @@ n = 384 + (ROW0 + used.size) * 8
   used.each_with_index do |row, r|
     row.each_with_index do |u, c|
       id = 384 + (ROW0 + r) * 8 + c
-      a[id] = k == :passages ? (u && !floor.include?([c, r]) ? 0x0F : 0) : 0
+      a[id] = k == :passages ? (u && !floor.include?([c, r]) && !WALK.include?(id) ? 0x0F : 0) : 0
     end
   end
   t.d = [1, a.size, 1, 1, a.size].pack("l<5") + a.pack("s<*")

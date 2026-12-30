@@ -80,10 +80,8 @@ ROOMS = [
   ["Tiberias Court Official's House", [58, 35], 161, [
     npc("Official", 11, 5, "NPC 19", :down, say("Official", "b", ["I serve at the king's court.", "Tiberias will be the finest city\nin all of Galilee.", "Sepphoris? Old news."])),
     npc("Daughter", 5, 7, "NPC 26", :right, say("Daughter", "r", ["Papa says I'll marry someone important.", "I'd rather catch Pokémon."])),
-    npc("Servant boy", 13, 8, "NPC 02", :left, say("Servant", "b", ["Shh! The master is resting.", "Tiptoe, please."]))]],
-  ["Tiberias Garden Shed", [37, 40], 163, [
-    [:itemball, 11, 6, "HYPERPOTION"],
-    ["Shed sign", 9, 4, [page(say(nil, "b", ["Rakes, shovels and one broken pot."]).each { |c| iv(c, :parameters)[0] = u(iv(c, :parameters)[0]).sub("\\b", "") })]]]]
+    npc("Servant boy", 13, 8, "NPC 02", :left, say("Servant", "b", ["Shh! The master is resting.", "Tiptoe, please."]))]]
+  # (Garden Shed removed Dec 29: Britain took its door off; that building isn't enterable)
 ]
 infos = Marshal.load(File.binread("#{D}/MapInfos.rxdata"))
 by_name = infos.to_h { |id, v| [u(iv(v, :name)), id] }
