@@ -293,6 +293,42 @@ export class Engine {
         }
         ctx.globalCompositeOperation = "source-over";
       },
+      // lamp-lit rooms (game/Plugins/RTJ Lamplight): kind 0 = a light warm dim with soft, partial holes
+      // around each lamp (no flat bright middle, so no hard ring); kind 1 = the warm glow, drawn on a
+      // sprite that adds its light to the room. lights = "x,y,r;..."
+      bmp_lamps: (id: number, kind: number, a: number, lights: string) => {
+        const bm = this.bitmaps.get(id);
+        if (!bm) return;
+        bm.ver++;
+        const ctx = bm.ctx;
+        ctx.clearRect(0, 0, bm.w, bm.h);
+        if (kind === 0) {
+          ctx.fillStyle = `rgba(40,26,14,${Math.min(1, a / 255)})`;
+          ctx.fillRect(0, 0, bm.w, bm.h);
+          ctx.globalCompositeOperation = "destination-out";
+        }
+        for (const l of lights.split(";")) {
+          const [x, y, r] = l.split(",").map(Number);
+          if (!(r > 0)) continue;
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+          if (kind === 0) {
+            g.addColorStop(0, "rgba(0,0,0,0.8)");
+            g.addColorStop(0.25, "rgba(0,0,0,0.62)");
+            g.addColorStop(0.5, "rgba(0,0,0,0.34)");
+            g.addColorStop(0.75, "rgba(0,0,0,0.11)");
+            g.addColorStop(1, "rgba(0,0,0,0)");
+          } else {
+            const k = Math.min(1, a / 255);
+            g.addColorStop(0, `rgba(127,69,11,${k})`);
+            g.addColorStop(0.35, `rgba(127,69,11,${k * 0.45})`);
+            g.addColorStop(0.7, `rgba(127,69,11,${k * 0.12})`);
+            g.addColorStop(1, "rgba(127,69,11,0)");
+          }
+          ctx.fillStyle = g;
+          ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        ctx.globalCompositeOperation = "source-over";
+      },
       bmp_gradient: (id: number, x: number, y: number, w: number, h: number, c1: string, c2: string, vertical: number) => {
         const bm = this.bitmaps.get(id);
         if (!bm || w <= 0 || h <= 0) return;
