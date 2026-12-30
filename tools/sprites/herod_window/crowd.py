@@ -18,7 +18,7 @@ for y in range(im.height):
         else: continue                       # keep the dark brown
         px[x, y] = c + (255,)
 im.save('crowd_raw.png')
-DUST, AMT = (205, 182, 140), 0.32
+DUST, AMT = (205, 182, 140), 0.65   # Britain picked 65% (option D)
 for y in range(im.height):
     for x in range(im.width):
         r, g, b, a = px[x, y]
